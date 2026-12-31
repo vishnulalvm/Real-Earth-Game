@@ -101,7 +101,7 @@ export function createFarm({ scene, ground, look, place, say, calm, jeep, server
         Promise.all([lands, weatherFor(year)]).then(([there, w]) => {
           if (gone) return done(false)
           if (!there || !field) { trouble('There is no flat field here for a farm.'); return done(false) }
-          year = w.year; play = createPlay({ hours: w.hours, year, sold: old?.sold, season: old?.season, shelf, say, at, jeep, begins: (what, seconds) => field?.work(what, seconds) }); play.on(changed); show(); changed(); done(true)
+          year = w.year; play = createPlay({ hours: w.hours, year, sold: old?.sold, season: old?.season, shelf, say, at, jeep, touch: matchMedia('(pointer: coarse)').matches, begins: (what, seconds) => field?.work(what, seconds) }); play.on(changed); show(); changed(); done(true)
         }, () => { if (gone) return done(false); trouble('The weather of the season could not be loaded.', ask) })
       }
       ask()

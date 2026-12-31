@@ -40,6 +40,7 @@ describe('one short season of 5 days', () => {
     // Another one: the money stays, the hints do not come again.
     const money = play.season.money, before = said.length; play.again(fine(5), 2024); expect(play.shown.end).toBeNull(); expect(play.season.money).toBe(money); play.update(0.1, PLACES.field); expect(said.length).toBe(before); expect(play.shown.offer!.work).toBe('prepare')
   })
+  it('names the button where there are no keys', () => { const { play } = open({ touch: true }); expect(play.shown.hint).toBe('Go to the field and tap the button to prepare it.') })
   it('goes on at the same day after the page was closed', () => {
     const a = open(); go(a.play, () => a.play.season.hour >= 2 * 24 + 15); const text = a.box.box.get(KEY)!, saved = kept(a.box)!; expect(saved.season.hour).toBe(2 * 24 + PACE.morning)
     const b = open({ season: saved.season, sold: saved.sold, shelf: a.box }); expect(b.play.shown.day).toBe(3); expect(b.play.shown.day).toBe(a.play.shown.day); expect(b.play.season).toEqual(readSave(text)!.season)

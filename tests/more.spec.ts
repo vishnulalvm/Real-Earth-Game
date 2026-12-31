@@ -39,3 +39,14 @@ test.describe('with fingers', () => {
     await page.screenshot({ path: 'shots/phone.png' }); expect(wrong).toEqual([])
   })
 })
+test('when the graphics card takes a break, the page comes back by itself', async ({ page }) => {
+  await down(page, '10.7745,76.6545'); await page.evaluate(() => { delete document.documentElement.dataset.landed; const gl = document.querySelector<HTMLCanvasElement>('#world')!.getContext('webgl2')!, x = gl.getExtension('WEBGL_lose_context')!; x.loseContext(); setTimeout(() => x.restoreContext(), 600) })
+  await expect(page.getByText('The graphics card took a break')).toBeVisible(); await page.waitForFunction(() => 'landed' in document.documentElement.dataset, null, { timeout: 45_000 }); expect((await state(page)).mode).toBe('ground')
+  const lively = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const x = c.getContext('2d')!; await new Promise((f) => requestAnimationFrame(f)); x.drawImage(document.querySelector<HTMLCanvasElement>('#world')!, 0, 0, 64, 36); return new Set(x.getImageData(0, 0, 64, 36).data).size })
+  expect(lively).toBeGreaterThan(20)
+})
+for (const [name, width, height] of [['phone sideways', 844, 390], ['tablet', 820, 1180], ['small phone', 320, 568], ['large screen', 1920, 1080]] as const) test(`nothing is cut off: ${name}`, async ({ page }) => {
+  await page.setViewportSize({ width, height }); await down(page, '10.7745,76.6545'); await page.getByRole('button', { name: 'Menu' }).click(); await page.waitForTimeout(600)
+  const inside = async (what: string) => { for (const b of await page.locator(what).all()) { if (!(await b.isVisible())) continue; const r = (await b.boundingBox())!; expect(r.x, what).toBeGreaterThanOrEqual(-0.5); expect(r.y, what).toBeGreaterThanOrEqual(-0.5); expect(r.x + r.width, what).toBeLessThanOrEqual(width + 0.5); expect(r.y + r.height, what).toBeLessThanOrEqual(height + 0.5) } }
+  await inside('.panel'); await inside('.corner > button'); await inside('.controls button'); await inside('.map'); await page.screenshot({ path: `shots/size-${width}.png` })
+})

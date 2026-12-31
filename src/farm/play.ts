@@ -34,6 +34,8 @@ export interface PlayOptions {
   at: (where: Where, x: number, z: number) => boolean
   /** Where the jeep stands: then loading and selling need it. Without it nobody asks for one. Who sits in it can only load and sell. */
   jeep?: () => (Spot & { driving?: boolean }) | null
+  /** A screen without keys: the hints name the button instead of E. */
+  touch?: boolean
   /** Before the new state is shown: the world can begin its movement. */
   begins?: (what: Work, seconds: number) => void
 }
@@ -83,7 +85,8 @@ export function createPlay(o: PlayOptions): Play {
     return s.growth > 0.7 ? make('harvest', 'field', ripe ? null : 'It is not ripe yet') : null
   }
   /** What a beginner has to know now. Nothing when all goes well. */
-  function lesson(): string | null {
+  const lesson = (): string | null => { const t = needs(); return t && o.touch ? t.replace(/([Pp])ress E/, (_, p: string) => (p === 'P' ? 'Tap the button' : 'tap the button')) : t }
+  function needs(): string | null {
     const s = season; if (sold || doing || over(s)) return null
     switch (s.stage) {
       case 'bare': return 'Go to the field and press E to prepare it.'
