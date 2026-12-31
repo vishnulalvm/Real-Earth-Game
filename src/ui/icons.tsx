@@ -1,0 +1,30 @@
+/** Thin white line symbols, drawn for this page. 24 x 24. */
+import type { ReactNode } from 'react'
+const Svg = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+export const Locate = () => <Svg><circle cx="12" cy="12" r="6.2" /><path d="M12 2.6v3.2M12 18.2v3.2M2.6 12h3.2M18.2 12h3.2" /><circle className="core" cx="12" cy="12" r="2.1" fill="currentColor" stroke="none" /></Svg>
+export const Plus = () => <Svg><path d="M12 6v12M6 12h12" /></Svg>
+export const Minus = () => <Svg><path d="M6 12h12" /></Svg>
+export const Needle = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 15 12H9z" fill="#ff6a5c" /><path d="M12 20.8 9 12h6z" fill="#f3f5f7" /></svg>
+export const View = () => <Svg><circle cx="12" cy="5.6" r="2.3" /><path d="M8.4 14.6V12a3.6 3.6 0 0 1 7.2 0v2.6h-1.5V21h-4.2v-6.4z" /></Svg>
+export const Menu = () => <Svg><path d="M5 8.5h14M5 15.5h14" /></Svg>
+export const Close = () => <Svg><path d="m7 7 10 10M17 7 7 17" /></Svg>
+export const Back = () => <Svg><path d="m14.5 6-6 6 6 6" /></Svg>
+export const Globe = () => <Svg><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17" /></Svg>
+export const Pin = () => <Svg><path d="M12 21c4.5-4.9 6.5-8.2 6.5-11a6.5 6.5 0 0 0-13 0c0 2.8 2 6.1 6.5 11z" /><circle cx="12" cy="10" r="2.3" /></Svg>
+export const Tune = () => <Svg><path d="M4 8h9M17.5 8H20M4 16h2.5M11 16h9" /><circle cx="15.2" cy="8" r="2.2" /><circle cx="8.7" cy="16" r="2.2" /></Svg>
+export const Heart = () => <Svg><path d="M12 19.5C6.5 15.8 4 12.9 4 9.7A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 8 1.7c0 3.2-2.5 6.1-8 9.8z" /></Svg>
+export const Jeep = () => <Svg><path d="M3 16.5v-4.6h3.6L8.8 7.500h7.100l1.200 4.400H21v4.600h-1.600M15.200 16.500H8.800M3 16.500h1.200" /><path d="M6.600 11.900h10.500M12.300 7.500v4.400" /><circle cx="6.500" cy="16.700" r="2.200" /><circle cx="17.400" cy="16.700" r="2.200" /></Svg>
+export const Out = () => <Svg><path d="M13.500 5H6.500v14h7M10.500 12H20M16.500 8.500 20 12l-3.500 3.500" /></Svg>
+export const Star = () => <Svg><path d="m12 4.200 2.400 4.900 5.400.8-3.900 3.800.9 5.400-4.800-2.600-4.800 2.600.9-5.400-3.900-3.800 5.400-.8z" /></Svg>
+export const Info = () => <Svg><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8v.1" /></Svg>
+
+const cloud = 'M7.5 17.5h9a3.7 3.7 0 0 0 .5-7.4 5.2 5.2 0 0 0-9.9-1A4.3 4.3 0 0 0 7.5 17.5z'
+/** Weather symbols that move a little: the sun turns, the rain falls. */
+export function Weather({ symbol }: { symbol: string }) {
+  const rays = <g className="rays"><path d="M12 2.8v2.2M12 19v2.2M2.8 12H5M19 12h2.2M5.5 5.5 7 7M17 17l1.5 1.5M18.5 5.5 17 7M7 17l-1.5 1.5" /></g>
+  if (symbol === 'sun') return <Svg>{rays}<circle cx="12" cy="12" r="4" /></Svg>
+  if (symbol === 'moon') return <Svg><path d="M18.5 14.5A7.5 7.5 0 0 1 9.5 5.5a7.5 7.5 0 1 0 9 9z" /></Svg>
+  if (symbol === 'mist') return <Svg><path className="drift" d="M4 9h13M7 13h13M4 17h11" /></Svg>
+  const wet = symbol === 'rain' || symbol === 'storm'
+  return <Svg><g transform={wet ? 'translate(0 -3)' : undefined}><path className="drift" d={cloud} /></g>{wet && <g className="drops"><path d="m9 17-1 3M13 17l-1 3M17 17l-1 3" /></g>}{symbol === 'storm' && <path className="bolt" d="m12.5 13-2 3.5h3l-2 3.5" />}</Svg>
+}

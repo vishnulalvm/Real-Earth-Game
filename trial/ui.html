@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>Trial: buttons</title><link rel="stylesheet" href="/src/ui/style.css"><body style="background:linear-gradient(#7fb2e6,#cfe0ea 45%,#8a9a6a 46%,#6d7a4c)"><div id="ui"></div>
+<script type="module">
+import { createRoot } from 'react-dom/client'; import { createElement } from 'react'; import { App } from '/src/ui/App.tsx'; import { ui, act, live, say } from '/src/ui/store.ts'
+createRoot(document.querySelector('#ui')).render(createElement(App)); act.map = (c) => { if (c.width !== 300) { c.width = c.height = 300; const g = c.getContext('2d'); g.fillStyle = '#1c242b'; g.fillRect(0, 0, 300, 300); g.strokeStyle = '#8d99a5'; g.lineWidth = 8; g.beginPath(); g.moveTo(0, 90); g.lineTo(300, 220); g.stroke() } }
+fetch('/api/world').then(r => r.json()).then(w => ui.set({ credits: w.credits })); setInterval(() => live.heading(40), 16)
+window.ui = ui; window.say = say; window.weather = { symbol: 'rain', words: '27 degrees, light rain', temperature: 27.3, wind: 9, rain: 1.2, humidity: 84, age: 300, missing: false }; setTimeout(() => { document.documentElement.dataset.ready = '1' }, 800)
+</script>

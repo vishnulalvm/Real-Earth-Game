@@ -1,0 +1,243 @@
+/**
+ * The solid world, only near those who move in it: ground, roads, bridges and walls within about 150 m. One Rapier world for the person and the jeep.
+ * Rapier is large, so it is loaded here and only here, when a place was chosen. In the loop: physics.step(dt) first, then person.update(dt), jeep.update(dt).
+ */
+import type * as Rapier from '@dimforge/rapier3d-compat'
+import { ShapeUtils, Vector2 } from 'three'
+import { SETTINGS } from '../settings'
+import { COVER, SURFACE, type House, type Pack, type Road, type Water } from '../data/pack'
+import type { Ground, Piece } from '../world/parts'
+
+/** Who may touch whom. Bodies that move (the jeep) take `MOVES`, the capsule of the person has `PERSON`. */
+export const TOUCH = { GROUND: 1, ROAD: 2, WALL: 4, MOVES: 8, PERSON: 16, TRUNK: 32 } as const
+export const touches = (is: number, whom = 0xffff) => ((is << 16) | whom) >>> 0
+export const STEP = 1 / 60
+/** Roads are drawn so far above their own height, see ROAD in the contract. Feet and wheels stand on what one sees. */
+export const ROAD_UP = 0.06
+/** A square is 8 x 8 blocks of 32 x 32 cells, about 150 m wide each. */
+const BLOCKS = 8, CELLS = 32
+/** Walls are only made in blocks nearer than this: nobody reaches those further away before they are there. */
+const WALLS = 60
+/** Trunks of trees: so near, so high, and asked for again after so many metres. A square can hold thousands of them. */
+const TRUNKS = 25, TRUNK_HIGH = 3, TRUNK_AGAIN = 8
+
+/** Grass and wet fields give none. */
+const DUST: Record<number, number> = { [COVER.unknown]: 0.4, [COVER.farmland]: 0.6, [COVER.built]: 0.6, [COVER.sand]: 1, [COVER.bare]: 1, [COVER.scrub]: 0.4, [COVER.road]: 0.6, [COVER.palms]: 0.4 }
+
+export type Under = 'earth' | 'hard'
+export interface Support { y: number; on: Under }
+export interface Physics {
+  R: typeof Rapier
+  world: Rapier.World
+  /** Keeps the solid world around these places. `all`: at once, not a little in each frame. */
+  around: (points: { x: number; z: number }[], all?: boolean) => void
+  /** Runs as many steps of 1/60 s as have passed. `each` and all those from `every` are called before each step. */
+  step: (dt: number, each?: () => void) => void
+  every: (call: () => void) => () => void
+  /** How far we are between the last step and the next, 0..1. Draw things at before + (now - before) * between. */
+  readonly between: number
+  /** What one stands on at x, z when one's knees are at `top`: land, road, bridge or roof. Null where no land is yet. */
+  under: (x: number, top: number, z: number) => Support | null
+  /** Metres of water over the land there, 0 when dry. `level` is where its surface is. */
+  water: (x: number, z: number) => { deep: number; level: number }
+  /** 0..1: how much dust the bare ground there gives when it is dry. */
+  dusty: (x: number, z: number) => number
+  /** Inside a house, or nearer than `space` metres to its walls. */
+  inHouse: (x: number, z: number, space?: number) => boolean
+  /** A trunk of a tree nearer than `space` metres to its bark. */
+  atTrunk: (x: number, z: number, space: number) => boolean
+  /** Metres that are free of walls from a in the direction d (length 1), at most `far`. */
+  free: (a: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, far: number) => number
+  shift: (x: number, z: number) => void
+  dispose: () => void
+}
+
+interface Index { roads: { road: Road; from: number }[][]; houses: House[][]; waters: { water: Water; box: number[]; level: boolean }[] }
+const indexes = new WeakMap<Pack, Index>()
+/** Sorts what a square holds into its blocks, once. */
+function indexOf(pack: Pack): Index {
+  const known = indexes.get(pack); if (known) return known
+  const lists = <T>() => Array.from({ length: BLOCKS * BLOCKS }, (): T[] => []), cell = (u: number) => Math.min(Math.max(Math.floor(u * BLOCKS), 0), BLOCKS - 1)
+  const index: Index = { roads: lists(), houses: lists(), waters: [] }
+  for (const road of pack.roads()) { const p = road.points; for (let i = 0; i + 5 < p.length; i += 3) index.roads[cell((p[i + 2] + p[i + 5]) / 2) * BLOCKS + cell((p[i] + p[i + 3]) / 2)].push({ road, from: i }) }
+  for (const h of pack.houses()) { const r = h.rings[0]; if (!r || r.length < 6) continue; let x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; z += r[i + 1] } index.houses[cell((z * 2) / r.length) * BLOCKS + cell((x * 2) / r.length)].push(h) }
+  for (const water of pack.waters()) {
+    const r = water.rings[0]; if (!r?.length) continue
+    const box = [1e9, 1e9, -1e9, -1e9]; let lo = 1e9, hi = -1e9
+    for (let i = 0; i < r.length; i += 3) { box[0] = Math.min(box[0], r[i]); box[1] = Math.min(box[1], r[i + 2]); box[2] = Math.max(box[2], r[i]); box[3] = Math.max(box[3], r[i + 2]); lo = Math.min(lo, r[i + 1]); hi = Math.max(hi, r[i + 1]) }
+    if (water.line) { const w = water.width / 2 / pack.side; box[0] -= w; box[1] -= w; box[2] += w; box[3] += w }
+    index.waters.push({ water, box, level: hi - lo < 0.01 })
+  }
+  indexes.set(pack, index); return index
+}
+
+/** Is a point inside of rings (a hole counts as outside)? `each`: numbers for one point. */
+function inside(rings: Float32Array[], each: number, x: number, z: number): boolean {
+  let is = false
+  for (const r of rings) for (let i = 0, j = r.length - each; i < r.length; j = i, i += each) {
+    const zi = r[i + each - 1], zj = r[j + each - 1]
+    if (zi > z !== zj > z && x < ((r[j] - r[i]) * (z - zi)) / (zj - zi) + r[i]) is = !is
+  }
+  return is
+}
+/** The nearest point on a line of points: distance squared, and the height there when each point has three numbers. */
+function nearest(r: Float32Array, each: number, x: number, z: number, closed: boolean): { d2: number; y: number } {
+  let d2 = Infinity, y = 0
+  for (let i = closed ? 0 : each, j = closed ? r.length - each : 0; i < r.length; j = i, i += each) {
+    const ax = r[j], az = r[j + each - 1], dx = r[i] - ax, dz = r[i + each - 1] - az, t = Math.min(Math.max(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0), 1), d = (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2
+    if (d < d2) { d2 = d; y = each === 3 ? r[j + 1] + (r[i + 1] - r[j + 1]) * t : 0 }
+  }
+  return { d2, y }
+}
+
+/** The very triangles that are drawn: Rapier parts each cell from its north-east to its south-west corner, as we do (tests/person.test.ts proves it). Column by column. */
+export function blockHeights(heights: Float32Array, n: number, i0: number, j0: number, cells = CELLS): Float32Array {
+  const out = new Float32Array((cells + 1) ** 2), wide = n + 2
+  for (let i = 0; i <= cells; i++) for (let j = 0; j <= cells; j++) out[i * (cells + 1) + j] = heights[(j0 + j + 1) * wide + i0 + i + 1]
+  return out
+}
+
+/** Level strips along the parts of roads, in metres from the corner of the square. */
+function strips(parts: { road: Road; from: number }[], side: number): { points: Float32Array; index: Uint32Array } {
+  const points = new Float32Array(parts.length * 12), index = new Uint32Array(parts.length * 6)
+  const across = (p: Float32Array, i: number, half: number): [number, number] => {
+    const a = Math.max(i - 3, 0), b = Math.min(i + 3, p.length - 3), l1 = Math.hypot(p[i] - p[a], p[i + 2] - p[a + 2]) || 1, l2 = Math.hypot(p[b] - p[i], p[b + 2] - p[i + 2]) || 1
+    let dx = (p[i] - p[a]) / l1 + (p[b] - p[i]) / l2, dz = (p[i + 2] - p[a + 2]) / l1 + (p[b + 2] - p[i + 2]) / l2; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l
+    const straight = a === i ? 1 : Math.abs(((p[i] - p[a]) * dx + (p[i + 2] - p[a + 2]) * dz) / l1), w = half / Math.max(straight, 0.5)
+    return [-dz * w, dx * w]
+  }
+  parts.forEach(({ road, from }, k) => {
+    const p = road.points
+    for (const e of [0, 1]) { const i = from + e * 3, [ox, oz] = across(p, i, road.width / 2), x = p[i] * side, z = p[i + 2] * side, y = p[i + 1] + ROAD_UP; points.set([x - ox, y, z - oz, x + ox, y, z + oz], k * 12 + e * 6) }
+    index.set([0, 2, 1, 1, 2, 3].map((v) => k * 4 + v), k * 6)
+  })
+  return { points, index }
+}
+
+/** Upright walls and a lid. They start a little below the floor, so that nobody slips under them. */
+function walls(house: House, side: number): { points: Float32Array; index: Uint32Array } {
+  const flat = house.rings.filter((r) => r.length >= 6).map((r) => { const l: Vector2[] = []; for (let i = 0; i < r.length; i += 2) l.push(new Vector2(r[i] * side, r[i + 1] * side)); return l })
+  const all = flat.flat(), n = all.length, points = new Float32Array(n * 6), index: number[] = []
+  all.forEach((p, i) => { points.set([p.x, house.floor - 0.8, p.y], i * 3); points.set([p.x, house.floor + house.height, p.y], (n + i) * 3) })
+  let from = 0
+  for (const ring of flat) { for (let i = 0; i < ring.length; i++) { const a = from + i, b = from + ((i + 1) % ring.length); index.push(a, b, n + a, n + a, b, n + b) } from += ring.length }
+  for (const [a, b, c] of ShapeUtils.triangulateShape(flat[0], flat.slice(1))) index.push(n + a, n + c, n + b)
+  return { points, index: new Uint32Array(index) }
+}
+
+interface Block { piece: Piece; i: number; j: number; ground: Rapier.Collider[]; walls: Rapier.Collider[]; left: House[] | null }
+
+export async function createPhysics(ground: Ground): Promise<Physics> {
+  const R = await import('@dimforge/rapier3d-compat'); await R.init()
+  const world = new R.World({ x: 0, y: -9.81, z: 0 }); world.timestep = STEP
+  const blocks = new Map<string, Block>(), hard = new Set<number>(), calls = new Set<() => void>()
+  let seen: { x: number; z: number }[] = [], rest = 0, fresh = false, between = 0
+  const side = () => ground.frame.side
+
+  const put = (desc: Rapier.ColliderDesc, piece: Piece, is: number) => { fresh = true; return world.createCollider(desc.setTranslation(piece.x + desc.translation.x, desc.translation.y, piece.z + desc.translation.z).setCollisionGroups(touches(is)).setFriction(1)) }
+  function lay(b: Block): void {
+    const { pack } = b.piece, wide = (CELLS / (pack.n - 1)) * side(), k = b.j * BLOCKS + b.i
+    const land = R.ColliderDesc.heightfield(CELLS, CELLS, blockHeights(pack.heights(), pack.n, b.i * CELLS, b.j * CELLS), { x: wide, y: 1, z: wide }, R.HeightFieldFlags.FIX_INTERNAL_EDGES)
+    b.ground.push(put(land.setTranslation((b.i + 0.5) * wide, 0, (b.j + 0.5) * wide), b.piece, TOUCH.GROUND))
+    const parts = indexOf(pack).roads[k]
+    for (const earth of [false, true]) {
+      const some = parts.filter((p) => (p.road.surface === SURFACE.earth) === earth); if (!some.length) continue
+      const s = strips(some, side()), c = put(R.ColliderDesc.trimesh(s.points, s.index), b.piece, TOUCH.ROAD); b.ground.push(c); if (!earth) hard.add(c.handle)
+    }
+  }
+  const drop = (list: Rapier.Collider[]) => { for (const c of list) { hard.delete(c.handle); world.removeCollider(c, false) } list.length = 0 }
+  /** Metres from the nearest of the places to a block. */
+  const away = (b: { piece: Piece; i: number; j: number }) => { const w = side() / BLOCKS, x = b.piece.x + b.i * w, z = b.piece.z + b.j * w; let d = Infinity; for (const p of seen) d = Math.min(d, Math.hypot(Math.max(x - p.x, 0, p.x - x - w), Math.max(z - p.z, 0, p.z - z - w))); return d }
+
+  function scan(): void {
+    const near = SETTINGS.walk.physics, pieces = ground.pieces()
+    for (const [key, b] of blocks) {
+      const d = pieces.includes(b.piece) ? away(b) : Infinity
+      if (d > near * 1.25) { drop(b.ground); drop(b.walls); blocks.delete(key) } else if (d > WALLS * 1.6 && b.left) { drop(b.walls); b.left = null }
+    }
+    for (const piece of pieces) for (let j = 0; j < BLOCKS; j++) for (let i = 0; i < BLOCKS; i++) {
+      const key = `${piece.tile.x}/${piece.tile.y}/${i}/${j}`, d = away({ piece, i, j }); if (d > near) continue
+      let b = blocks.get(key); if (!b) { b = { piece, i, j, ground: [], walls: [], left: null }; blocks.set(key, b); lay(b) }
+      if (d < WALLS && !b.left) b.left = [...indexOf(piece.pack).houses[j * BLOCKS + i]]
+    }
+  }
+  /** Walls take the most time in a town, so only some in each frame. */
+  function build(all: boolean): void {
+    const end = performance.now() + 1
+    for (const b of blocks.values()) while (b.left?.length) {
+      const s = walls(b.left.pop()!, side()); if (s.index.length) b.walls.push(put(R.ColliderDesc.trimesh(s.points, s.index, R.TriMeshFlags.FIX_INTERNAL_EDGES), b.piece, TOUCH.WALL))
+      if (!all && performance.now() > end) return
+    }
+  }
+  const trunks = new Map<string, Rapier.Collider>(); let asked: { x: number; z: number }[] = []
+  function plant(points: { x: number; z: number }[], again: boolean): void {
+    if (!ground.trunks || (!again && points.length === asked.length && points.every((p, i) => Math.hypot(p.x - asked[i].x, p.z - asked[i].z) < TRUNK_AGAIN))) return
+    asked = points.map(({ x, z }) => ({ x, z })); const stay = new Set<string>()
+    for (const p of asked) for (const t of ground.trunks(p.x, p.z, TRUNKS)) {
+      const key = `${t.x.toFixed(2)} ${t.z.toFixed(2)}`, h = stay.has(key) ? null : ground.height(t.x, t.z); if (h === null) continue; stay.add(key); if (trunks.has(key)) continue
+      fresh = true; trunks.set(key, world.createCollider(R.ColliderDesc.cylinder(TRUNK_HIGH / 2, Math.max(t.radius, 0.03)).setTranslation(t.x, h + TRUNK_HIGH / 2, t.z).setCollisionGroups(touches(TOUCH.TRUNK))))
+    }
+    for (const [key, c] of trunks) if (!stay.has(key)) { world.removeCollider(c, false); trunks.delete(key) }
+  }
+  /** Rapier only finds new and moved things after a step. This one takes next to no time (with 0 it does not look at what moved). */
+  const settle = () => { world.timestep = 1e-6; world.step(); world.timestep = STEP; fresh = false }
+  const physics: Physics = {
+    R, world, get between() { return between },
+    around(points, all = false) {
+      if (all || points.length !== seen.length || points.some((p, i) => Math.hypot(p.x - seen[i].x, p.z - seen[i].z) > 10)) { seen = points.map(({ x, z }) => ({ x, z })); scan() }
+      plant(points, all); build(all); if (fresh && all) settle()
+    },
+    step(dt, each) {
+      // What is longer than a tenth of a second was a pause, not a movement: the page was hidden, or the computer was busy.
+      rest += Math.min(Math.max(dt, 0), 0.1)
+      while (rest >= STEP - 1e-9) { rest -= STEP; each?.(); for (const c of calls) c(); world.step(); fresh = false }
+      between = Math.max(rest / STEP, 0)
+    },
+    every(call) { calls.add(call); return () => { calls.delete(call) } },
+    under(x, top, z) {
+      const h = ground.height(x, z); if (h === null) return null
+      const long = top - h; if (long <= 0) return { y: h, on: 'earth' }
+      const hit = world.castRay(new R.Ray({ x, y: top, z }, { x: 0, y: -1, z: 0 }), long, true, undefined, touches(0xffff, TOUCH.ROAD | TOUCH.WALL | TOUCH.MOVES))
+      if (!hit || hit.timeOfImpact <= 0) return { y: h, on: 'earth' }
+      const road = hit.collider.collisionGroups() >>> 16 === TOUCH.ROAD
+      return { y: top - hit.timeOfImpact, on: !road || hard.has(hit.collider.handle) ? 'hard' : 'earth' }
+    },
+    water(x, z) {
+      const s = side(), piece = ground.pieces().find((p) => x >= p.x && z >= p.z && x < p.x + s && z < p.z + s), dry = { deep: 0, level: -Infinity }; if (!piece) return dry
+      const u = (x - piece.x) / s, v = (z - piece.z) / s; let level = -Infinity
+      for (const { water: w, box, level: flat } of indexOf(piece.pack).waters) {
+        if (u < box[0] || v < box[1] || u > box[2] || v > box[3]) continue
+        if (w.line) { const n = nearest(w.rings[0], 3, u, v, false); if (n.d2 * s * s < (w.width / 2) ** 2) level = Math.max(level, n.y) } else if (inside(w.rings, 3, u, v)) level = Math.max(level, flat ? w.rings[0][1] : nearest(w.rings[0], 3, u, v, true).y)
+      }
+      if (level === -Infinity) return dry
+      return { deep: Math.max(level - (ground.height(x, z) ?? level), 0), level }
+    },
+    dusty(x, z) {
+      const s = side(), piece = ground.pieces().find((p) => x >= p.x && z >= p.z && x < p.x + s && z < p.z + s), cover = piece?.pack.cover(); if (!piece || !cover) return 0.5
+      return DUST[cover.cells[Math.floor(((z - piece.z) / s) * cover.n) * cover.n + Math.floor(((x - piece.x) / s) * cover.n)]] ?? 0
+    },
+    inHouse(x, z, space = 0) {
+      const s = side(), w = s / BLOCKS
+      for (const b of blocks.values()) {
+        // The middle of a house is in the block, its walls can reach out of it.
+        const bx = b.piece.x + b.i * w, bz = b.piece.z + b.j * w; if (x < bx - 60 || z < bz - 60 || x > bx + w + 60 || z > bz + w + 60) continue
+        const u = (x - b.piece.x) / s, v = (z - b.piece.z) / s
+        for (const h of indexOf(b.piece.pack).houses[b.j * BLOCKS + b.i]) if (inside(h.rings, 2, u, v) || (space && h.rings.some((r) => nearest(r, 2, u, v, true).d2 * s * s < space * space))) return true
+      }
+      return false
+    },
+    atTrunk(x, z, space) { return (ground.trunks?.(x, z, space + 2) ?? []).some((t) => Math.hypot(t.x - x, t.z - z) < t.radius + space) },
+    free(a, d, far) { return world.castRay(new R.Ray(a, d), far, false, undefined, touches(0xffff, TOUCH.WALL))?.timeOfImpact ?? far },
+    shift(x, z) {
+      const by = (o: { translation: () => { x: number; y: number; z: number } }) => { const t = o.translation(); return { x: t.x + x, y: t.y, z: t.z + z } }
+      world.forEachCollider((c) => { if (!c.parent()) c.setTranslation(by(c)) }); world.forEachRigidBody((b) => b.setTranslation(by(b), false))
+      for (const p of seen) { p.x += x; p.z += z }
+      // Their names are their places, so they are asked for anew.
+      for (const c of trunks.values()) world.removeCollider(c, false); trunks.clear(); plant(seen, true)
+      settle()
+    },
+    dispose() { offPieces(); offShift(); calls.clear(); blocks.clear(); world.free() },
+  }
+  const offShift = ground.onShift((x, z) => physics.shift(x, z)), offPieces = ground.onPieces(() => { if (seen.length) physics.around(seen, true) })
+  return physics
+}

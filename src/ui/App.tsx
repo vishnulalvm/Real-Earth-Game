@@ -1,0 +1,215 @@
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import * as Icon from './icons'
+import { PLACES } from './places'
+import { act, live, ui, useUI, type Credit, type Panel } from './store'
+
+function Round({ label, onClick, children, className = '', at = 0 }: { label: string; onClick: () => void; children: ReactNode; className?: string; at?: number }) {
+  return <button type="button" className={`round ${className}`} aria-label={label} title={label} onClick={onClick} style={{ '--at': at } as CSSProperties}>{children}</button>
+}
+
+function LocateButton() {
+  const finding = useUI((s) => s.finding), no = useUI((s) => s.no)
+  return (
+    <Round label="Your location" onClick={() => act.locate()} className={`locate${finding ? ' finding' : ''}`}>
+      <span key={no} className={no ? 'no' : ''}><Icon.Locate /></span>
+      <svg className="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22.500" /></svg>
+    </Round>
+  )
+}
+
+/** The needle swings a bit too far and settles, like a real one. */
+function Compass() {
+  const needle = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    let shown = 0, speed = 0, last = performance.now()
+    live.heading = (to) => {
+      const now = performance.now(), dt = Math.min((now - last) / 1000, 0.05); last = now
+      const off = ((-to - shown) % 360 + 540) % 360 - 180
+      if (Math.abs(off) < 0.05 && Math.abs(speed) < 0.05) return
+      if (ui.get().calm) { shown += off; speed = 0 } else { speed += (off * 130 - speed * 13) * dt; shown += speed * dt }
+      if (needle.current) needle.current.style.transform = `rotate(${shown.toFixed(2)}deg)`
+    }
+    return () => { live.heading = () => {} }
+  }, [])
+  return <Round label="Turn north up" onClick={() => act.north()} at={1}><span ref={needle} className="needle"><Icon.Needle /></span></Round>
+}
+
+function Controls() {
+  const mode = useUI((s) => s.mode), kmh = useUI((s) => s.kmh), beside = useUI((s) => s.beside), ground = mode === 'ground'
+  if (mode === 'flying' || mode === 'making') return null
+  return (
+    <div className="controls" key={mode} role="toolbar" aria-label="View">
+      <LocateButton />
+      <Compass />
+      {ground && (kmh !== null || beside) && <Round label={kmh !== null ? 'Get out (E)' : 'Drive (E)'} className="ride" onClick={() => act.jeep()} at={2}>{kmh !== null ? <Icon.Out /> : <Icon.Jeep />}</Round>}
+      {ground && <Round label="Change the view" onClick={() => act.view()} at={2}><Icon.View /></Round>}
+      <div className="pair" style={{ '--at': 3 } as CSSProperties}>
+        <button type="button" aria-label="Farther" title="Farther" onClick={() => act.zoom(-1)}><Icon.Minus /></button>
+        <button type="button" aria-label="Nearer" title="Nearer" onClick={() => act.zoom(1)}><Icon.Plus /></button>
+      </div>
+    </div>
+  )
+}
+
+function HintLine() {
+  const hint = useUI((s) => s.hint)
+  return <div className="hints" role="status">{hint && <p className="hint" key={hint.text}>{hint.text}{hint.action && <button type="button" onClick={hint.action.run}>{hint.action.label}</button>}</p>}</div>
+}
+
+/** How fast the jeep goes. */
+function Speed() {
+  const kmh = useUI((s) => s.kmh), mode = useUI((s) => s.mode)
+  return kmh === null || mode !== 'ground' ? null : <p className="speed" aria-label="Speed"><b>{kmh}</b> km/h</p>
+}
+
+function MakingLine() {
+  const text = useUI((s) => s.making), mode = useUI((s) => s.mode)
+  if (mode !== 'making' && mode !== 'flying') return null
+  return <div className="making"><p key={text?.replace(/[\d,.]+/g, '') ?? ''}>{text}</p><button type="button" onClick={() => act.skip()}>Skip</button></div>
+}
+
+/** The name of a road or place, letter by letter. */
+function NameLine() {
+  const name = useUI((s) => s.name)
+  return <div className="name" aria-live="polite">{name && <p key={name} aria-label={name}>{[...name].map((c, i) => <span key={i} aria-hidden="true" style={{ '--at': i / Math.max(8, name.length) } as CSSProperties}>{c === ' ' ? '\u00a0' : c}</span>)}</p>}</div>
+}
+
+/** For fingers: the stick appears under the left thumb wherever it lands. Pulled far it runs. The rest of the screen looks around. */
+function Stick() {
+  const mode = useUI((s) => s.mode), big = useUI((s) => s.bigMap), area = useRef<HTMLDivElement>(null), finger = useRef<number | null>(null), from = useRef({ x: 0, y: 0 })
+  useEffect(() => () => act.stick(0, 0, false), [mode, big])
+  if (mode !== 'ground' || big || !matchMedia('(any-pointer: coarse)').matches) return null
+  const REACH = 52, move = (e: ReactPointerEvent) => {
+    if (finger.current !== e.pointerId || !area.current) return
+    const dx = e.clientX - from.current.x, dy = e.clientY - from.current.y, d = Math.hypot(dx, dy), k = d > REACH ? REACH / d : 1, much = Math.min(1, Math.max(0, d - 6) / (REACH - 6)) / (d || 1)
+    area.current.style.setProperty('--x', `${dx * k}px`); area.current.style.setProperty('--y', `${dy * k}px`); area.current.classList.toggle('runs', d > REACH * 1.35); act.stick(dx * much, -dy * much, d > REACH * 1.35)
+  }
+  const end = (e: ReactPointerEvent) => { if (finger.current !== e.pointerId) return; finger.current = null; area.current?.classList.remove('held', 'runs'); area.current?.style.setProperty('--x', '0px'); area.current?.style.setProperty('--y', '0px'); act.stick(0, 0, false) }
+  return (
+    <div className="stick" ref={area} aria-hidden="true" onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+      onPointerDown={(e) => {
+        if (finger.current !== null || e.pointerType === 'mouse') return
+        finger.current = e.pointerId; from.current = { x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId); const b = e.currentTarget.getBoundingClientRect()
+        e.currentTarget.style.setProperty('--at-x', `${e.clientX - b.left}px`); e.currentTarget.style.setProperty('--at-y', `${e.clientY - b.top}px`); e.currentTarget.classList.add('held')
+      }}><span className="base"><span className="knob" /></span></div>
+  )
+}
+
+function RoundMap() {
+  const mode = useUI((s) => s.mode), big = useUI((s) => s.bigMap), canvas = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    if (mode !== 'ground' || !canvas.current) return
+    let id = 0; const draw = () => { if (canvas.current) act.map(canvas.current, big); id = requestAnimationFrame(draw) }
+    draw(); return () => cancelAnimationFrame(id)
+  }, [mode, big])
+  if (mode !== 'ground') return null
+  return (
+    <div className={`map${big ? ' big' : ''}`}>
+      <canvas ref={canvas} role="button" tabIndex={0} aria-label={big ? 'Map. Tap a place to go there.' : 'Open the map'}
+        onClick={(e) => { if (!big) return ui.set({ bigMap: true }); const b = e.currentTarget.getBoundingClientRect(); act.correct((e.clientX - b.left) / b.width - 0.5, (e.clientY - b.top) / b.height - 0.5) }}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ui.set({ bigMap: !big }) } }} />
+      {big && <button type="button" className="close" aria-label="Close the map" onClick={() => ui.set({ bigMap: false })}><Icon.Close /></button>}
+    </div>
+  )
+}
+
+/** Words of a credit that its licence wants as a link become one. */
+function CreditText({ credit }: { credit: Credit }) {
+  let parts: ReactNode[] = [credit.text]
+  for (const l of credit.links) parts = parts.flatMap((p) => { if (typeof p !== 'string' || !p.includes(l.words)) return [p]; const [a, ...b] = p.split(l.words); return [a, <a key={l.url} href={l.url} target="_blank" rel="noreferrer">{l.words}</a>, b.join(l.words)] })
+  return <>{parts}</>
+}
+const EARTH: Credit = { text: 'Earth: NASA Earth Observatory', links: [{ words: 'NASA Earth Observatory', url: 'https://science.nasa.gov/earth/earth-observatory/' }] }
+function CreditLine() {
+  const credits = useUI((s) => s.credits), mode = useUI((s) => s.mode)
+  return <footer className="credits">{(mode === 'earth' || mode === 'flying' ? [EARTH, ...credits] : credits).map((c, i) => <span key={i}><CreditText credit={c} /></span>)}</footer>
+}
+
+const Row = ({ icon, children, onClick, note }: { icon: ReactNode; children: ReactNode; onClick: () => void; note?: string }) => <button type="button" className="row" onClick={onClick}>{icon}<span>{children}{note && <small>{note}</small>}</span></button>
+const open = (panel: Panel) => ui.set({ panel })
+
+function Places() {
+  const [typed, setTyped] = useState(''), m = /^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(typed), good = m && Math.abs(+m[1]) <= 85 && Math.abs(+m[2]) <= 180
+  const kept = useUI((s) => s.kept)
+  return (
+    <>
+      {kept.length > 0 && <div className="list kept">{kept.map((p) => <div className="pairs" key={p.id}><Row icon={<Icon.Star />} onClick={() => { open(null); act.fly(p) }}>{p.name}</Row><button type="button" className="bin" aria-label={`Forget ${p.name}`} title="Forget" onClick={() => act.forget(p.id)}><Icon.Close /></button></div>)}</div>}
+      <div className="list">{PLACES.map((p) => <Row key={p.name} icon={<Icon.Pin />} note={p.note} onClick={() => { open(null); act.fly(p) }}>{p.name}</Row>)}</div>
+      <form onSubmit={(e) => { e.preventDefault(); if (good) { open(null); act.fly({ lat: +m[1], lon: +m[2] }) } }}>
+        <label htmlFor="at">Latitude, longitude</label>
+        <div className="field"><input id="at" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="10.77, 76.65" inputMode="text" autoComplete="off" /><button type="submit" disabled={!good}>Fly here</button></div>
+      </form>
+    </>
+  )
+}
+function Settings() {
+  const quality = useUI((s) => s.quality), calm = useUI((s) => s.calm), sees = useUI((s) => s.sees), day = useUI((s) => s.day), sound = useUI((s) => s.sound), [sure, setSure] = useState(false)
+  return (
+    <>
+      <fieldset><legend>Picture</legend><div className="choice">{(['auto', 'low', 'medium', 'high'] as const).map((q) => <label key={q}><input type="radio" name="quality" checked={quality === q} onChange={() => ui.set({ quality: q })} /><span>{{ auto: 'Automatic', low: 'Low', medium: 'Medium', high: 'High' }[q]}</span></label>)}</div></fieldset>
+      <label className="slide">How far one can see<input type="range" min="0" max="1" step="0.05" value={sees} onChange={(e) => ui.set({ sees: +e.target.value })} /></label>
+      <label className="slide">Sound<input type="range" min="0" max="1" step="0.05" value={sound} onChange={(e) => ui.set({ sound: +e.target.value })} /></label>
+      <label className="switch">Always by day<input type="checkbox" role="switch" checked={day} onChange={(e) => ui.set({ day: e.target.checked })} /></label>
+      <label className="switch">Less movement<input type="checkbox" role="switch" checked={calm} onChange={(e) => ui.set({ calm: e.target.checked })} /></label>
+      <button type="button" className="forget" onBlur={() => setSure(false)} onClick={() => { if (!sure) return setSure(true); setSure(false); act.forgetAll() }}>{sure ? 'Tap again to forget it all' : 'Forget my places and settings'}</button>
+    </>
+  )
+}
+function WeatherPanel() {
+  const w = useUI((s) => s.weather); if (!w) return null
+  if (w.missing) return <p className="note">Weather not available. It is tried again every few minutes.</p>
+  return <dl><dt>Temperature</dt><dd>{Math.round(w.temperature)} °C</dd><dt>Wind</dt><dd>{Math.round(w.wind)} km/h</dd><dt>Rain</dt><dd>{w.rain < 0.05 ? 'none' : `${w.rain.toFixed(1)} mm an hour`}</dd><dt>Humidity</dt><dd>{Math.round(w.humidity)} %</dd><dt>Read</dt><dd>{w.age < 90 ? 'just now' : `${Math.round(w.age / 60)} minutes ago`}</dd></dl>
+}
+const TITLES = { menu: '', places: 'Places', settings: 'Settings', credits: 'Credits', weather: 'Weather here' }
+
+function Corner() {
+  const panel = useUI((s) => s.panel), mode = useUI((s) => s.mode), weather = useUI((s) => s.weather), credits = useUI((s) => s.credits), kmh = useUI((s) => s.kmh === null ? null : 1), box = useRef<HTMLElement>(null)
+  useEffect(() => { if (panel) box.current?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true }) }, [panel])
+  if (mode === 'flying' || mode === 'making') return null
+  return (
+    <div className="corner">
+      {mode === 'ground' && weather && !weather.missing && <button type="button" className="weather" aria-label={`Weather: ${weather.words}`} onClick={() => open(panel === 'weather' ? null : 'weather')}><Icon.Weather symbol={weather.symbol} /><Rolling value={Math.round(weather.temperature)} />°</button>}
+      <Round label={panel ? 'Close' : 'Menu'} onClick={() => open(panel ? null : 'menu')}>{panel ? <Icon.Close /> : <Icon.Menu />}</Round>
+      {panel && (
+        <section className="panel" ref={box} key={panel} aria-label={TITLES[panel] || 'Menu'}>
+          {TITLES[panel] && <h2>{panel !== 'weather' && <button type="button" aria-label="Back" onClick={() => open('menu')}><Icon.Back /></button>}{TITLES[panel]}</h2>}
+          {panel === 'menu' && <>
+            <Row icon={<Icon.Pin />} onClick={() => open('places')}>Places</Row>
+            {mode === 'ground' && <Row icon={kmh !== null ? <Icon.Out /> : <Icon.Jeep />} onClick={() => { open(null); act.jeep() }}>{kmh !== null ? 'Leave the jeep' : 'Take the jeep'}</Row>}
+            {mode === 'ground' && <Row icon={<Icon.Star />} onClick={() => { open(null); act.keep() }}>Save this place</Row>}
+            {mode === 'ground' && <Row icon={<Icon.Globe />} onClick={() => { open(null); act.earth() }}>Back to the Earth</Row>}
+            <Row icon={<Icon.Heart />} onClick={() => window.open('/give', '_blank', 'noopener')}>Make a place better</Row>
+            <Row icon={<Icon.Tune />} onClick={() => open('settings')}>Settings</Row>
+            <Row icon={<Icon.Info />} onClick={() => open('credits')}>Credits</Row>
+          </>}
+          {panel === 'places' && <Places />}
+          {panel === 'settings' && <Settings />}
+          {panel === 'weather' && <WeatherPanel />}
+          {panel === 'credits' && <ul>{[EARTH, ...credits].map((c, i) => <li key={i}><CreditText credit={c} /></li>)}<li>Names of places on the Earth: Natural Earth</li><li>Made with three.js, Rapier and React</li></ul>}
+        </section>
+      )}
+    </div>
+  )
+}
+/** A number that rolls to its new value. */
+function Rolling({ value }: { value: number }) {
+  const [shown, set] = useState(value), at = useRef(value)
+  useEffect(() => {
+    const from = at.current, t0 = performance.now(); let id = 0
+    const go = (t: number) => { const k = ui.get().calm ? 1 : Math.min(1, (t - t0) / 300); at.current = from + (value - from) * (1 - (1 - k) ** 3); set(Math.round(at.current)); if (k < 1) id = requestAnimationFrame(go) }
+    id = requestAnimationFrame(go); return () => cancelAnimationFrame(id)
+  }, [value])
+  return <>{shown}</>
+}
+
+export function App() {
+  const calm = useUI((s) => s.calm), mode = useUI((s) => s.mode), [quiet, setQuiet] = useState(false)
+  // After four seconds without touching anything, all of it fades to a third.
+  useEffect(() => {
+    let id = 0; const wake = () => { setQuiet(false); clearTimeout(id); id = window.setTimeout(() => { if (!ui.get().panel && !ui.get().hint?.action) setQuiet(true) }, 4000) }
+    const on = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focusin'] as const; for (const e of on) addEventListener(e, wake, { passive: true }); wake()
+    const key = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; const s = ui.get(); if (s.mode === 'flying' || s.mode === 'making') act.skip(); else if (s.bigMap) ui.set({ bigMap: false }); else ui.set({ panel: s.panel === 'menu' || s.panel === 'weather' ? null : 'menu' }) }
+    addEventListener('keydown', key); return () => { clearTimeout(id); for (const e of on) removeEventListener(e, wake); removeEventListener('keydown', key) }
+  }, [])
+  return <div className={`all ${mode}${quiet ? ' quiet' : ''}${calm ? ' calm' : ''}`}><HintLine /><NameLine /><MakingLine /><Stick /><Corner /><Speed /><RoundMap /><Controls /><CreditLine /></div>
+}

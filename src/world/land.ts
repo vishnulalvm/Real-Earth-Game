@@ -1,0 +1,284 @@
+/** The land around the person: it asks for what is needed, puts it into the scene bit by bit, and takes away what lies behind. See stream.ts for what is needed, land.worker.ts for the building. */
+import { BufferAttribute, BufferGeometry, DataTexture, DynamicDrawUsage, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, RedFormat, SRGBColorSpace, Sphere, Vector3, type Material, type Object3D, type Scene } from 'three'
+import { heightIn, readPack } from '../data/pack'
+import { browserStore, Kept } from '../data/squares'
+import { groundMaterial } from '../ground/material'
+import { SETTINGS } from '../settings'
+import { drawers } from './drawers'
+import { cornerOf, frameAt, toMetres, type Place } from './geo'
+import type { Counts, FromWorker, GroundDone, ThingsDone, ToWorker } from './land.worker'
+import { MADE, type Drawn, type Ground, type Look, type Piece, type Trunk } from './parts'
+import { blockIndex, blockUv, BLOCKS, FAR_INDEX, farIndex, farParts, farUv, heightOnMiddle, MIDDLE, NEAR, seam, type Levels, type Shape } from './shapes'
+import { FAR, farKey, squareKey, Stream, type Detail, type Job } from './stream'
+
+export interface Walk { x: number; z: number; dirX: number; dirZ: number; speed: number }
+export interface Progress { asked: number; here: number; of: number; counts: { roads: number; houses: number; waters: number; plants: number; [name: string]: number }; failed: number; waiting: number; offline: boolean }
+export interface Land extends Ground {
+  /** Called in each frame before it is drawn. `at` is the person in metres near zero, `dirX`, `dirZ` where they go. */
+  update: (at: Walk, dt: number, camera: Vector3) => void
+  progress: () => Progress
+  /** The ground of the square under the person is there. */
+  ready: () => boolean
+  /** All nine near squares are there with everything on them, or will not come. */
+  nearReady: () => boolean
+  numbers: () => Record<string, number | string>
+  /** One simple sentence when something is wrong. */
+  message: () => string | null
+  /** What the builder `name` made for a near square. */
+  data: (tile: { x: number; y: number }, name: string) => unknown
+  dispose: () => void
+}
+/** A square, or a piece of far land, that is drawn or is about to be. */
+interface Spot {
+  key: string; far: boolean; x: number; y: number; detail: Detail; group: Group; meshes: Mesh<BufferGeometry, Material>[]; material: Material; levels: Levels | null; picture: DataTexture | null; cover: DataTexture | null
+  piece: Piece | null; heights: Float32Array | null; version: number; counts: Counts; drawn: Drawn[]; /** Blocks of things that still have to go into the scene, one in each frame. */ waits: Object3D[][]; things: Record<string, unknown> | null; melt: Melt | null; shown: boolean
+}
+/** From the old land to the better one. Only the blocks that differ. */
+interface Melt { t: number; heights: Float32Array; blocks: { mesh: Mesh<BufferGeometry>; from: Float32Array[]; to: Float32Array[] }[]; picture: { from: Uint8Array[]; to: Uint8Array[] } | null; step: number }
+
+const S = SETTINGS.land
+/** Blocks that are handed to the graphics card in one frame, before anybody sees them. */
+const HANDED = 6
+const soft = (t: number) => t * t * (3 - 2 * t)
+
+export function createLand({ scene, look, place, server = '', makeWorker = () => new Worker(new URL('./land.worker.ts', import.meta.url), { type: 'module' }) }: { scene: Scene; look: Look; place: Place; server?: string; makeWorker?: () => Worker }): Land {
+  const frame = frameAt(place), side = frame.side, begin = toMetres(frame, place), at: Walk = { ...begin, dirX: 0, dirZ: -1, speed: 0 }
+  const stream = new Stream({ near: S.near, middle: S.middle, far: S.far / side, margin: S.margin, asks: S.asks }), kept = new Kept(browserStore(), S.kept * 1e6), workers = [makeWorker(), makeWorker()]
+  const spots = new Map<string, Spot>(), coming = new Map<string, Spot>(), jobs = new Map<number, Job & { worker: Worker; done?: Spot }>(), byKey = new Map<string, number>()
+  /** Versions that the server called the newest in this visit. */
+  const sure = new Map<string, number>()
+  const onPieces = new Set<() => void>(), onShift = new Set<(x: number, z: number) => void>()
+  const near = new Group(), away = new Group(); scene.add(near, away)
+  // Middle and far land have their own haze: while the land is made in front of the visitor they are not there, and then they come out of it.
+  const veil = { ...look, hazeFrom: { value: look.hazeFrom.value }, hazeTo: { value: look.hazeTo.value } }; let clear = 0
+  // These are the same for all squares, so the graphics card has them once.
+  const index = { near: new BufferAttribute(blockIndex(NEAR), 1), middle: new BufferAttribute(blockIndex(MIDDLE), 1) }, parts = farParts()
+  const uv = { near: Array.from({ length: BLOCKS ** 2 }, (_, k) => new BufferAttribute(blockUv(NEAR, k % BLOCKS, Math.floor(k / BLOCKS), BLOCKS), 2)), middle: new BufferAttribute(blockUv(MIDDLE), 2), far: new BufferAttribute(farUv(), 2) }
+  let work: { key: string; run: () => void }[] = [], next = 1, looked = -1, saved = 0, asking = 0, news = -1, seen = 0, seenBefore = 0, gone = false, why = '', now = performance.now()
+  const seams = new Set<string>(), holes = new Set<string>(), unasked = new Set<string>(), camera = new Vector3(), stop = new AbortController()
+
+  // ---- putting land into the scene ----
+  function geometry(shape: Shape, detail: Detail, k: number): BufferGeometry {
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(shape.position, 3)); g.setAttribute('normal', new BufferAttribute(shape.normal, 3))
+    g.setAttribute('uv', detail === 'near' ? uv.near[k] : uv[detail]); g.setIndex(detail === 'far' ? new BufferAttribute(new Uint16Array(FAR_INDEX), 1) : index[detail])
+    const wide = detail === 'far' ? side * FAR : detail === 'near' ? side / BLOCKS : side, c = detail === 'near' ? [k % BLOCKS, Math.floor(k / BLOCKS)] : [0, 0]
+    g.boundingSphere = new Sphere(new Vector3((c[0] + 0.5) * wide, (shape.low + shape.high) / 2, (c[1] + 0.5) * wide), Math.hypot(wide * Math.SQRT1_2, (shape.high - shape.low) / 2))
+    return g
+  }
+  /** Leaves out of a piece of far land the squares where nearer land is drawn. */
+  function hole(s: Spot) {
+    const g = s.meshes[0].geometry, i = g.index!, n = farIndex(parts, (c, r) => spots.has(squareKey(s.x * FAR + c, s.y * FAR + r)), i.array as Uint16Array)
+    i.clearUpdateRanges(); i.addUpdateRange(0, n); i.needsUpdate = true; g.setDrawRange(0, n); s.meshes[0].visible = n > 0
+  }
+  const cut = (x: number, y: number) => holes.add(farKey(Math.floor(x / FAR), Math.floor(y / FAR)))
+  function texture(levels: Levels): DataTexture {
+    const t = new DataTexture(levels.data[0] as Uint8Array<ArrayBuffer>, levels.width[0], levels.width[0])
+    t.mipmaps = levels.data.map((data, k) => ({ data: data as Uint8Array<ArrayBuffer>, width: levels.width[k], height: levels.width[k] }))
+    t.colorSpace = SRGBColorSpace; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t
+  }
+  const neighbours = (s: { far: boolean; x: number; y: number }) => (dx: number, dy: number) => (spots.get((s.far ? farKey : squareKey)(s.x + dx, s.y + dy)))?.levels ?? null
+  function make(job: Job, r: GroundDone): Spot {
+    const { key, far, x, y, detail } = job, group = new Group(), picture = r.levels && texture(r.levels), old = spots.get(key), wide = far ? side * FAR : side
+    let cover: DataTexture | null = null; if (r.cover) { cover = new DataTexture(r.cover.cells as Uint8Array<ArrayBuffer>, r.cover.n, r.cover.n, RedFormat); cover.needsUpdate = true }
+    const material = groundMaterial({ picture, cover, side: wide, detail }, detail === 'near' ? look : veil)
+    const meshes = r.shapes.map((shape, k) => { const m = new Mesh(geometry(shape, detail, k), material); m.receiveShadow = !far; m.onBeforeRender = () => { seen++ }; group.add(m); return m })
+    const pack = r.bytes ? readPack(r.bytes) : null, heights = r.heights ?? null
+    const spot: Spot = {
+      key, far, x, y, detail, group, meshes, material, levels: r.levels, picture, cover, heights, version: r.version, counts: r.counts, drawn: [], waits: [], things: null, melt: null, shown: false,
+      piece: pack && heights ? { tile: { x, y }, version: r.version, pack: { ...pack, heights: () => heights }, x: 0, z: 0 } : null,
+    }
+    if (r.levels) seam(r.levels, neighbours(spot))
+    if (old?.heights && heights && old.version !== r.version) spot.melt = meltFrom(old, spot)
+    put(spot); return spot
+  }
+  /** Where a square lies now. It changes when the zero point moves. */
+  function put(s: Spot) { const c = cornerOf(frame, s.far ? { x: s.x * FAR, y: s.y * FAR } : s); s.group.position.set(c.x, 0, c.z); if (s.piece) { s.piece.x = c.x; s.piece.z = c.z } }
+  /** It is on the graphics card: now it takes the place of the old one, within one frame, so there is never a hole. */
+  function show(s: Spot) {
+    const old = spots.get(s.key); spots.set(s.key, s); coming.delete(s.key); s.shown = true
+    if (s.detail !== 'near') away.add(s.group); else for (const m of s.meshes) { m.geometry.setDrawRange(0, Infinity); m.frustumCulled = true }
+    if (old) {
+      // The houses stay until the new ones are built.
+      if (old.piece && s.piece) { s.drawn = old.drawn; s.things = old.things; s.waits = old.waits; s.group.add(...things(old)); old.drawn = [] }
+      free(old)
+    } else if (s.far) holes.add(s.key); else cut(s.x, s.y)
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) seams.add((s.far ? farKey : squareKey)(s.x + dx, s.y + dy))
+    if (s.piece || old?.piece) for (const call of onPieces) call()
+  }
+  /** The shared parts stay for the others, unless all goes. */
+  function free(s: Spot, all = false) {
+    s.group.removeFromParent(); for (const d of s.drawn) d.dispose()
+    for (const m of s.meshes) { if (!all) { if (!s.far) m.geometry.setIndex(null); m.geometry.deleteAttribute('uv') } m.geometry.dispose() }
+    s.material.dispose(); s.picture?.dispose(); s.cover?.dispose()
+  }
+  function remove(key: string) {
+    work = work.filter((w) => w.key !== key); seams.delete(key); unasked.delete(key)
+    const c = coming.get(key); if (c) { coming.delete(key); free(c) }
+    const s = spots.get(key); if (!s) return
+    spots.delete(key); if (!s.far) cut(s.x, s.y)
+    free(s); if (s.piece) for (const call of onPieces) call()
+  }
+  const things = (s: Spot): Object3D[] => s.group.children.filter((c) => !(s.meshes as Object3D[]).includes(c))
+  function dress(s: Spot, r: ThingsDone) {
+    // On better land they stand there at once: they were there before.
+    const before = s.drawn.length > 0; if (before) s.group.remove(...things(s))
+    for (const d of s.drawn) d.dispose()
+    s.drawn = []; s.waits = []; s.things = r.things; Object.assign(s.counts, r.counts)
+    for (const [name, data] of Object.entries(r.things)) {
+      const draw = drawers[name]; if (!draw) continue
+      try { const d = draw(data, look); const blocks = d.blocks.filter((b) => b !== null); d.born.value = before ? 1 : 0; s.drawn.push(d); if (before) s.group.add(...blocks); else s.waits.push(blocks) } catch (e) { console.error(`${name} on square ${s.x}/${s.y}:`, e) }
+    }
+  }
+
+  // ---- better land ----
+  function meltFrom(old: Spot, s: Spot): Melt {
+    const blocks: Melt['blocks'] = []
+    s.meshes.forEach((mesh, k) => {
+      const names = ['position', 'normal'], to = names.map((n) => mesh.geometry.getAttribute(n).array as Float32Array), from = names.map((n) => (old.meshes[k].geometry.getAttribute(n).array as Float32Array).slice())
+      if (from[0].every((v, i) => v === to[0][i])) return
+      blocks.push({ mesh, from, to: to.map((a) => a.slice()) }); to.forEach((a, i) => { a.set(from[i]); (mesh.geometry.getAttribute(names[i]) as BufferAttribute).setUsage(DynamicDrawUsage) })
+    })
+    let picture: Melt['picture'] = null
+    if (old.levels && s.levels) {
+      // The old picture can be coarser: each point of the new one takes the point that lies there.
+      const from = s.levels.data.map((d, k) => { const w = s.levels!.width[k], o = Math.max(0, old.levels!.width.findIndex((v) => v <= w)), n = old.levels!.width[o], a = old.levels!.data[o], out = new Uint8Array(d.length); for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const p = (Math.floor((j * n) / w) * n + Math.floor((i * n) / w)) * 4, q = (j * w + i) * 4; out[q] = a[p]; out[q + 1] = a[p + 1]; out[q + 2] = a[p + 2]; out[q + 3] = 255 } return out })
+      picture = { from, to: s.levels.data.map((d) => d.slice()) }; s.levels.data.forEach((d, k) => d.set(from[k]))
+    }
+    return { t: 0, heights: old.melt ? s.heights! : old.heights!, blocks, picture, step: 0 }
+  }
+  function melting(s: Spot, m: Melt, dt: number) {
+    m.t = Math.min(1, m.t + dt / S.melt); const k = soft(m.t)
+    for (const b of m.blocks) ['position', 'normal'].forEach((name, i) => { const a = b.mesh.geometry.getAttribute(name) as BufferAttribute, to = b.to[i], from = b.from[i], out = a.array; for (let q = 0; q < out.length; q++) out[q] = from[q] + (to[q] - from[q]) * k; a.needsUpdate = true })
+    // Colours change slowly, so every fourth frame is enough.
+    if (m.picture && (m.t === 1 || m.step++ % 4 === 0)) { const { from, to } = m.picture; s.levels!.data.forEach((d, l) => { const a = from[l], b = to[l]; for (let q = 0; q < d.length; q++) d[q] = a[q] + (b[q] - a[q]) * k }); s.picture!.needsUpdate = true }
+    if (m.t === 1) { s.melt = null; seams.add(s.key) }
+  }
+
+  // ---- talking with the workers ----
+  function hear({ data: r }: MessageEvent<FromWorker>) {
+    const job = jobs.get(r.id); if (!job) return
+    if (r.is === 'things') { jobs.delete(r.id); if (r.faults.length) console.warn(`Square ${job.x}/${job.y}: ${r.faults.join('; ')}`); work.push({ key: job.key, run: () => { const s = job.done; if (s && (spots.get(s.key) === s || coming.get(s.key) === s)) dress(s, r) } }); return }
+    if (byKey.get(job.key) === r.id) byKey.delete(job.key)
+    if (r.is === 'failed') { jobs.delete(r.id); why = r.why; stream.failed(job.key, r.how, performance.now(), r.pause); return }
+    if (job.detail !== 'near') jobs.delete(r.id)
+    if (r.faults.length) console.warn(`Square ${job.x}/${job.y}: ${r.faults.join('; ')}`)
+    if (!job.far) { const k = `${job.x}/${job.y}`; kept.used(name(job.x, job.y), r.size, Date.now()); if (r.asked) { sure.set(k, r.version); heard() } else { if (r.silent) stream.silence(performance.now()); if (!sure.has(k)) unasked.add(job.key) } }
+    work.push({ key: job.key, run: () => {
+      if (!stream.wants(job.key)) { jobs.delete(r.id); return }
+      const s = make(job, r); job.done = s; const c = coming.get(s.key); if (c) free(c)
+      coming.set(s.key, s)
+      if (s.detail === 'near') { for (const m of s.meshes) { m.visible = false; m.geometry.setDrawRange(0, 0); m.frustumCulled = false } near.add(s.group) } else settle(s)
+    } })
+  }
+  /** The server is there. Far land says nothing about that, for the browser keeps it. */
+  function heard() { stream.heard(); for (const k of unasked) stream.doubt(k); unasked.clear() }
+  const settle = (s: Spot) => { show(s); stream.done(s.key, s.detail, s.version, performance.now()) }
+  /** The Earth goes round: beyond the last tile comes the first. */
+  const name = (x: number, y: number) => `${((x % 32768) + 32768) % 32768}/${y}`
+  const has = (x: number, y: number) => kept.has(name(x, y))
+  function send(job: Job) {
+    const id = next++, worker = workers[job.far ? 1 : (job.x + job.y) & 1], n = job.far ? 32768 / FAR : 32768
+    jobs.set(id, { ...job, worker }); byKey.set(job.key, id)
+    worker.postMessage({ id, far: job.far, x: ((job.x % n) + n) % n, y: job.y, near: job.detail === 'near', side, server, sure: sure.has(`${job.x}/${job.y}`) || (stream.quiet() && has(job.x, job.y)), zoom: S.farZoom, asks: S.asks / 2 } satisfies ToWorker)
+  }
+  function wanted() {
+    for (const g of stream.look(frame.zero.x + at.x / side, frame.zero.y + at.z / side, at.dirX, at.dirZ, at.speed)) {
+      const id = byKey.get(g.key); if (id !== undefined) { byKey.delete(g.key); jobs.get(id)?.worker.postMessage({ stop: id } satisfies ToWorker); jobs.delete(id) }
+      for (const [k, j] of jobs) if (j.key === g.key) { j.worker.postMessage({ stop: k } satisfies ToWorker); jobs.delete(k) }
+      remove(g.key)
+    }
+    for (let j = stream.next(now, has); j; j = stream.next(now, has)) send(j)
+  }
+  /** What got better on the server since the last question. */
+  async function askNews() {
+    asking = now
+    try {
+      const r = await fetch(`${server}/api/changes?since=${news < 0 ? 1e15 : news}`, { signal: stop.signal }); if (!r.ok) return
+      const told = await r.json() as { now: number; squares: [number, number, number][] }
+      news = told.now
+      for (const [x, y, version] of told.squares) if ((sure.get(`${x}/${y}`) ?? version) < version) { sure.delete(`${x}/${y}`); stream.better(x, y, version) }
+    } catch { /* the next question comes soon */ }
+  }
+
+  // ---- in each frame ----
+  function shift() {
+    const [i, j] = [Math.round(at.x / side), Math.round(at.z / side)], x = -i * side, z = -j * side
+    frame.zero = { x: frame.zero.x + i, y: frame.zero.y + j }; at.x += x; at.z += z
+    for (const s of spots.values()) put(s); for (const s of coming.values()) put(s)
+    look.from.value.x += x; look.from.value.y += z; for (const call of onShift) call(x, z)
+  }
+  function update(to: Walk, dt: number, eye: Vector3) {
+    if (gone) return
+    now = performance.now(); Object.assign(at, to); seenBefore = seen; seen = 0
+    if (Math.max(Math.abs(at.x), Math.abs(at.z)) > S.zero) shift()
+    if (now - looked > 100) { looked = now; wanted() }
+    // At most so many milliseconds, but always one thing, or a slow computer would never get on.
+    while (work.length) { work.shift()!.run(); if (performance.now() - now > S.slice) break }
+    let hand = HANDED
+    for (const s of coming.values()) {
+      const m = s.meshes.filter((q) => !q.visible); if (!m.length) { settle(s); break }
+      for (const q of m.slice(0, hand)) q.visible = true
+      if ((hand -= m.length) <= 0) break
+    }
+    if (performance.now() - now < S.slice) for (const key of seams) { const s = spots.get(key); if (s?.melt) continue; seams.delete(key); if (s?.levels) { seam(s.levels, neighbours(s)); s.picture!.needsUpdate = true; break } }
+    const made = look.made.heights.value >= MADE
+    away.visible = made; clear = made ? (away.children.length ? Math.min(1, clear + dt / 2.5) : clear) : 0
+    veil.hazeTo.value = side * 1.3 + (look.hazeTo.value - side * 1.3) * soft(clear); veil.hazeFrom.value = Math.min(look.hazeFrom.value, look.hazeFrom.value * soft(clear))
+    for (const key of holes) { const s = spots.get(key); if (s) hole(s) } holes.clear()
+    for (const s of spots.values()) {
+      if (s.melt) melting(s, s.melt, dt)
+      const w = s.waits[0], b = w?.shift(); if (b) s.group.add(b); else if (w) s.waits.shift()
+      if (s.drawn.length) { camera.set(eye.x - s.group.position.x, eye.y, eye.z - s.group.position.z); for (const d of s.drawn) { if (d.born.value < 1) d.born.value = Math.min(1, d.born.value + dt / S.grow); d.update?.(camera) } }
+    }
+    if (now - asking > S.news * 1000) void askNews()
+    if (now - saved > 5000) { saved = now; void kept.save() }
+  }
+  function height(x: number, z: number): number | null {
+    const u = x / side, v = z / side, i = Math.floor(u), j = Math.floor(v), s = spots.get(squareKey(frame.zero.x + i, frame.zero.y + j)); if (!s) return null
+    if (!s.piece) return heightOnMiddle(s.meshes[0].geometry.getAttribute('position').array as Float32Array, u - i, v - j)
+    const h = heightIn(s.heights!, s.piece.pack.n, u - i, v - j); return s.melt ? h + (heightIn(s.melt.heights, s.piece.pack.n, u - i, v - j) - h) * (1 - soft(s.melt.t)) : h
+  }
+  const full = (key: string) => { const s = spots.get(key); return !!s?.piece && !!s.things }
+  const under = () => stream.round()[Math.floor((2 * S.near + 1) ** 2 / 2)]
+  const back = () => stream.wake(); addEventListener('online', back)
+  for (const w of workers) { w.onmessage = hear; w.onerror = (e) => { why = e.message; console.error('land worker:', e.message) } }
+  void kept.load(); wanted(); void askNews()
+  return {
+    frame, height, update,
+    pieces: () => [...spots.values()].flatMap((s) => s.piece ?? []),
+    onPieces: (call) => { onPieces.add(call); return () => { onPieces.delete(call) } },
+    onShift: (call) => { onShift.add(call); return () => { onShift.delete(call) } },
+    ready: () => under().here,
+    nearReady: () => stream.round().every((r) => r.failed || full(r.key)),
+    progress() {
+      const round = stream.round(), counts: Progress['counts'] = { roads: 0, houses: 0, waters: 0, plants: 0 }
+      for (const r of round) for (const [k, n] of Object.entries((spots.get(r.key) ?? coming.get(r.key))?.counts ?? {})) counts[k] = (counts[k] ?? 0) + n
+      return { asked: round.filter((r) => r.asked).length, here: round.filter((r) => full(r.key)).length, of: round.length, counts, failed: round.filter((r) => r.failed).length, waiting: stream.waiting(), offline: stream.offline() }
+    },
+    numbers() {
+      const n = stream.count()
+      return { 'land near': n.near, 'land middle': n.middle, 'land far': n.far, 'land missing': n.missing, 'blocks drawn': `${seenBefore} of ${[...spots.values()].reduce((a, s) => a + s.meshes.length, 0)}`, 'land asked for': stream.waiting(), 'land kept MB': Math.round(kept.megabytes()), 'metres from zero': Math.round(Math.hypot(at.x, at.z)) }
+    },
+    message() {
+      if (stream.offline()) return navigator.onLine ? 'The server for the land does not answer. New land comes by itself when it is back.' : 'There is no internet. New land comes by itself when it is back.'
+      return under().failed ? why || 'There is no land here.' : null
+    },
+    trunks(x, z, r) {
+      const out: Trunk[] = []
+      for (const { piece: p, drawn } of spots.values()) {
+        // Only squares that the circle touches.
+        if (!p || Math.hypot(x - Math.min(Math.max(x, p.x), p.x + side), z - Math.min(Math.max(z, p.z), p.z + side)) > r) continue
+        for (const d of drawn) for (const t of d.trunks?.(x - p.x, z - p.z, r) ?? []) out.push({ ...t, x: t.x + p.x, z: t.z + p.z })
+      }
+      return out
+    },
+    data: (t, name) => spots.get(squareKey(t.x, t.y))?.things?.[name],
+    dispose() {
+      if (gone) return
+      gone = true; stop.abort(); removeEventListener('online', back); for (const w of workers) w.terminate()
+      for (const s of [...spots.values(), ...coming.values()]) free(s, true)
+      spots.clear(); coming.clear(); work = []; jobs.clear(); onPieces.clear(); onShift.clear(); near.removeFromParent(); away.removeFromParent(); void kept.save()
+    },
+  }
+}

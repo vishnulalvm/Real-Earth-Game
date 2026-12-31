@@ -42,8 +42,11 @@ export interface Drawn {
   born: { value: number }
   /** Called in each frame with the place of the camera in metres of the square, when something depends on it. */
   update?: (camera: Vector3) => void
+  /** The trunks within `r` metres of a point, all in metres of the square. For the physics. */
+  trunks?: (x: number, z: number, r: number) => Trunk[]
   dispose: () => void
 }
+export interface Trunk { x: number; z: number; radius: number }
 
 /** A near square that is there: with physics, walls and everything. */
 export interface Piece { tile: Tile; version: number; pack: Pack; /** Its north-west corner, in metres near zero. */ x: number; z: number }
@@ -57,6 +60,8 @@ export interface Ground {
   pieces: () => Piece[]
   /** Called when near squares came or went. Returns a function that ends it. */
   onPieces: (call: () => void) => () => void
+  /** The trunks of the trees within `r` metres, in metres near zero. Not there on grounds without trees. */
+  trunks?: (x: number, z: number, r: number) => Trunk[]
   /** Called when the zero point moved: add these metres to every place you keep. */
   onShift: (call: (x: number, z: number) => void) => () => void
 }

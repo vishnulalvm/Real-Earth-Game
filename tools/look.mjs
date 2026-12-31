@@ -2,7 +2,7 @@
 //   node tools/look.mjs URL OUT.png [--size=1280x720] [--wait=SECONDS after it is ready] [--do="JAVASCRIPT to run before the picture"] [--keys="w 2000, Space"] [--row=COUNT,MILLISECONDS] [--fps]
 // A page is ready when <html data-ready> is set. --row takes a row of pictures into one: for movements. Only one Chrome runs at a time on this computer, the others wait.
 import { chromium } from '@playwright/test'
-import { mkdirSync, rmSync, statSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 const [url, out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map(a => { const [k, ...v] = a.replace(/^--/, '').split('='); return [k, v.join('=') || true] }))
