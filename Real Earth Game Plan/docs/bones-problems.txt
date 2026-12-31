@@ -1,0 +1,8 @@
+Mistakes of Bones 0.11.0 that we found, and what we do about them.
+
+1. A picture shows only its mean colour (31 December 2026)
+   Seen: with 25 squares of land, added one a frame with Batch.add_textured, the 2nd (sometimes also the 10th) shows one flat colour.
+   It follows the order of adding, not the picture: turn the order round, and another square is flat.
+   Likely cause, not proven: Shelf.reserve in engine/gfx/textures.blood makes a store of twice the size and copies the old one, before the smaller copies of the newest picture are drawn.
+   What we do: make_room in real_earth.blood adds and removes 128 blank pictures at the start, so that the store never grows later.
+   Every size of picture (128, 256, 512 ...) has a store of its own. Whoever adds another size needs room for it as well.

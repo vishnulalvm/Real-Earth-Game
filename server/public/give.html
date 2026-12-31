@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Give heights, pictures, maps or weather of a place you know, and Real Earth makes it more real for everybody.">
+<title>Give data of your place: Real Earth</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%2317633a'/%3E%3Cpath d='M2 11l4-5 3 3 2-2 3 4a7 7 0 0 1-12 0z' fill='%23b8561f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/give.css">
+<script type="module" src="/give.js"></script>
+</head>
+<body>
+<a class="skip" href="#give">Go to the form</a>
+<header class="top"><a class="name" href="/">Real Earth</a><nav aria-label="On this page"><a href="#place">Your place</a><a href="#give">Give</a><a href="#mine">Your gifts</a></nav></header>
+
+<main>
+<section class="hello">
+  <h1>Make your own place more real</h1>
+  <p class="lead">The world starts with coarse data from satellites. You know your village, your fields and your hills better. Give what you measured, and those squares of land are made again with it, for everybody who comes there.</p>
+</section>
+
+<section id="place" aria-labelledby="place-h">
+  <h2 id="place-h">See what is known about your place</h2>
+  <form id="where" class="row" novalidate>
+    <label class="field short">Latitude<input id="lat" name="lat" inputmode="decimal" autocomplete="off" placeholder="10.77"></label>
+    <label class="field short">Longitude<input id="lon" name="lon" inputmode="decimal" autocomplete="off" placeholder="76.74"></label>
+    <button type="submit" class="quiet">Show this place</button>
+    <button type="button" class="quiet" id="here">Use where I am</button>
+  </form>
+  <p class="problem" id="where-p" role="alert" hidden></p>
+  <div class="known">
+    <figure class="map">
+      <div id="cells" class="cells" role="group" aria-label="Quality of 81 squares. Move with the arrow keys."></div>
+      <figcaption><span class="scale" aria-hidden="true"></span><span class="ends"><span>30, satellites only</span><span>90, very real</span></span><span>Each square is about 1.2&nbsp;km wide. North is up.</span></figcaption>
+    </figure>
+    <div class="facts" aria-live="polite">
+      <h3 id="square-h">The square in the middle</h3>
+      <dl id="layers" class="layers"></dl>
+      <h3>What would help most</h3>
+      <ul id="help" class="plain"></ul>
+    </div>
+  </div>
+</section>
+
+<section id="give" aria-labelledby="give-h">
+  <h2 id="give-h">Give something</h2>
+  <form id="form" novalidate>
+    <fieldset class="kinds">
+      <legend>What do you have?</legend>
+      <label><input type="radio" name="kind" value="height" checked><span><b>Heights</b> A drone survey, a GPX track, or a list of points with their height</span></label>
+      <label><input type="radio" name="kind" value="picture"><span><b>A picture from above</b> From a drone or a kite, straight down</span></label>
+      <label><input type="radio" name="kind" value="map"><span><b>A map</b> Houses, roads, water, or fields with their crop</span></label>
+      <label><input type="radio" name="kind" value="weather"><span><b>Weather</b> Readings of your own weather station</span></label>
+    </fieldset>
+
+    <div class="field">
+      <span class="label" id="file-l">The file</span>
+      <label class="drop" id="drop"><input type="file" id="file" aria-labelledby="file-l file-n" aria-describedby="file-k file-p"><span class="pick">Choose a file</span> <span id="file-n">or drop it here</span></label>
+      <span class="hint" id="file-k"></span>
+      <span class="problem" id="file-p" role="alert" hidden></span>
+    </div>
+
+    <div data-kind="height" class="part">
+      <label class="check"><input type="checkbox" name="fit" value="yes"><span>Move my heights so that they fit the land around<small>Choose this for a GPS receiver or a phone. In India they often show about 90&nbsp;m too little, since they count from another zero.</small></span></label>
+      <div class="edges" id="hgt" hidden><p>This .hgt file does not say by its name where it lies. Type its corner in the south-west, in whole degrees.</p>
+        <label class="field short">South edge<input name="south" inputmode="numeric" placeholder="10"></label><label class="field short">West edge<input name="west" inputmode="numeric" placeholder="76"></label></div>
+    </div>
+    <fieldset data-kind="picture" class="part edges">
+      <legend>Where does the picture lie?</legend>
+      <p id="edge-k">Type the four edges in degrees. The program that made the picture shows them. You can also paste all four at once: west, south, east, north.</p>
+      <label class="field short">West edge<input name="west" inputmode="decimal" placeholder="76.7350" aria-describedby="edge-k"></label>
+      <label class="field short">South edge<input name="south" inputmode="decimal" placeholder="10.7650"></label>
+      <label class="field short">East edge<input name="east" inputmode="decimal" placeholder="76.7410"></label>
+      <label class="field short">North edge<input name="north" inputmode="decimal" placeholder="10.7710"></label>
+    </fieldset>
+    <div data-kind="map" class="part">
+      <label class="field">What are the things in the file?<select name="is"><option value="">The file says it for each of them</option><option value="building">All are houses</option><option value="road">All are roads</option><option value="water">All are water</option><option value="field">All are fields</option></select></label>
+    </div>
+    <div data-kind="weather" class="part edges">
+      <p>Fill in what the file does not say itself.</p>
+      <label class="field short">Latitude (optional)<input name="lat" inputmode="decimal" placeholder="10.7750"></label>
+      <label class="field short">Longitude (optional)<input name="lon" inputmode="decimal" placeholder="76.7450"></label>
+      <label class="field short">Its times are in<select name="zone"></select></label>
+    </div>
+
+    <div class="edges">
+      <label class="field">Name to be shown (optional)<input name="credit" maxlength="60" autocomplete="name" aria-describedby="credit-k"><span class="hint" id="credit-k">It stands in the credits of these squares. Leave it empty to stay unnamed. We ask for nothing else about you.</span></label>
+      <label class="field short day">Measured on (optional)<input name="made" type="date"></label>
+    </div>
+
+    <label class="check rights"><input type="checkbox" name="rights" value="yes" id="rights" aria-describedby="rights-p"><span>I made these data myself, or I may share them, and I give them under <a id="licence" target="_blank" rel="noopener noreferrer"></a>.<small>Others may then use them and must name you. Nothing from Google Maps or Google Earth, and nothing drawn from their pictures. Do not give a track that shows the way to your own door.</small></span></label>
+    <span class="problem" id="rights-p" role="alert" hidden></span>
+
+    <div class="row"><button type="submit" class="main" id="send">Give and check</button><span id="busy" class="hint" role="status"></span></div>
+  </form>
+  <div id="result" class="gift" tabindex="-1" hidden></div>
+</section>
+
+<section id="mine" aria-labelledby="mine-h">
+  <h2 id="mine-h">Your gifts</h2>
+  <p class="hint">This browser keeps the secret links of your gifts. Copy a link to see the gift on another device. Whoever has it can also take the gift back.</p>
+  <div id="gifts"></div>
+</section>
+
+<section class="owner">
+  <details id="owner"><summary>For the owner of this server</summary>
+    <form id="token-f" class="row" hidden><label class="field">Token<input id="token" type="password" autocomplete="off" spellcheck="false"></label><button type="submit" class="quiet">Open the list</button></form>
+    <div class="row"><label class="field short">Show<select id="state"><option value="waiting">Waiting gifts</option><option value="accepted">Accepted gifts</option><option value="refused">Refused gifts</option></select></label></div>
+    <p class="problem" id="owner-p" role="alert" hidden></p>
+    <div id="waiting" aria-live="polite"></div>
+  </details>
+</section>
+</main>
+
+<footer><p>Heights: Terrain Tiles (USGS, NASA, NOAA). Map: OpenFreeMap © OpenMapTiles, data from OpenStreetMap. Picture: EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0, changed. Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>, CC BY 4.0, changed.</p></footer>
+
+<dialog id="ask" aria-labelledby="ask-h"><h2 id="ask-h"></h2><p id="ask-t"></p><form method="dialog" class="row"><button value="yes" class="main" id="ask-y"></button><button value="no" class="quiet" autofocus>Cancel</button></form></dialog>
+<noscript><p class="problem">This page needs JavaScript to read your file and to show the checks.</p></noscript>
+</body>
+</html>

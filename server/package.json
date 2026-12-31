@@ -1,0 +1,1 @@
+{ "name": "real-earth-server", "private": true, "type": "module", "scripts": { "start": "node main.mjs", "test": "node --test" } }

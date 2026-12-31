@@ -1,0 +1,26 @@
+WHERE WE STOPPED: 31 December 2026
+The owner paused the Blood version, to go on with it later. Nothing was thrown away.
+
+DONE, checked and joined into the branch main
+  Server with stored squares, weather and past seasons, gifts from users (/give), land data with roads, houses and water,
+  and the first 3D land (25 squares, no walking yet).
+
+STARTED, saved in branches of their own, NOT reviewed and NOT joined into main
+  land   work/land    Endless land and a person who walks. The first version worked. The last commit (f56a17a) is in the
+                      middle of moving from 129 to 257 points in a square and may not compile: 027443a is the state before main was joined.
+  air    work/air     Sun, sky, rain. The agent reported passing type checks, 12 tests of air and 4 of earth. Docs and last checks are missing.
+  built  work/built   Houses, roads and water as triangles, based on land. Tested as triangles only, nothing is drawn on the screen yet.
+  Join them in this order: land, air, built. Before each: read the changes, run the tests, look at pictures.
+
+NOT STARTED
+  Plants, jeep, farm (the owner has not answered yet whether the rules are fine), menus, map, sound, saving, phones, last check.
+
+START AGAIN
+  . ./env.sh
+  (node server/main.mjs > work/server.log 2>&1 & echo $! > work/server.pid)     then open http://localhost:8787
+  kill "$(cat work/server.pid)"                                                 stops the server
+  Look at the version of Blood and Bones first (docs/plan): do not update them without the owner's yes.
+
+USABLE FOR A VERSION IN THREE.JS TOO
+  server/ (Node), server/baker.wasm (made from baker/, takes no part in drawing), the stored squares, and docs/contract.txt,
+  which says how a finished square is read.

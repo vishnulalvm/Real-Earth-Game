@@ -1,0 +1,66 @@
+/* Paper of a survey map, green for land that is known well, and the red earth of Kerala for what you can press. No fonts or files from elsewhere. */
+:root {
+  --paper: #f5f2ea; --sheet: #fffdf8; --ink: #21261e; --soft: #596052; --line: #d8d3c4; --press: #9a3d20; --press-ink: #fffdf8; --press-over: #7f3019;
+  --rough: #e3e1d0; --real: #17633a; --yours: #b8561f; --public: #2a6fb0; --good: #1d6b3c; --care: #7d5700; --bad: #a32a24; --shade: rgb(33 38 30 / .07);
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --head: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --paper: #141812; --sheet: #1f241d; --ink: #ebe8dc; --soft: #abb1a1; --line: #3a4136; --press: #e08a60; --press-ink: #1b140f; --press-over: #eea27d;
+  --rough: #333b30; --real: #6cc78b; --yours: #d9834f; --public: #5597d6; --good: #7fd09a; --care: #e2b75a; --bad: #f0928a; --shade: rgb(0 0 0 / .3);
+} }
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+html { scroll-behavior: smooth; scroll-padding-top: 1rem }
+body { background: var(--paper); color: var(--ink); font: 1.0625rem/1.55 var(--text); -webkit-text-size-adjust: 100% }
+.top, main, footer { width: min(60rem, 100% - 2.5rem); margin-inline: auto }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1.5rem; padding-block: 1.25rem; border-bottom: 1px solid var(--line) }
+.name { font: 600 1.25rem/1.4 var(--head); text-decoration: none; color: var(--ink) }
+nav { display: flex; gap: 1.25rem } nav a { padding-block: .4rem; color: var(--soft) }
+h1, h2, h3 { font-family: var(--head); font-weight: 600; text-wrap: balance; line-height: 1.2 }
+h1 { font-size: clamp(2.1rem, 1.4rem + 3.2vw, 3.25rem); letter-spacing: -.015em } h2 { font-size: 1.65rem; margin-bottom: 1rem } h3 { font-size: 1.15rem; margin-bottom: .5rem }
+.hello { padding-block: clamp(2rem, 6vw, 3.75rem) 0 } .lead { margin-top: 1rem; max-width: 38em; font-size: 1.1875rem; color: var(--soft); text-wrap: pretty }
+section { padding-top: clamp(2.5rem, 7vw, 4rem) }
+a { color: var(--press); text-underline-offset: .18em } a:hover { color: var(--press-over) }
+:focus-visible { outline: 3px solid var(--public); outline-offset: 2px; border-radius: 4px } #result:focus { outline: none }
+.skip { position: absolute; left: -99rem } .skip:focus { left: 1rem; top: 1rem; z-index: 2; background: var(--sheet); padding: .6rem 1rem }
+
+.row, .edges { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end } .edges { align-items: start } .edges > p, .edges > legend { flex-basis: 100%; max-width: 40em }
+fieldset { border: 0; padding: 0; min-width: 0 } legend, .label { font-weight: 600; padding: 0; margin-bottom: .5rem; display: block } fieldset.edges legend { float: left; width: 100%; margin-bottom: 0 }
+.field { display: grid; gap: .35rem; font-weight: 600; flex: 1 1 16rem; align-content: start } .field.short { flex: 0 1 11rem } .field.day { flex-basis: 13.5rem } .field .hint { font-weight: 400 }
+input:not([type]), input[type=date], input[type=password], select { font: 400 1rem/1.4 var(--text); min-height: 2.875rem; width: 100%; padding: .5rem .75rem; color: var(--ink); background: var(--sheet); border: 1px solid var(--soft); border-radius: 6px }
+::placeholder { color: var(--soft); opacity: .8 } [aria-invalid=true] { border-color: var(--bad) !important; border-width: 2px !important }
+button, .pick { font: 600 1rem/1.3 var(--text); min-height: 2.875rem; padding: .6rem 1.15rem; border-radius: 6px; border: 1px solid transparent; cursor: pointer }
+.main { background: var(--press); color: var(--press-ink) } .main:hover { background: var(--press-over) } .main:disabled { opacity: .55; cursor: progress }
+.quiet, .pick { background: transparent; border-color: var(--soft); color: var(--ink) } .quiet:hover { background: var(--shade) }
+.hint, small { color: var(--soft); font-size: .9375rem; max-width: 42em } small { display: block; margin-top: .2rem }
+.problem { color: var(--bad); font-weight: 600; max-width: 42em } p.problem { margin-top: .75rem }
+
+.known { display: grid; gap: 1.75rem 2.75rem; margin-top: 1.5rem } @media (min-width: 46rem) { .known { grid-template-columns: minmax(0, 24rem) minmax(0, 1fr) } }
+.cells { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px }
+.cells button { aspect-ratio: 1; min-height: 0; padding: 0; border: 0; border-radius: 3px; font-size: .8125rem; font-variant-numeric: tabular-nums; color: var(--ink); background: color-mix(in oklab, var(--rough), var(--real) calc(var(--much, 0) * 1%)) }
+.cells button.deep { color: var(--paper) } .cells button:hover { box-shadow: 0 0 0 2px var(--soft) } .cells [aria-pressed=true] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--press); z-index: 1; position: relative }
+figcaption { display: grid; gap: .3rem; margin-top: .9rem; color: var(--soft); font-size: .9375rem } .scale { height: .5rem; border-radius: 3px; background: linear-gradient(90deg in oklab, var(--rough), var(--real)) } .ends { display: flex; justify-content: space-between }
+.layers { display: grid; gap: 1rem; margin-bottom: 1.75rem } .layers div { display: grid; grid-template-columns: 1fr auto; gap: .1rem 1rem } .layers dt { font-weight: 600 } .layers .n { font-variant-numeric: tabular-nums; font-weight: 600 }
+.bar { grid-column: 1 / -1; height: .5rem; border-radius: 4px; background: var(--rough); overflow: hidden } .bar::before { content: ""; display: block; height: 100%; width: calc(var(--much) * 1%); background: var(--real); border-radius: 0 4px 4px 0 } .layers .who { grid-column: 1 / -1; color: var(--soft); font-size: .9375rem; overflow-wrap: anywhere }
+.plain { padding: 0; list-style: none; display: grid; gap: .6rem; max-width: 40em }
+
+#form { display: grid; gap: 1.75rem } #form > * { min-width: 0 }
+.kinds { display: grid; gap: .75rem } @media (min-width: 40rem) { .kinds { grid-template-columns: 1fr 1fr } } .kinds legend { margin-bottom: .75rem }
+.kinds label { display: flex; gap: .75rem; padding: .9rem 1rem; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; color: var(--soft); line-height: 1.4 } .kinds b { display: block; color: var(--ink) } .kinds label:hover { border-color: var(--soft) } .kinds label:has(:checked) { border-color: var(--press); box-shadow: inset 0 0 0 1px var(--press) } .kinds label:has(:focus-visible) { outline: 3px solid var(--public); outline-offset: 2px } .kinds input:focus-visible { outline: none }
+input[type=radio], input[type=checkbox] { accent-color: var(--press); width: 1.25rem; height: 1.25rem; flex: none; margin-top: .1rem }
+.drop { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: 1.25rem; border: 2px dashed var(--soft); border-radius: 8px; background: var(--sheet); cursor: pointer; font-weight: 400; overflow-wrap: anywhere } .drop.over { border-color: var(--press); border-style: solid } .drop:has(:focus-visible) { outline: 3px solid var(--public); outline-offset: 2px }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0 } .pick { display: inline-grid; place-items: center } .drop:hover .pick { background: var(--shade) }
+.check { display: flex; gap: .75rem; max-width: 44em; cursor: pointer } .part:not(.on) { display: none } #hgt { margin-top: 1rem }
+
+.gift { background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: clamp(1.1rem, 3vw, 1.75rem); display: grid; gap: 1rem; margin-top: 1.5rem } .gift + .gift { margin-top: 1rem } .gift h3 { margin: 0 }
+.empty { margin-top: 1rem } .meta { color: var(--soft); font-size: .9375rem; overflow-wrap: anywhere } .state { display: inline-block; font: 600 .875rem/1.3 var(--text); padding: .2rem .6rem; border: 1px solid currentcolor; border-radius: 99px; margin-left: .5rem; vertical-align: .15em; color: var(--soft) } .state.accepted { color: var(--good) } .state.refused { color: var(--bad) } .state.waiting { color: var(--care) }
+.found { list-style: none; padding: 0; display: grid; gap: .6rem } .found li { display: grid; grid-template-columns: 5.25rem 1fr; gap: .75rem } .found b { font-size: .9375rem } .found .good b { color: var(--good) } .found .care b { color: var(--care) } .found .bad b { color: var(--bad) } .found span { max-width: 40em }
+.look { display: flex; flex-wrap: wrap; gap: 1rem } .look figure { flex: 1 1 8.5rem; max-width: 15rem; min-width: 0 } .look figure.large { flex-basis: 100%; max-width: 24rem } .look figure.wide { flex: 1 1 100%; max-width: 34rem } .look canvas { width: 100%; display: block; border-radius: 4px; background: var(--rough) } .look .wide canvas { background: none } .look figcaption { margin-top: .4rem; font-variant-numeric: tabular-nums }
+.key { display: inline-flex; align-items: center; gap: .4rem; margin-right: 1rem } .key::before { content: ""; width: 1.1rem; height: 3px; border-radius: 2px; background: var(--c) } .key.yours { --c: var(--yours) } .key.public { --c: var(--public) } .key.road { --c: var(--soft) } .key.crop { --c: var(--real) }
+.owner { padding-bottom: 1rem } summary { cursor: pointer; font-weight: 600; padding-block: .6rem } details > .row { margin-block: .75rem 1rem }
+dialog { margin: auto; border: 1px solid var(--line); border-radius: 10px; padding: 1.5rem; max-width: min(28rem, 100% - 2rem); background: var(--sheet); color: var(--ink) } dialog::backdrop { background: rgb(0 0 0 / .5) } dialog .row { margin-top: 1.25rem }
+footer { margin-top: 4rem; padding-block: 1.5rem 3rem; border-top: 1px solid var(--line); color: var(--soft); font-size: .875rem }
+@media (max-width: 30rem) { .field.short { flex: 1 1 8.5rem } .found li { grid-template-columns: 1fr; gap: 0 } .main, .quiet { flex: 1 1 auto } nav { gap: 1rem } #busy { flex: 1 1 100% } }
+@media (prefers-reduced-motion: no-preference) { .bar::before { transition: width .35s ease-out } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
+@media (forced-colors: active) { .cells button { border: 1px solid } .cells [aria-pressed=true] { outline: 3px solid Highlight } }

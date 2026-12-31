@@ -1,0 +1,8 @@
+node_modules/
+dist/
+store/
+test-results/
+playwright-report/
+shots/
+.env
+.DS_Store

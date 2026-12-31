@@ -1,0 +1,154 @@
+REAL EARTH: WHAT THE PARTS PROMISE EACH OTHER
+Change this file first, then the code on both sides, and tell the others.
+
+THE WAY OF THE DATA
+  public services + what users give  ->  server (fetches, keeps the raw files)
+  ->  baker (Blood as wasm, no network, no clock: same input, same bytes)
+  ->  land package, stored by the server with a version and a quality from 0 to 100
+  ->  game (Blood in the browser) draws it
+A stored square is served as it is. It is baked again only when its data got better.
+
+PLACES
+  A square is a map tile of zoom 15: x to the east, y to the south.
+  Inside a package, places are shares of the square: 0,0 is its north-west corner, 1,1 its south-east corner. They may lie a little outside.
+  The game multiplies them with ONE fixed size in metres for the whole visit, so that squares always meet. Heights and widths are metres.
+  In the game: x = east, y = up, z = south.
+
+LAND PACKAGE, format 1. Little endian, packed tightly.
+  0   4 bytes  "REW1"
+  4   u16      format, 1
+  6   u16      number of sections
+  8   u32 z, u32 x, u32 y
+  20  u32      version: the server counts up with every bake
+  24  u8 x 4   quality of heights, picture, map, and all together, 0..100
+  28  f32      true side in metres, at the middle of the square
+  32  for each section: 4 bytes tag, u32 offset from the start of the file, u32 length, u32 0
+  A reader skips tags it does not know. Every section but HGT may be missing. A bad file gives an error, never a crash.
+
+  "HGT "  u32 n (257), f32 base, f32 step, then (n+2) x (n+2) u16, row by row from the north, from west to east.
+          height = base + step * value. The outer ring belongs to the neighbours: it is there for normals. Point i lies at share (i-1)/(n-1).
+          Two neighbours have exactly the same heights on their edge and in the ring. For that, every height is a whole number of 1/32 m: step is 0.03125, base is a whole
+          number of metres and DIFFERENT in each square. So compare heights, never the raw values. (With one base for the whole Earth the steps would be 15 cm: they show as
+          lines on flat fields and shake a jeep.)
+          Why 257: a point every 4.7 m, as fine as the raw data. A road can only be flat when all corners of the cells it touches are at its height. With 129 points
+          that makes a terrace of 30 m on every slope, with 257 one of 15 m. All squares have 257, or there would be gaps between neighbours. A reader that wants fewer
+          triangles takes every 2nd, 4th ... point: 256 can be halved 8 times.
+          The game draws each cell as two triangles, parted from its north-east to its south-west corner. The roads are laid on exactly this ground.
+  "PIC "  u32 w, u32 h, then w*h*3 bytes RGB, sRGB, from the north-west.
+  "ROAD"  u32 count, then each: u8 class, u8 surface, u8 flags, u8 0, f32 width, u16 points, u16 name (index into NAME, 65535 none),
+          then for each point f32 x, f32 y (height in metres of the road), f32 z.
+          class: 0 trunk 1 primary 2 secondary 3 tertiary 4 small 5 service 6 track 7 path 8 rail. surface: 0 tar 1 concrete 2 earth 3 paving. flags: 1 bridge.
+          HGT is already formed to fit the roads: flat from side to side, even along 100 m, faded out over 6 m, on slopes up to 16 m. Paths (class 7) follow the ground more.
+          A road is still its own surface: level from left to right at y, which is the highest ground under it. Draw it about 6 cm above y, for the ground reaches up to 3 cm
+          over it, and in rare places beside cliffs up to 20 cm. Beside a cliff or where two roads touch, the ground can be lower than the road: give roads a side that hangs down about 0.5 m.
+          Physics may drive on HGT alone, except on bridges: there is no ground under those. y runs in a straight line from point to point. Leave tunnels out: they are not in it.
+          Roads are cut exactly at the edge of the square, x or z is then 0 or 1, and the neighbour goes on at the same y. A road along an edge is only in the square east or south of it.
+          Two pieces that meet have the same point and the same y. A bridge starts and ends at the points of its roads; over another road it is raised, and ramps lead up to it.
+          One limit: a bridge that reaches more than 650 m beyond a square can meet its other part in the neighbour with a step.
+  "BLDG"  u32 count, then each: u8 kind, u8 floors, u8 roof, u8 colour, f32 floor (height in metres of its lowest corner), f32 height, u32 seed, u16 rings, u16 0,
+          then for each ring u16 points, u16 0, and for each point f32 x, f32 z. The first ring is the outside, the others are holes. Not closed twice.
+          kind: 0 house 1 shop 2 public 3 religious 4 industry 5 shed. roof: 0 flat 1 sloped red tiles 2 sheet metal. colour: 0..15.
+          height goes from floor to the top of the walls; a sloped roof or the wall around a flat roof comes on top of it. The outside runs clockwise on the map (north up), holes
+          the other way. A building belongs to the one square that holds the middle of its bounds, so it can reach a little into the next. On a slope floor is the lowest ground: the walls
+          start there and the hill covers their back.
+  "WATR"  u32 count, then each: u8 kind, u8 form, u16 0, f32 width, f32 level, u16 rings, u16 0, then rings as in BLDG, but each point is f32 x, f32 y (its height), f32 z.
+          kind: 0 river 1 lake or pond 2 sea 3 stream 4 canal 5 wet field. form: 0 area, 1 line (one ring, the width counts).
+          Areas are cut at the edge of the square. Draw them as they are: inside, the ground is dug out (ponds 1.6 m, rivers 1.8 m, lakes 5 m), and it rises through the surface
+          about 1 m inside of the outline, so the shore draws itself. Ponds and lakes up to 600 m are level: all y are the same. Larger waters and rivers have a y at each point.
+          Lines lie a hand (12 cm) above ground that is pressed flat for them, and so do ponds smaller than about 8 m. Between two places where it meets others, a line
+          runs down or level. Only beside a road it keeps the height of the raw data, so there it can dip and rise again: usually less than 1 m, 6 m at worst (a canal over a valley).
+          Where a stream goes under a road there is no water in the map, or the ground of the road covers it.
+  "AREA"  u32 n (64), then n*n u8, what covers the ground:
+          0 unknown 1 farmland 2 rice 3 wood 4 grass 5 built 6 sand 7 rock 8 water 9 tea 10 palms 11 bare earth 12 scrub 13 road
+          A cell is 19 m wide and tells what its middle is. So keep plants away from roads, houses and water by their own lines, not by this.
+  "NAME"  u32 count, then each: u8 kind (0 place 1 road 2 water), u8 0, u16 bytes, f32 x, f32 z, the text in UTF-8.
+  "SRC "  JSON in UTF-8: [{"layer","name","date","credit","quality"}]. What the credits page shows. The public sources, then the gifts as META has them.
+  "NOTE"  text in UTF-8, one sentence a line: what was damaged and left out. Only there when something was. A line about a gift is
+          "gift NUMBER: a sentence": server/squares.mjs hands it on, and the giver and the owner see it among the findings of that gift. The game skips this section.
+
+INTO THE BAKER: blocks one after another: 4 bytes tag, u32 length, the bytes.
+  "SQ  "  u32 z, x, y, version
+  "Hab "  a and b are digits 0..2: the PNG of heights (terrarium, 256 x 256) of the square at x+a-1, y+b-1. "H11 " must be there.
+  "PIC "  the JPEG of the satellite picture of zoom 14 that holds this square
+  "MAP "  the map tile (MVT, unpacked) of zoom 14 that holds this square
+  "Mab "  the map tile of zoom 14 next to that one, at (x>>1)+a-1, (y>>1)+b-1. Only the three that lie at the corner of this square: roads and rivers of all eight
+          neighbours form its edge. Without them the edges do not meet.
+  "CHGT"  heights a user gave: f64 west, south, east, north in degrees, u32 w, u32 h, f32 weight 0..1, u32 number of the gift, then w*h f32 metres from the north-west, NaN where nothing is known
+  "CPIC"  a picture a user gave: f64 west, south, east, north, f32 weight, u32 number of the gift, then a PNG or JPEG
+  "CMAP"  things a user gave, as GeoJSON (the server has checked and cleaned it)
+  "META"  JSON: {"sources":[...], "quality":{"height","picture","map"}}
+  More about these four, which come only when somebody gave something here that was accepted:
+          There may be several of each kind, the best one first. The weight comes from resolution, trust and the year in which it was measured. It is the same in every square and never changes, so that neighbours meet.
+          CHGT and CPIC: the bounds are the OUTER edges of the cells. Cell i of a row has its value in its middle: west + (i + 0.5) * (east - west) / w. The rows are even in degrees of latitude.
+          CHGT also comes to squares next to the gift, and CMAP to near ones, for their edges and outer ring. When nothing of a gift lies in the square itself, META does not name it. A large one is cut at least one whole square and 750 m outside of this one, so its border may be fading out over at most 500 m, else neighbours would not meet.
+          CPIC: 8 bits a colour, at most 4096 x 4096 points in all. JPEG is baseline or progressive, 1 or 3 parts; PNG is not interlaced. Where a PNG is transparent, nothing is known.
+          CMAP: {"gift":number,"type":"FeatureCollection","weight":0..1,"features":[...]}. "gift" stands first, so that it can be read when the rest is damaged. Only Polygon and LineString in degrees, rings closed. "properties" has "is" and numbers with the meaning they have in the land package. What the giver did not say is left out:
+            {"is":"building","kind":0..5,"floors","height","roof":0..2}   Polygon. A building comes only to the square that holds the middle of its bounds. It takes the place of public buildings that it covers.
+            {"is":"road","class":0..8,"width","surface":0..3,"bridge":1}   LineString. Also comes to squares up to 0.4 of a side away, since it forms the ground at the edge.
+            {"is":"water","kind":0..5,"width"}   Polygon, or LineString for rivers, streams and canals. Also up to 0.4 of a side away.
+            {"is":"field","area":0..13}   Polygon. "area" is the number of AREA: 1 any other crop, 2 rice, 9 tea, 10 palms ...
+          META: "sources" has the form of SRC and names only gifts; the baker adds the public sources. "quality" has only the layers for which something was given: there it is the quality of the whole layer in this square, public data included. For the others the baker's own number counts.
+  WHAT THE BAKER DOES WITH GIFTS, AND WHAT IT NEEDS FOR EQUAL EDGES
+          The best gift is laid over all others.
+          CHGT: mixed in by its weight, fading out over 60 m at the rim (or a sixth of a small one) and over 10 m around holes (NaN).
+          A grid may be cut differently for each square, when everything up to 700 m outside of the square is in it.
+          CMAP: a thing takes the place of a public one, or of one of a worse gift, when the middle of one lies in the other. A road does it piece by piece: within 10 m and in the same
+          direction. Roads and waters are needed whole, for every square that they touch AND for squares up to 0.4 of a side away: the height of a road is a mean over 100 m along it,
+          and ramps are 110 m long. With less, edges differ by some centimetres.
+          Instead of "is" and numbers the words of OpenStreetMap work too, such as "highway":"residential". A Point with a "name" becomes the name of a place.
+          CPIC: PIC gets 256, 512 or 1024 points a side when the best picture is that fine (7 m, 3.6 m, 1.8 m a point) and covers more than a small spot. At most 8.
+          A square is made of whole blocks only: a damaged one is left out with a sentence in NOTE. Only SQ and H11 have to be right.
+          Limits: 100 million steps for the map of a square, then the rest is left out. The middle of Palakkad needs a ninth of it.
+  QUALITY heights: 30 for the public ones, 3 less for each neighbour that is missing. picture: 25. map: 40 where the map draws something, 10 where it is silent, the mean over the square.
+          Gifts by the size of one value (heights: 1 m 90, 10 m 52, 30 m 34; pictures: 10 cm 95, 1 m 78), by how far they are from the public heights, and by the part of the square they cover.
+          When META has a number for a layer, that one counts. all = 0.40 heights + 0.25 picture + 0.35 map.
+  Exports: bake(input, out) -> bytes written, or 0 when it failed; then why(input, out) -> bytes of a sentence that says why.
+
+THE SERVER, same address as the game
+  GET  /api/world                     {"start":{"lat","lon"},"mode","credits":[{"layer","name","text","links":[{"words","url"}]}]}
+          mode: "public", or "google" when the Google look can be chosen too. layer: height, picture, map, weather, google.
+          Show every text. "words" are a part of the text that has to be a link to "url": the licences want it.
+  GET  /api/square/15/X/Y?have=V      the package; 204 when version V is still the newest; 404 with a sentence when there is no land
+  GET  /api/square/15/X/Y?gift=SECRET the same with a gift that still waits: made for its giver only, never stored. Squares that the gift does not touch come as always
+  GET  /api/changes?since=N           {"now":N,"squares":[[x,y,version],...]}: what got better, so that a running game can load it again
+  GET  /api/weather?lat=&lon=         {"temperature","humidity","rain","wind","from","clouds","time","source","age"}: rain in mm an hour, wind in km/h, clouds 0..1
+          temperature in degrees Celsius, humidity 0..100, from: degrees where the wind comes from (0 north, 90 east), time: universal time as 2026-12-31T10:00:00.000Z.
+          source: a text, such as "Open-Meteo and 2 weather stations of players nearby". age: seconds since the public weather was read. Over 900 it is the last known one, for the service does not answer.
+          503 when there is no weather. Not more than 60 questions a minute from one visitor, seasons included, then 429.
+  GET  /api/season?lat=&lon=&year=    {"year","source","hours":[...]}: 1 June to 28 September, years from 1950 to last year
+          2880 hours, each {"temperature","humidity","rain","wind","from","clouds"} as above. The first is 0:00 on 1 June in the time of the place, so hour i is i % 24 o'clock on day i / 24.
+  POST /api/contributions?kind=K      a file from a user as the body, with what it is; it waits until it is checked. See GIFTS
+  GET  /api/quality/15/X/Y            {"square":[x,y],"quality":{"height","picture","map","all"},"layers":{"height":{"quality","from":[{"name","credit","date","licence","quality"}]},...,"weather":{...}},"help":["a sentence",...]}
+  GET  /api/quality/area?west=&south=&east=&north=   {"x","y","step","w","h","quality":[...]}: row by row from the north-west, each number the mean of step x step squares. At most 32 x 32 numbers
+  Only in mode "google" (see SOURCES); else 404. Nothing of it may be kept, not by the game either, longer than it is on the screen:
+  GET  /api/google/2d/Z/X/Y           a satellite picture, JPEG or PNG
+  GET  /api/google/credit?zoom=&north=&south=&east=&west=   {"text"}: whose 2D pictures are in view. Show it, and ask again when the view changes.
+  GET  /api/google/3d/root.json       the start of a 3D visit (3D Tiles). It costs money and lasts three hours, so ask once a visit. The addresses in the answer lead to our server.
+          The credit of a 3D piece is in the piece itself: asset.copyright of its glTF. Show "Google Maps" and all that are in view, the most frequent first.
+  GET  /give                          the page for people who give, and for the owner who accepts or refuses. /give?lat=&lon= opens it at a place, /give#gift=SECRET with a gift
+  Errors are {"error":"a sentence"} with a fitting number.
+
+GIFTS
+  kind: height (.asc .hgt .csv .gpx .tif), picture (.png .jpg), map (GeoJSON), weather (.csv .json). States: waiting, accepted, refused, withdrawn.
+  With every kind: rights=yes (the giver made it or may share it), credit= (the name to be shown, may be missing), made=YYYY-MM-DD (when it was measured, may be missing).
+  height: name=N10E076.hgt or west= south= for .hgt, fit=yes moves all heights so that they fit the land around (for heights of GPS receivers). picture: west= south= east= north=.
+  map: is=building|road|water|field for things that do not say what they are. weather: lat= lon= when the file does not say it, zone=330 (minutes from UTC) when its times do not say it.
+  Answer: {"id","secret","kind","state","trust":0..1,"findings":[{"mark":"good"|"care"|"bad","say"}],"bounds","squares","licence","sketch",...}. Maps are given under ODbL 1.0, all else under CC BY 4.0.
+  GET  /api/contributions?gift=SECRET          the giver sees the state of the gift
+  POST /api/contributions/take-back            {"gift":SECRET}: its data are deleted and its squares are made again without it
+  POST /api/contributions/readings?gift=SECRET newer readings of an accepted weather station, once the owner of the server allowed it to send on
+  GET  /api/contributions?state=waiting        for the owner of the server
+  POST /api/contributions/ID                   for the owner: {"do":"accept"|"refuse","why":"a sentence","live":true}. An accepted gift can still be refused. "live": this weather station may send on
+  The owner sends "Authorization: Bearer TOKEN", the EARTH_OWNER_TOKEN of server/.env (at least 20 characters). Without one, only this machine itself can review. Set it before the server gets a public address.
+  The names of givers get into SRC through META: "credit" is the whole text to be shown, "links" as in /api/world.
+
+SOURCES
+  Each source of data says: layer, name, credit, quality, mayStore, mayMix, and links when its licence wants some. The list is server/sources/index.mjs.
+  mayStore false: nothing of it is written to the disk or into a package. mayMix false: it is never joined with other data, only shown by itself.
+  The server refuses it in code: call forLand(source) of server/sources/index.mjs before anything is stored or baked. kept() writes nothing that comes from an address of Google.
+  Google is both false. So it is a way of looking at the world, never a part of the world that improves.
+  While Google's look is on the screen, our own land and map are not, not even small in a corner: Google forbids its content next to another map. Own things (jeep, people, rain) may stand in it.
+
+WEATHER STATIONS OF USERS
+  openGiving may give back stations(lat, lon) -> [{lat, lon, time, temperature?, humidity?, rain?, wind?, from?, quality}], checked readings of the last 90 minutes up to 25 km away.
+  Units as in /api/weather, time as text or milliseconds, quality 1..100. The server blends them over the public weather: all of it under 3 km, nothing beyond 25 km.
