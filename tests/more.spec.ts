@@ -50,3 +50,14 @@ for (const [name, width, height] of [['phone sideways', 844, 390], ['tablet', 82
   const inside = async (what: string) => { for (const b of await page.locator(what).all()) { if (!(await b.isVisible())) continue; const r = (await b.boundingBox())!; expect(r.x, what).toBeGreaterThanOrEqual(-0.5); expect(r.y, what).toBeGreaterThanOrEqual(-0.5); expect(r.x + r.width, what).toBeLessThanOrEqual(width + 0.5); expect(r.y + r.height, what).toBeLessThanOrEqual(height + 0.5) } }
   await inside('.panel'); await inside('.corner > button'); await inside('.controls button'); await inside('.map'); await page.screenshot({ path: `shots/size-${width}.png` })
 })
+test('the farm: nobody loads it unasked, the first work can be done, and it goes on after a reload', async ({ page }) => {
+  test.setTimeout(110_000); const asked: string[] = []; page.on('request', (r) => asked.push(r.url())); const farmFile = () => asked.filter((u) => /\/assets\/farm-|\/api\/season/.test(u)).length
+  const wrong = await down(page, '10.7745,76.6545'); await page.waitForTimeout(1000); expect(farmFile()).toBe(0)
+  const start = async () => { await page.getByRole('button', { name: 'Menu' }).click(); await page.getByRole('button', { name: 'Grow rice in Palakkad' }).click(); await expect(page.getByRole('region', { name: 'The farm' }).getByText('of 120')).toBeVisible({ timeout: 45_000 }) }
+  await start(); expect(farmFile()).toBeGreaterThan(0)
+  // From the yard it is a few steps into the field.
+  await page.keyboard.down('w'); await expect(page.locator('.does button')).toBeEnabled({ timeout: 25_000 }); await page.keyboard.up('w'); const money = page.getByRole('region', { name: 'The farm' }).locator('header p').nth(1), before = await money.textContent()
+  await page.keyboard.press('e'); await expect.poll(async () => await money.textContent(), { timeout: 12_000 }).not.toBe(before); await page.screenshot({ path: 'shots/farm-real.png' })
+  await page.getByRole('button', { name: 'Menu' }).click(); await page.getByRole('button', { name: 'Leave the farm' }).click(); await expect(page.getByRole('region', { name: 'The farm' })).toHaveCount(0); const paid = await money.count() ? '' : 'left'; expect(paid).toBe('left')
+  await page.reload(); await page.waitForFunction(() => 'landed' in document.documentElement.dataset, null, { timeout: 45_000 }); await start(); await expect(money).not.toHaveText('₹3,000'); expect(wrong).toEqual([])
+})

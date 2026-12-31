@@ -61,7 +61,7 @@ function start(): void {
     setTimeout(() => { if (visit === next) void saves.setLast({ name: ui.get().name ?? 'the last place', ...next.here() }) }, 2500)
     const first = !localStorage.getItem('walked'), touch = matchMedia('(pointer: coarse)').matches
     if (first) { say(touch ? 'Left thumb walks, right thumb looks around' : 'W A S D to walk, drag to look around', { stays: 6 }); try { localStorage.setItem('walked', '1') } catch { /* fine */ } }
-    if (isNight(p) && !ui.get().day) setTimeout(() => { if (visit === next && !ui.get().hint && !ui.get().day) say('It is night here now.', { action: { label: 'Show it by day', run: () => { say(null); ui.set({ day: true }) } }, stays: 12 }) }, first ? 6500 : 900)
+    if (isNight(p) && !ui.get().day) setTimeout(() => { if (visit === next && !ui.get().hint && !ui.get().day && !ui.get().farm) say('It is night here now.', { action: { label: 'Show it by day', run: () => { say(null); ui.set({ day: true }) } }, stays: 12 }) }, first ? 6500 : 900)
   }
   const up = async (p: Place) => { if (earth) { await earth.rise(p); ui.set({ mode: 'earth', making: null }) } }
   /** Back to the Earth. The land is freed. */
@@ -77,6 +77,9 @@ function start(): void {
   act.north = () => { earth?.north(); visit?.north() }
   act.zoom = (by) => { earth?.zoom(by); visit?.zoom(by) }
   act.jeep = () => visit?.jeep()
+  /** The farm is near the start place: from anywhere else one flies there first. */
+  act.farm = () => { const p = SETTINGS.start, h = visit?.here(), there = h && Math.abs(h.lat - p.lat) < 0.004 && Math.abs(h.lon - p.lon) < 0.004; void (there ? Promise.resolve() : fly(p)).then(() => { if (ui.get().mode === 'ground') void visit?.farm() }) }
+  act.leaveFarm = () => visit?.leaveFarm()
   act.keep = () => { if (!visit) return; const name = ui.get().name ?? 'My place'; void saves.keepPlace({ name, ...visit.here() }).then((p) => { say(p ? `${p.name} is saved in this browser.` : saves.trouble(), { stays: 4 }); void showKept() }) }
   act.forget = (id) => void saves.forgetPlace(id).then(showKept)
   act.forgetAll = () => void saves.forgetEverything().then((ok) => { ui.set(FRESH); try { localStorage.clear() } catch { /* fine */ } say(ok ? 'Everything is forgotten.' : saves.trouble(), { stays: 4 }); void showKept() })

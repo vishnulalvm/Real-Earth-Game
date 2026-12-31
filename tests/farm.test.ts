@@ -44,3 +44,11 @@ test('the forecast is right most of the time, and sometimes not', () => {
   expect(right / all).toBeGreaterThan(0.75); expect(right / all).toBeLessThan(1); expect(forecast(h, 48, 1)).toEqual(forecast(h, 48, 1))
 })
 test('a season says what would have helped', () => { const s = play(year(2), good); expect(sacks(s)).toBeGreaterThan(14); expect(summary(s).help.length).toBeGreaterThan(10) })
+test.skipIf(!process.env.EARTH_REAL)('real years in Palakkad: careful work pays in each of them', async () => {
+  const rows: string[] = []
+  for (const y of [2021, 2022, 2023, 2024, 2025]) {
+    const r = await fetch(`${process.env.EARTH ?? 'http://localhost:8787'}/api/season?lat=10.77&lon=76.65&year=${y}`), { hours } = (await r.json()) as { hours: Hour[] }, s = play(hours, good), e = summary(s), lazy = play(hours, (q) => (q.stage === 'bare' ? 'prepare' : q.stage === 'prepared' ? 'sow' : q.stage === 'growing' ? (day(q) > 112 && q.growth > 0.7 ? 'harvest' : null) : q.stage === 'yard' ? 'pack' : q.stage === 'sacks' ? 'load' : 'sell'))
+    rows.push(`${y}: rain ${hours.reduce((a, b) => a + b.rain, 0).toFixed(0)} mm, careful ${e.sacks} sacks, profit ${e.profit}, best help "${e.help}"; careless profit ${summary(lazy).profit}`); expect(e.profit).toBeGreaterThan(8000); expect(e.profit).toBeGreaterThan(summary(lazy).profit)
+  }
+  console.log(rows.join('\n'))
+}, 60_000)

@@ -19,6 +19,8 @@ export interface Look {
   /** Metres from the camera at which the haze begins and at which nothing else is seen. */
   hazeFrom: { value: number }
   hazeTo: { value: number }
+  /** The farm: wild plants stay out of these two rectangles. Middle and direction of each, then their half sizes, in metres near zero. All zero: there is none. */
+  bare: { value: number[] }
   /** The making of the land: the place it grows from, in metres near zero, and how far each layer has come, in metres from there. A very large number: it is all there. */
   from: { value: Vector2 }
   made: Record<Layer, { value: number }>

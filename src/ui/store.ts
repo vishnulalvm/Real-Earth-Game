@@ -1,5 +1,5 @@
 /** What the buttons and panels show. The loop that draws never runs inside React: it changes this, and React follows. */
-import { useSyncExternalStore } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
 import type { Place } from '../world/geo'
 import type { KeptPlace } from '../saving/saving'
 
@@ -27,6 +27,8 @@ export interface State {
   sound: number
   /** The jeep: how fast it goes when somebody drives it, and whether one stands beside it. */
   kmh: number | null; beside: boolean
+  /** The panel of the farm, when there is one. It comes with the farm, so nobody else loads it. */
+  farm: ReactNode
   /** The places that the visitor saved in this browser. */
   kept: KeptPlace[]
 }
@@ -34,7 +36,7 @@ const kept = (() => { try { return JSON.parse(localStorage.getItem('settings') ?
 const calmSystem = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let state: State = {
-  mode: 'earth', panel: null, hint: null, making: null, finding: false, no: 0, name: null, bigMap: false, weather: null, credits: [],
+  mode: 'earth', panel: null, hint: null, making: null, farm: null, finding: false, no: 0, name: null, bigMap: false, weather: null, credits: [],
   quality: (['auto', 'low', 'medium', 'high'] as const).find((q) => q === kept.quality) ?? 'auto', calm: typeof kept.calm === 'boolean' ? kept.calm : calmSystem, day: kept.day === true, sound: typeof kept.sound === 'number' ? Math.min(1, Math.max(0, kept.sound)) : 0.6, kmh: null, beside: false, kept: [], sees: typeof kept.sees === 'number' ? Math.min(1, Math.max(0, kept.sees)) : 0.7,
 }
 /** How the settings are for somebody who comes for the first time. */
@@ -53,9 +55,9 @@ export const ui = {
 export const useUI = <T,>(pick: (s: State) => T): T => useSyncExternalStore(ui.on, () => pick(state))
 
 /** What the buttons do. The page fills these in. */
-export interface Actions { locate: () => void; north: () => void; view: () => void; zoom: (by: number) => void; fly: (p: Place) => void; earth: () => void; skip: () => void; jeep: () => void; keep: () => void; forget: (id: string) => void; forgetAll: () => void; stick: (x: number, y: number, run: boolean) => void; map: (canvas: HTMLCanvasElement, big: boolean) => void; correct: (x: number, y: number) => void }
+export interface Actions { locate: () => void; north: () => void; view: () => void; zoom: (by: number) => void; fly: (p: Place) => void; earth: () => void; skip: () => void; jeep: () => void; farm: () => void; leaveFarm: () => void; keep: () => void; forget: (id: string) => void; forgetAll: () => void; stick: (x: number, y: number, run: boolean) => void; map: (canvas: HTMLCanvasElement, big: boolean) => void; correct: (x: number, y: number) => void }
 const nothing = () => {}
-export const act: Actions = { locate: nothing, north: nothing, view: nothing, zoom: nothing, fly: nothing, earth: nothing, skip: nothing, jeep: nothing, keep: nothing, forget: nothing, forgetAll: nothing, stick: nothing, map: nothing, correct: nothing }
+export const act: Actions = { locate: nothing, north: nothing, view: nothing, zoom: nothing, fly: nothing, earth: nothing, skip: nothing, jeep: nothing, farm: nothing, leaveFarm: nothing, keep: nothing, forget: nothing, forgetAll: nothing, stick: nothing, map: nothing, correct: nothing }
 
 /** Things that change in every frame go straight to their element, past React. */
 export const live: { heading: (degrees: number) => void } = { heading: nothing }

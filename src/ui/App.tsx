@@ -163,7 +163,7 @@ function WeatherPanel() {
 const TITLES = { menu: '', places: 'Places', settings: 'Settings', credits: 'Credits', weather: 'Weather here' }
 
 function Corner() {
-  const panel = useUI((s) => s.panel), mode = useUI((s) => s.mode), weather = useUI((s) => s.weather), credits = useUI((s) => s.credits), kmh = useUI((s) => s.kmh === null ? null : 1), box = useRef<HTMLElement>(null)
+  const panel = useUI((s) => s.panel), mode = useUI((s) => s.mode), weather = useUI((s) => s.weather), credits = useUI((s) => s.credits), kmh = useUI((s) => s.kmh === null ? null : 1), farm = useUI((s) => !!s.farm), box = useRef<HTMLElement>(null)
   useEffect(() => { if (panel) box.current?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true }) }, [panel])
   if (mode === 'flying' || mode === 'making') return null
   return (
@@ -176,6 +176,7 @@ function Corner() {
           {panel === 'menu' && <>
             <Row icon={<Icon.Pin />} onClick={() => open('places')}>Places</Row>
             {mode === 'ground' && <Row icon={kmh !== null ? <Icon.Out /> : <Icon.Jeep />} onClick={() => { open(null); act.jeep() }}>{kmh !== null ? 'Leave the jeep' : 'Take the jeep'}</Row>}
+            <Row icon={<Icon.Sprout />} onClick={() => { open(null); if (farm) act.leaveFarm(); else act.farm() }}>{farm ? 'Leave the farm' : 'Grow rice in Palakkad'}</Row>
             {mode === 'ground' && <Row icon={<Icon.Star />} onClick={() => { open(null); act.keep() }}>Save this place</Row>}
             {mode === 'ground' && <Row icon={<Icon.Globe />} onClick={() => { open(null); act.earth() }}>Back to the Earth</Row>}
             <Row icon={<Icon.Heart />} onClick={() => window.open('/give', '_blank', 'noopener')}>Make a place better</Row>
@@ -202,6 +203,9 @@ function Rolling({ value }: { value: number }) {
   return <>{shown}</>
 }
 
+/** Only there when somebody grows rice. */
+function FarmHere() { return useUI((s) => (s.mode === 'ground' ? s.farm : null)) }
+
 export function App() {
   const calm = useUI((s) => s.calm), mode = useUI((s) => s.mode), [quiet, setQuiet] = useState(false)
   // After four seconds without touching anything, all of it fades to a third.
@@ -211,5 +215,5 @@ export function App() {
     const key = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; const s = ui.get(); if (s.mode === 'flying' || s.mode === 'making') act.skip(); else if (s.bigMap) ui.set({ bigMap: false }); else ui.set({ panel: s.panel === 'menu' || s.panel === 'weather' ? null : 'menu' }) }
     addEventListener('keydown', key); return () => { clearTimeout(id); for (const e of on) removeEventListener(e, wake); removeEventListener('keydown', key) }
   }, [])
-  return <div className={`all ${mode}${quiet ? ' quiet' : ''}${calm ? ' calm' : ''}`}><HintLine /><NameLine /><MakingLine /><Stick /><Corner /><Speed /><RoundMap /><Controls /><CreditLine /></div>
+  return <div className={`all ${mode}${quiet ? ' quiet' : ''}${calm ? ' calm' : ''}`}><HintLine /><FarmHere /><NameLine /><MakingLine /><Stick /><Corner /><Speed /><RoundMap /><Controls /><CreditLine /></div>
 }

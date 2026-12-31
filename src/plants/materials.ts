@@ -17,19 +17,26 @@ export interface Own {
 /** Soft edges by the samples of a pixel. The canvas itself must stay opaque, or the page behind it would shine through at the edges of the leaves. */
 const SOFT = { alphaToCoverage: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: ZeroFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor } as const
 type Uniforms = Record<string, IUniform>
-const shared = (look: Look): Uniforms => ({ uTime: look.time, uWind: look.wind, uFrom: look.from, uMade: look.made.plants, uNight: look.night, uHaze: look.haze, uHazeFrom: look.hazeFrom, uHazeTo: look.hazeTo })
+const shared = (look: Look): Uniforms => ({ uTime: look.time, uBare: look.bare, uWind: look.wind, uFrom: look.from, uMade: look.made.plants, uNight: look.night, uHaze: look.haze, uHazeFrom: look.hazeFrom, uHazeTo: look.hazeTo })
 
-const HEAD = /* glsl */`
+/** Where the farm is, no wild plant is drawn. */
+const BARE = /* glsl */`
+uniform vec4 uBare[3];
+bool within(vec4 r, vec2 half_, vec2 at, float more) { vec2 d = at - r.xy; return half_.x > 0. && abs(dot(d, r.zw)) < half_.x + more && abs(dot(d, vec2(-r.w, r.z))) < half_.y + more; }
+bool bare(vec2 at, float more) { return within(uBare[0], uBare[2].xy, at, more) || within(uBare[1], uBare[2].zw, at, more); }
+`
+const HEAD = BARE + /* glsl */`
 uniform float uTime, uMade, uBorn, uFine, uNear; uniform vec2 uWind, uFrom; uniform vec3 uEye;
 /** A plant comes out of the ground: a wave runs out from the place, and it grows a little too far and settles. */
 float rise(vec2 at, float own) {
+  if (bare(at, 2.5)) return 0.;
   float t = min(clamp((uMade - distance(at, uFrom)) / 40. - own * .5, 0., 1.), clamp(uBorn * 1.6 - own * .6, 0., 1.)), b = t - 1.;
   return t <= 0. ? 0. : 1. + 2.1 * b * b * b + 1.1 * b * b;
 }
 /** One wind for all: slow gusts run over the land with it. */
 float gust(vec2 at) { vec2 to = uWind / max(length(uWind), .1); float a = uTime * .9 - dot(at, to) * .045; return .62 + .3 * sin(a) + .16 * sin(a * 2.7 + at.x * .06 - at.y * .05); }
 `
-const FRAGMENT = /* glsl */`
+const FRAGMENT = BARE + /* glsl */`
 uniform vec3 uHaze; uniform float uHazeFrom, uHazeTo, uNight;
 /** Two forms of the same plant change into each other point by point: each point of the screen shows exactly one of them. */
 float grain() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); }
@@ -159,7 +166,7 @@ export function fieldMaterial(look: Look, own: Own): Material {
     s.fragmentShader = change(s.fragmentShader, {
       common: `#include <common>\nvarying vec4 vField; varying vec2 vOver; varying vec3 vSpot; varying float vCut, vHigh; uniform vec3 uSun; uniform float uTime;\n#define leafy .6\n${FRAGMENT}`,
       map_fragment: /* glsl */`
-        if (grain() >= vCut) discard;
+        if (grain() >= vCut || bare(vOver, 0.)) discard;
         float fine = 1. - smoothstep(.1, .7, length(fwidth(vSpot.xz))), rough = sin(vSpot.x * 7.1 + sin(vSpot.z * 3.)) * sin(vSpot.z * 6.7 + sin(vSpot.x * 2.3)), wide = sin(vSpot.x * .31 + 1.3) * sin(vSpot.z * .27) + .5 * sin(vSpot.x * .83 + vSpot.z * .6);
         diffuseColor.rgb = vField.rgb * (1. + .16 * rough * fine + .07 * wide);
         // between single plants one looks down into their shade, from further away only onto their tips
@@ -194,6 +201,7 @@ export function grassMaterial(look: Look, own: GrassOwn, reach: { value: number[
         float a = own * 6.2832, c = cos(a), s = sin(a); mat2 turn = mat2(c, s, -s, c);
         // the edge is ragged: every tuft has its own distance at which it goes
         float rim = uReach.y * (.72 + .28 * own), stand = (1. - smoothstep(rim * .8, rim, away)) * (uReach.x > 0. ? smoothstep(uReach.x - 1.5, uReach.x + 1.5, away + own * 1.5) : 1.) * clamp((uMade - distance(aSpot.xz, uFrom)) / 25., 0., 1.);
+        if (bare(aSpot.xz, .1)) stand = 0.;
         float high = aSpot.w * stand, t = aBlade.z; vec2 lean = turn * aBlade.xy * (.22 + .3 * own) * t * t * high;
         vec2 blow = uWind * gust(spot) * .055 * aLeaf.a * t * t * high + vec2(sin(uTime * 3.1 + spot.x * 2.3 + own * 5.), cos(uTime * 2.7 + spot.y * 2.1)) * .012 * min(length(uWind), 8.) * t * t * high;
         vec2 off = aSpot.xz - uFeet.xz; float feet = (1. - smoothstep(.18, .72, length(off))) * uFeet.w * step(abs(aSpot.y - uFeet.y), 1.2);

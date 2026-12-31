@@ -27,7 +27,7 @@ const kept = new WeakMap<HTMLCanvasElement, Kept>()
  * Draws the map into a round canvas around x, z. `heading` in radians, 0 north, clockwise. `metres`: width of the map. It turns with the person and the arrow points up;
  * with `northUp` north is up and the arrow turns. May be called in every frame.
  */
-export function drawMap(canvas: HTMLCanvasElement, pieces: Piece[], frame: Frame, x: number, z: number, heading: number, metres: number, northUp = false): void {
+export function drawMap(canvas: HTMLCanvasElement, pieces: Piece[], frame: Frame, x: number, z: number, heading: number, metres: number, northUp = false, way: { x: number; z: number }[] | null = null, spots: { x: number; z: number }[] = []): void {
   let k = kept.get(canvas); if (!k) kept.set(canvas, (k = { picture: document.createElement('canvas'), x: NaN, z: NaN, wide: 0, fine: 0, what: '', last: '', w: 0, h: 0, again: 0 }))
   // Asking for the size makes the browser lay out the page, so not in every frame.
   if (k.again-- <= 0) { k.again = 20; const dpr = Math.min(devicePixelRatio || 1, 2); k.w = Math.max(1, Math.round(canvas.clientWidth * dpr)); k.h = Math.max(1, Math.round(canvas.clientHeight * dpr)); if (canvas.width !== k.w || canvas.height !== k.h) { canvas.width = k.w; canvas.height = k.h; k.last = '' } }
@@ -36,12 +36,16 @@ export function drawMap(canvas: HTMLCanvasElement, pieces: Piece[], frame: Frame
   let what = `${fine.toFixed(4)}`; for (const p of pieces) what += `,${p.tile.x}/${p.tile.y}/${p.version}`
   const side = frame.side, moved = Math.max(Math.abs(x - k.x), Math.abs(z - k.z))
   if (k.what !== what || !(moved * 2 + metres * 1.0 < k.wide)) { paint(k, pieces, side, x, z, metres * 1.5, fine, dot); k.what = what; k.last = '' }
-  const now = `${(x * fine).toFixed(1)},${(z * fine).toFixed(1)},${heading.toFixed(3)},${northUp}`; if (now === k.last) return
+  const now = `${(x * fine).toFixed(1)},${(z * fine).toFixed(1)},${heading.toFixed(3)},${northUp},${way?.length ?? 0},${spots.map((s) => (s.x + s.z).toFixed(0)).join()}`; if (now === k.last) return
   k.last = now
   const c = canvas.getContext('2d')!, half = size / 2, turn = northUp ? 0 : -heading
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, k.w, k.h); c.save(); c.translate(k.w / 2, k.h / 2)
   c.beginPath(); c.arc(0, 0, half - dot, 0, Math.PI * 2); c.clip(); c.fillStyle = GROUND; c.fillRect(-half, -half, size, size)
-  c.save(); c.rotate(turn); c.drawImage(k.picture, (k.x - k.wide / 2 - x) * fine, (k.z - k.wide / 2 - z) * fine, k.wide * fine, k.wide * fine); c.restore()
+  c.save(); c.rotate(turn); c.drawImage(k.picture, (k.x - k.wide / 2 - x) * fine, (k.z - k.wide / 2 - z) * fine, k.wide * fine, k.wide * fine)
+  // The way to the market, and where there is something to do now.
+  if (way) { c.beginPath(); way.forEach((p, i) => (i ? c.lineTo((p.x - x) * fine, (p.z - z) * fine) : c.moveTo((p.x - x) * fine, (p.z - z) * fine))); c.strokeStyle = BLUE; c.lineWidth = 2 * dot; c.lineJoin = c.lineCap = 'round'; c.stroke() }
+  for (const s of spots) { c.beginPath(); c.arc((s.x - x) * fine, (s.z - z) * fine, 3.4 * dot, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill() }
+  c.restore()
   // One's own arrow, blue, with a thin white edge.
   c.save(); c.rotate(northUp ? heading : 0); const a = 7 * dot; c.beginPath(); c.moveTo(0, -a * 1.25); c.lineTo(a * 0.85, a * 0.9); c.lineTo(0, a * 0.45); c.lineTo(-a * 0.85, a * 0.9); c.closePath(); c.fillStyle = BLUE; c.strokeStyle = '#ffffff'; c.lineWidth = 1.3 * dot; c.lineJoin = 'round'; c.fill(); c.stroke(); c.restore()
   c.restore(); c.save(); c.translate(k.w / 2, k.h / 2)

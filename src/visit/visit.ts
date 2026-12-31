@@ -10,7 +10,7 @@ import { frameAt, toMetres, toPlace, type Place } from '../world/geo'
 import { createSky } from '../sky/sky'
 import { createLife } from '../sky/life'
 import { sunFrom } from '../sky/sun'
-import { createWeather } from '../data/weather'
+import { createWeather, symbolFor, wordsFor } from '../data/weather'
 import { createPhysics } from '../person/physics'
 import { createPerson } from '../person/person'
 import { createJeep, type Jeep } from '../person/jeep'
@@ -21,6 +21,8 @@ import { drawMap } from '../built/map'
 import { dryPlace } from './dry'
 import { createHour } from './hour'
 import { say, ui } from '../ui/store'
+import { createElement } from 'react'
+import type { Farm } from '../farm/farm'
 import type { Sound } from '../sound/sound'
 import type { Part } from '../sound/shots'
 
@@ -46,6 +48,9 @@ export interface Visit {
   correct: (x: number, y: number) => void
   /** Calls the jeep, gets in or out. */
   jeep: () => void
+  /** A season of rice, here. All of it is loaded only now. */
+  farm: () => Promise<void>
+  leaveFarm: () => void
   /** How much is drawn: 2 everything .. 0 the least. May be called in each frame. */
   level: (l: 0 | 1 | 2) => void
   /** 0..1: how much of the picture is still covered, when somebody wants less movement. */
@@ -101,7 +106,18 @@ export function openVisit({ renderer, dom, place, sound }: { renderer: THREE.Web
     person.enabled = false; person.visible = false; jeep.take(); ui.set({ kmh: 0, beside: false })
     if (!localStorage.getItem('drove')) { say(matchMedia('(pointer: coarse)').matches ? 'Left thumb drives, right thumb looks around' : 'W A S D to drive, E to get out, H for the horn', { stays: 6 }); try { localStorage.setItem('drove', '1') } catch { /* fine */ } }
   }
-  const key = (e: KeyboardEvent) => { if (e.code !== 'KeyE' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return; if (jeep?.driving || (jeep && person && jeep.near(person.place.x, person.place.z))) jeepNow() }
+  let farm: Farm | null = null; const trunks = land.trunks, none = look.bare.value
+  if (trunks) land.trunks = (x, z, r) => { const all = trunks(x, z, r); return farm ? all.filter((t) => !farm!.bare(t.x, t.z, 2.5)) : all }
+  async function farmNow(): Promise<void> {
+    if (farm || phase !== 'walking' || !person) return
+    const m = await import('../farm/farm'); if (gone || farm) return
+    const f = farm = m.createFarm({ scene, ground: land, look, place, say, calm, jeep: () => (jeep?.here ? { x: jeep.place.x, z: jeep.place.z, driving: jeep.driving, bed: jeep.bed } : null) })
+    ui.set({ farm: createElement(m.FarmPanel, { farm: f, leave: leaveFarm, calm }) })
+    if (!(await f.ready) || farm !== f || !f.start) return
+    if (jeep?.driving) jeepNow(); person.stand(f.start.x, f.start.z, f.start.heading)
+  }
+  function leaveFarm(): void { farm?.leave(); farm?.dispose(); farm = null; look.bare.value = none; say(null); ui.set({ farm: null }) }
+  const key = (e: KeyboardEvent) => { if (e.code !== 'KeyE' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return; if (farm?.act()) return; if (jeep?.driving || (jeep && person && jeep.near(person.place.x, person.place.z))) jeepNow() }
   addEventListener('keydown', key); listen.push(() => removeEventListener('keydown', key))
   function circle(dt: number, k: number): void {
     const y = land.height(at.x, at.z); if (y !== null) { home.y = heightKnown ? THREE.MathUtils.damp(home.y, y, 3, dt) : y; heightKnown = true; setMakingBase(home.y) }
@@ -138,7 +154,9 @@ export function openVisit({ renderer, dom, place, sound }: { renderer: THREE.Web
         if (since > look2) { look2 = since + 0.5; listenAround(focus.x, focus.y, focus.z) }
       }
       const here = toPlace(land.frame, focus.x, focus.z); weather.update(here, dt)
-      const w = weather.now(); sky.set(w.weather, since < 4 ? 0 : 6); const light = hour.at(here, Date.now(), ui.get().day, dt, ui.get().calm); sky.update({ camera, focus, place: here, at: light, dt })
+      farm?.update(dt, focus); if (farm) look.bare.value = farm.rectangles
+      const own = farm?.weather() ?? null, now = weather.now(), at_ = own && farm!.at(), w = own && at_ ? { ...now, weather: own, symbol: symbolFor(own, sunFrom(here, at_).y < 0), words: wordsFor(own, sunFrom(here, at_).y < 0), age: 0, missing: false } : now
+      sky.set(w.weather, since < 4 ? 0 : own ? 1.5 : 6); const light = at_ ?? hour.at(here, Date.now(), ui.get().day, dt, ui.get().calm); sky.update({ camera, focus, place: here, at: light, dt })
       if (walks) life.update(camera, focus, dt, sky.now, sunFrom(here, light).y)
       if (walks) { air.wind = Math.min(1, w.weather.wind / 55); air.rain = Math.min(1, Math.sqrt(w.weather.rain / 18)) * (roof ? 0.6 : 1); air.night = look.night.value; air.warm = Math.min(1, Math.max(0, (w.weather.temperature - 6) / 20)); sound.air(air) }
       look.hazeTo.value *= 0.35 + 0.65 * ui.get().sees; look.hazeFrom.value *= 0.35 + 0.65 * ui.get().sees
@@ -154,12 +172,12 @@ export function openVisit({ renderer, dom, place, sound }: { renderer: THREE.Web
     zoom: (by) => (jeep?.driving ? jeep : person)?.zoom(by),
     stick(x, y, run) { const drives = !!jeep?.driving; if (person) Object.assign(person.input, drives ? { x: 0, y: 0, run: false } : { x, y, run }); if (jeep) Object.assign(jeep.input, drives ? { gas: y, steer: x } : { gas: 0, steer: 0 }) },
     level(l) { if (l === level) return; level = l; plantAmount.value = [0.3, 0.6, 1][l]; sky.quality([{ shadow: 1024, reach: 45, clouds: 96 }, { shadow: 1024, reach: 60, clouds: 64 }, { shadow: 2048, reach: 80, clouds: 48 }][l]) },
-    jeep: jeepNow, veil: () => veil,
+    jeep: jeepNow, farm: farmNow, leaveFarm, veil: () => veil,
     here: () => { const p = jeep?.driving ? jeep.place : person?.visible ? person.place : home; return toPlace(land.frame, p.x, p.z) },
-    map(canvas, big) { const p = jeep?.driving ? jeep : person; if (p) drawMap(canvas, land.pieces(), land.frame, p.place.x, p.place.z, p.heading, big ? 1200 : 260, big) },
+    map(canvas, big) { const p = jeep?.driving ? jeep : person; if (p) drawMap(canvas, land.pieces(), land.frame, p.place.x, p.place.z, p.heading, big ? 1200 : 260, big, farm?.way, farm?.spots()) },
     correct(x, y) { if (!person) return; if (jeep?.driving) jeepNow(); const to = { x: person.place.x + x * 1200, z: person.place.z + y * 1200 }, road = standOnRoad(land.pieces(), land.frame, to.x, to.z); if (road && Math.hypot(road.x - to.x, road.z - to.z) < 60) person.stand(road.x, road.z, road.heading); else person.stand(to.x, to.z, person.heading); ui.set({ bigMap: false }) },
     numbers: () => ({ ...land.numbers(), ...(person ? { 'person at': `${person.place.x.toFixed(0)}, ${person.place.y.toFixed(1)}, ${person.place.z.toFixed(0)}` } : {}) }),
-    dispose() { gone = true; for (const end of listen) end(); sound.jeep({ on: false, speed: 0, gas: 0, ground: 'tar' }); ui.set({ kmh: null, beside: false }); jeep?.dispose(); person?.dispose(); physics?.dispose(); plain.dispose(); grass.dispose(); life.dispose(); sky.dispose(); weather.dispose(); land.dispose(); scene.clear() },
+    dispose() { gone = true; if (farm) leaveFarm(); for (const end of listen) end(); sound.jeep({ on: false, speed: 0, gas: 0, ground: 'tar' }); ui.set({ kmh: null, beside: false }); jeep?.dispose(); person?.dispose(); physics?.dispose(); plain.dispose(); grass.dispose(); life.dispose(); sky.dispose(); weather.dispose(); land.dispose(); scene.clear() },
   }
 }
 let told: string | null = null

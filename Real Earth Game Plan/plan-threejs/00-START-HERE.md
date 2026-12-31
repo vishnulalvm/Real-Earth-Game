@@ -43,19 +43,23 @@ Do the steps in this order. Each one needs the one before it.
 
 ## The steps
 
-- [ ] **Step 1A.** The project, the server, and the first piece of real land
-- [ ] **Step 1B.** The home page: the Earth
-- [ ] **Step 2.** A person who walks on the land
-- [ ] **Step 3.** Endless land that loads while you move
-- [ ] **Step 4A.** Real roads, buildings and water
-- [ ] **Step 4B.** From the Earth down to your own road: location, flight, and the making of the land
-- [ ] **Step 5.** Plants, trees and good ground close to the person
+- [x] **Step 1A.** The project, the server, and the first piece of real land
+- [x] **Step 1B.** The home page: the Earth
+- [x] **Step 2.** A person who walks on the land
+- [x] **Step 3.** Endless land that loads while you move
+- [x] **Step 4A.** Real roads, buildings and water
+- [x] **Step 4B.** From the Earth down to your own road: location, flight, and the making of the land
+- [x] **Step 5.** Plants, trees and good ground close to the person
 - [ ] **Stop and look.** Is it good to be in this world? Go on, change the idea, or stop
-- [ ] **Step 6.** A jeep to drive
-- [ ] **Step 7.** Real sun, sky and weather
-- [ ] **Step 8.** For those who want a goal: the farm
-- [ ] **Step 9.** Places, settings, sound, saving, and giving data
+- [x] **Step 6.** A jeep to drive
+- [x] **Step 7.** Real sun, sky and weather
+- [x] **Step 8.** For those who want a goal: the farm
+- [x] **Step 9.** Places, settings, sound, saving, and giving data
 - [ ] **Step 10.** Phones, speed and getting ready to publish
+
+Steps 1 to 9 were built on 31 December 2026. Of step 10 there are the touch controls, the quality levels and the tests for screen sizes. A real phone was not tried, and nothing is published.
+
+To open the page, double-click `Start Real Earth.command` in the project folder. Your own check lists at the end of each step are still open: only you can tick them.
 
 ## What is there already, and what we write
 
@@ -108,7 +112,7 @@ On this Mac, 31 December 2026, with a copy of the server and an empty store. "Re
 
 So landing at your own location works almost anywhere, and most of the waiting is over before the flight ends. In places where nobody has drawn the open map, houses are missing. The world has to look good without them too.
 
-The 105 tests of the server pass in a copy outside of the Blood project.
+The 101 tests of the server from the Blood project pass here too, and 3 new ones for the land far away.
 
 ## What we know about the map around Palakkad
 
