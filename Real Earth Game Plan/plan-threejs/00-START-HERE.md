@@ -4,7 +4,7 @@ A quiet, real world in the browser, made with three.js. It opens with the Earth,
 
 It should feel like Google Earth that you can walk in, not like a game: few buttons, no noise, and small, soft movements everywhere. Only the land around the person exists, and it is removed again behind them. The weather is the real weather of that place.
 
-There is a jeep, and a small rice farm in Palakkad for those who want a goal. Both are there only when you ask for them.
+There is a jeep, only when you ask for it. And you can put your own things into the world, such as a photo of your bike.
 
 This is the plan we build. The version in Blood is paused. Its plan is in `docs/plan` beside this folder. Both plans describe the same world. What differs, and why, is at the end of this page.
 
@@ -49,11 +49,11 @@ Do the steps in this order. Each one needs the one before it.
 - [x] **Step 3.** Endless land that loads while you move
 - [x] **Step 4A.** Real roads, buildings and water
 - [x] **Step 4B.** From the Earth down to your own road: location, flight, and the making of the land
-- [x] **Step 5.** Plants, trees and good ground close to the person
+- [x] **Step 5.** Plants, trees and good ground close to the person. A few animals and birds that belong to the region
 - [ ] **Stop and look.** Is it good to be in this world? Go on, change the idea, or stop
 - [x] **Step 6.** A jeep to drive
-- [x] **Step 7.** Real sun, sky and weather
-- [x] **Step 8.** For those who want a goal: the farm
+- [x] **Step 7.** Real sun, sky and weather. Snow lies and falls where the real weather says so
+- [x] **Step 8.** For those who want a goal: the farm. Built, and taken out again on 31 December 2026 by the wish of the owner. It is still in git, in commit 284421a
 - [x] **Step 9.** Places, settings, sound, saving, and giving data
 - [ ] **Step 10.** Phones, speed and getting ready to publish
 
@@ -73,7 +73,7 @@ To open the page, double-click `Start Real Earth.command` in the project folder.
 | Walking, bumping, driving | Rapier | How it feels |
 | Sky, rice, palms, tea | Our older 3D simulation, in three.js too | Copy it and fit it in |
 | The Earth, the flight, the making | | All of it |
-| Small movements, sounds, the farm | | All of it |
+| Small movements, sounds | | All of it |
 
 ## When something is not right
 
@@ -89,7 +89,7 @@ Copy one of these into the same chat:
 | Question | In this plan | To change it |
 | --- | --- | --- |
 | Where does it start? | At your own location, or at any place you tap on the Earth | Without a location it offers Palakkad. That place is in one settings file |
-| Game or quiet world? | A quiet world. The farm is one line in the menu | Only step 8 is about the farm. Leave it out, or write another goal there, and the rest stays |
+| Game or quiet world? | A quiet world, without a farm | Only step 8 is about a goal. Bring the farm back from git, or write another goal there, and the rest stays |
 | How does the Earth look? | Real pictures from NASA, drawn live in 3D | Change it in step 1B |
 | How long is the way down? | About 12 seconds the first time, shorter when the land is stored. A tap skips it | One settings file, step 4B |
 | Computer or phone first? | Computer. Phones come in step 10 | Better not, phones make every step harder |
@@ -132,7 +132,7 @@ The world, the data, the server, the rules and the steps are the same. These are
 | What | Blood | three.js | Why |
 | --- | --- | --- | --- |
 | Home page | The live world behind a menu | The Earth, your location, the flight, the making | Decided on 31 December 2026, after the Blood version was paused |
-| Feeling | A game with a farm | A quiet world, with the farm as a choice | The same |
+| Feeling | A game with a farm | A quiet world | The same |
 | Choosing a place | A flat map | The Earth itself | It is there already, so a second map is not needed |
 | Land far away | Whole squares, drawn coarser | Small tiles made for it | 441 whole squares would be about 40 MB in Kochi and 90 MB in Paris |
 | Near land | Drawn square by square | Cut into blocks of 300 m | What is behind the camera is not drawn at all |

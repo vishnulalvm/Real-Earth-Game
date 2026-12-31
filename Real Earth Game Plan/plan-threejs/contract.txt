@@ -109,17 +109,20 @@ THE SERVER, same address as the game
           mode: "public", or "google" when the Google look can be chosen too. layer: height, picture, map, weather, google.
           Show every text. "words" are a part of the text that has to be a link to "url": the licences want it.
   GET  /api/square/15/X/Y?have=V      the package; 204 when version V is still the newest; 404 with a sentence when there is no land
-  GET  /api/square/15/X/Y?gift=SECRET the same with a gift that still waits: made for its giver only, never stored. Squares that the gift does not touch come as always
+  GET  /api/square/15/X/Y?gift=SECRET the same with a gift that still waits (see EARTH_REVIEW under GIFTS): made for its giver only, never stored. Squares that the gift does not touch come as always
   GET  /api/far/heights/Z/X/Y         land far away and the way down from the Earth, zoom 2 to 12: the public PNG of heights (terrarium, 256 x 256) as it is. 400 for a wrong number, 404 when there is nothing
   GET  /api/far/picture/Z/X/Y         the public JPEG of the satellite picture, 256 x 256, as it is. A browser may keep both for 30 days
   GET  /api/changes?since=N           {"now":N,"squares":[[x,y,version],...]}: what got better, so that a running game can load it again
-  GET  /api/weather?lat=&lon=         {"temperature","humidity","rain","wind","from","clouds","time","source","age"}: rain in mm an hour, wind in km/h, clouds 0..1
+  GET  /api/weather?lat=&lon=         {"temperature","humidity","rain","wind","from","clouds","time","source","age"}: rain in mm an hour (snow counted as water), wind in km/h, clouds 0..1.
+                                      May be there too: "snowfall" cm an hour, "snowDepth" m, "freezing" m above the sea, "elevation" m, the height the values are for
           temperature in degrees Celsius, humidity 0..100, from: degrees where the wind comes from (0 north, 90 east), time: universal time as 2026-12-31T10:00:00.000Z.
           source: a text, such as "Open-Meteo and 2 weather stations of players nearby". age: seconds since the public weather was read. Over 900 it is the last known one, for the service does not answer.
           503 when there is no weather. Not more than 60 questions a minute from one visitor, seasons included, then 429.
   GET  /api/season?lat=&lon=&year=    {"year","source","hours":[...]}: 1 June to 28 September, years from 1950 to last year
           2880 hours, each {"temperature","humidity","rain","wind","from","clouds"} as above. The first is 0:00 on 1 June in the time of the place, so hour i is i % 24 o'clock on day i / 24.
-  POST /api/contributions?kind=K      a file from a user as the body, with what it is; it waits until it is checked. See GIFTS
+  GET  /api/known/picture/14/X/Y      the public satellite picture of one tile of zoom 14, as it is: the page /give shows it under a picture that somebody lays on the map
+  GET  /api/known/map/14/X/Y          {"size":4096,"houses":[[x,y,x,y,...]],"roads":[...],"water":[...]}: the lines of the public map there, whole numbers from the north-west of the tile
+  POST /api/contributions?kind=K      a file from a user as the body, with what it is. When it passes the checks it is in the world at once. See GIFTS
   GET  /api/quality/15/X/Y            {"square":[x,y],"quality":{"height","picture","map","all"},"layers":{"height":{"quality","from":[{"name","credit","date","licence","quality"}]},...,"weather":{...}},"help":["a sentence",...]}
   GET  /api/quality/area?west=&south=&east=&north=   {"x","y","step","w","h","quality":[...]}: row by row from the north-west, each number the mean of step x step squares. At most 32 x 32 numbers
   Only in mode "google" (see SOURCES); else 404. Nothing of it may be kept, not by the game either, longer than it is on the screen:
@@ -127,22 +130,36 @@ THE SERVER, same address as the game
   GET  /api/google/credit?zoom=&north=&south=&east=&west=   {"text"}: whose 2D pictures are in view. Show it, and ask again when the view changes.
   GET  /api/google/3d/root.json       the start of a 3D visit (3D Tiles). It costs money and lasts three hours, so ask once a visit. The addresses in the answer lead to our server.
           The credit of a 3D piece is in the piece itself: asset.copyright of its glTF. Show "Google Maps" and all that are in view, the most frequent first.
-  GET  /give                          the page for people who give, and for the owner who accepts or refuses. /give?lat=&lon= opens it at a place, /give#gift=SECRET with a gift
+  GET  /give                          the page for people who give, and for the owner, who can take a gift out again. /give?lat=&lon= opens it at a place, /give#gift=SECRET with a gift
   Errors are {"error":"a sentence"} with a fitting number.
 
 GIFTS
   kind: height (.asc .hgt .csv .gpx .tif), picture (.png .jpg), map (GeoJSON), weather (.csv .json). States: waiting, accepted, refused, withdrawn.
+  The program decides (since 31 December 2026, by the wish of the owner): a gift with a trust of 0.5 or more is accepted at once, and its squares are made again. Below that, or when it is not finer than
+          the public data, the answer is 422 with the reason, and nothing is kept. The limit is ENOUGH in server/giving/limits.mjs. An accepted gift counts by its trust, so a doubtful one changes less.
+  EARTH_REVIEW=1 in server/.env brings the old way back: every gift waits until the owner accepts it, and only its giver sees it before.
   With every kind: rights=yes (the giver made it or may share it), credit= (the name to be shown, may be missing), made=YYYY-MM-DD (when it was measured, may be missing).
-  height: name=N10E076.hgt or west= south= for .hgt, fit=yes moves all heights so that they fit the land around (for heights of GPS receivers). picture: west= south= east= north=.
+  height: name=N10E076.hgt or west= south= for .hgt, fit=yes moves all heights so that they fit the land around. fit=auto does it only for a clearly different zero (over 15 m, or 6 m for a GPX track); the page sends this. picture: west= south= east= north=.
+          The page makes the picture ready in the browser: it reads the place, height, lens and direction that a drone wrote into its photo, the giver moves it on a map, and it is sent north up and at most 2200 points
+          wide, as PNG with clear corners when it was turned. So neither the words of the camera nor the exact place of the pilot reach the server.
   map: is=building|road|water|field for things that do not say what they are. weather: lat= lon= when the file does not say it, zone=330 (minutes from UTC) when its times do not say it.
-  Answer: {"id","secret","kind","state","trust":0..1,"findings":[{"mark":"good"|"care"|"bad","say"}],"bounds","squares","licence","sketch",...}. Maps are given under ODbL 1.0, all else under CC BY 4.0.
+  Answer: {"id","secret","kind","state","trust":0..1,"findings":[{"mark":"good"|"care"|"bad","say"}],"bounds","squares","licence","sketch","again",...}. "again": how many stored squares are made again. Maps are given under ODbL 1.0, all else under CC BY 4.0.
   GET  /api/contributions?gift=SECRET          the giver sees the state of the gift
   POST /api/contributions/take-back            {"gift":SECRET}: its data are deleted and its squares are made again without it
-  POST /api/contributions/readings?gift=SECRET newer readings of an accepted weather station, once the owner of the server allowed it to send on
+  POST /api/contributions/readings?gift=SECRET newer readings of an accepted weather station. With EARTH_REVIEW=1 only once the owner allowed it to send on
   GET  /api/contributions?state=waiting        for the owner of the server
-  POST /api/contributions/ID                   for the owner: {"do":"accept"|"refuse","why":"a sentence","live":true}. An accepted gift can still be refused. "live": this weather station may send on
+  POST /api/contributions/ID                   for the owner: {"do":"accept"|"refuse","why":"a sentence","live":true}. An accepted gift can still be refused: that takes it out of the world. "live": this weather station may send on
   The owner sends "Authorization: Bearer TOKEN", the EARTH_OWNER_TOKEN of server/.env (at least 20 characters). Without one, only this machine itself can review. Set it before the server gets a public address.
   The names of givers get into SRC through META: "credit" is the whole text to be shown, "links" as in /api/world.
+
+ASSETS
+  The visitor's own things (a bike, a dog). The page /give puts them into the browser, the game lets them stand in the world. Both have the same address, so both see the same store. The server never gets them.
+  IndexedDB "real-earth-assets", version 1, box "assets", key "id". After each change: BroadcastChannel "real-earth-assets", message "changed".
+  One of them: {"v":1,"id","name" (at most 40 letters),"kind":"photo"|"model","file":Blob,"small":data address of a small picture or null,"wide","high" (metres, 0.05 to 60),"added" (ms),"what":"motorbike"|"bicycle"|"car"|"auto"|"dog"|"cow"|"other","at":null|{"lat","lon","turn" (degrees, 0 = north),"low":true when it stands under a bridge}}
+  "what" may be missing in older records: then the game reads it out of the name.
+  photo: the thing cut out, clear around it, at most 1024 points. It stands as a flat picture that turns to the camera. model: a GLB without compression and without outside files, at most 600,000 triangles. Its longest side on the ground is "wide".
+  A motorbike or a bicycle can be ridden (key E, or the button). While somebody rides, a photo becomes a bike made in code, in the main colour of the photo, because a flat picture has no back; a model is ridden itself. Where one gets off is written into "at", and every 10 seconds on the way.
+  Only the game writes "at". What it does not know in a record it leaves as it is. A record with another "v" is left out.
 
 SOURCES
   Each source of data says: layer, name, credit, quality, mayStore, mayMix, and links when its licence wants some. The list is server/sources/index.mjs.

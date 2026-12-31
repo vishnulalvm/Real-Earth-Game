@@ -3,13 +3,18 @@ import { expect, test } from 'vitest'
 import { readPack, ROAD } from '../src/data/pack'
 import { cornerOf, frameAt, type Place } from '../src/world/geo'
 import type { Piece } from '../src/world/parts'
+import { buildHouses } from '../src/built/houses.build'
+import { buildRoads } from '../src/built/roads.build'
+import { buildSurface, type RoadSurface } from '../src/person/surface'
 import { follow, landOf, run, start, up, type Land } from './jeep.help'
 
 const server = process.env.EARTH ?? 'http://localhost:8787', real = test.skipIf(!process.env.EARTH_REAL)
 async function land(place: Place, around = 1): Promise<Land> {
   const frame = frameAt(place), wide = 2 * around + 1, pieces: Piece[] = []
   for (let i = 0; i < wide ** 2; i++) { const tile = { x: frame.zero.x + (i % wide) - around, y: frame.zero.y + Math.floor(i / wide) - around }, r = await fetch(`${server}/api/square/15/${tile.x}/${tile.y}`); if (!r.ok) throw Error(`square ${tile.x}/${tile.y}: ${r.status}`); const pack = readPack(await r.arrayBuffer()); pieces.push({ tile, version: pack.version, pack, ...cornerOf(frame, tile) }) }
-  return landOf(pieces, frame)
+  // With the finished roads, and with porches, railings and pillars, as in the page.
+  const made = new Map<Piece, { roads: RoadSurface; solids: Float32Array[] }>(), of = (p: Piece) => { let m = made.get(p); if (!m) made.set(p, m = { roads: buildSurface(p.pack, frame.side).data, solids: [buildHouses(p.pack, frame.side).data.solids, buildRoads(p.pack, frame.side).data.solids] }); return m }
+  return Object.assign(landOf(pieces, frame), { roads: (p: Piece) => of(p).roads, solids: (p: Piece) => of(p).solids })
 }
 /** The longest way that goes on as straight as it can at each crossing, no part twice. */
 function route(l: Land, long: number): [number, number][] {

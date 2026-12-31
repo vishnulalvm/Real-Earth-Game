@@ -10,7 +10,7 @@ const run = (name, cmd, args, env = {}) => new Promise(done => {
 })
 const server = readdirSync(`${root}server/test`).filter(f => f.endsWith('.test.mjs')).map(f => `server/test/${f}`), slow = server.filter(f => /hostile/.test(f))
 const first = await Promise.all([
-  run('types', bin('tsc'), []), run('lint', bin('oxlint'), ['src', 'tools', 'tests', 'trial']), run('logic', bin('vitest'), ['run']),
+  run('types', bin('tsc'), []), run('lint', bin('oxlint'), ['src', 'tools', 'tests', 'trial']), run('logic', bin('vitest'), ['run', '--maxWorkers=3']),
   run('server', process.execPath, ['--test', '--test-concurrency=3', ...server.filter(f => !slow.includes(f))]), ...slow.map(f => run(f.split('/').at(-1), process.execPath, ['--test', f])),
 ])
 let good = first.every(Boolean)

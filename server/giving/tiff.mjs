@@ -16,7 +16,7 @@ export function readTiff(b) {
   const one = (tag, or) => list(tag, [or])[0]
   const w = one(256, 0), h = one(257, 0), bits = one(258, 1), packed = one(259, 1), layers = one(277, 1), kind = one(339, 1), predictor = one(317, 1)
   if (!(w >= 2 && h >= 2)) throw Error('no size'); if (w * h > CELLS) throw no(`The file has ${w} x ${h} points. At most ${CELLS / 1e6} million are possible. Cut it into parts.`)
-  if (layers !== 1) throw no('This GeoTIFF is a picture with colours, not a file of heights. Give a picture as PNG or JPEG, with its four edges.')
+  if (layers !== 1) throw no('This GeoTIFF is a picture with colours, not a file of heights. Save the picture as PNG or JPEG and give that.')
   if (packed !== 1 && packed !== 8 && packed !== 32946) throw no(`This GeoTIFF is packed in a way that cannot be read here. ${DO}`)
   const read = { '32 3': o => d32(o), '64 3': o => d64(o), '16 2': o => s16(o), '16 1': o => n16(o), '32 2': o => s32(o) }[`${bits} ${kind}`]
   if (!read || predictor > 3 || predictor === 3 && kind !== 3) throw no(`This kind of numbers in a GeoTIFF cannot be read here (${bits} bits). Heights as Float32 or Int16 work. ${DO} -ot Float32`)

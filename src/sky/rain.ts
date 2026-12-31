@@ -1,16 +1,20 @@
-/** Falling rain, the small rings and splashes where it lands, and lightning. All of it moves on the graphics card. */
+/** Falling rain and snow, the small rings and splashes where drops land, and lightning. All of it moves on the graphics card. */
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector2, Vector3, type PerspectiveCamera } from 'three'
 import { clamp01, ramp } from './numbers'
 
 export const DROPS = 9000, SPOTS = 900
 const LIFE = 0.42, NEAR = new Vector3(13, 9, 13), FAR = new Vector3(38, 19, 38)
+/** Flakes are seen less far than drops, so they stand closer together. */
+const FLAKES_NEAR = new Vector3(8.5, 7, 8.5), FLAKES_FAR = new Vector3(27, 15, 27)
 const wrap = (x: number, by: number) => x - Math.floor(x / by) * by
 /** How many drops are drawn for so many mm an hour: many for little rain already, for an eye sees the first ones best. */
 export const dropsFor = (mm: number): number => mm < 0.02 ? 0 : Math.round(DROPS * Math.min(1, 0.05 + 0.95 * (mm / 45) ** 0.6))
+/** ... and how many flakes: they are slow, so many more of them are in the air at once. */
+export const flakesFor = (mm: number): number => mm < 0.02 ? 0 : Math.round(DROPS * Math.min(1, 0.12 + 0.88 * (mm / 4) ** 0.6))
 
 export interface Rain {
   group: Group
-  update: (o: { camera: PerspectiveCamera; focus: Vector3; dt: number; rain: number; windX: number; windZ: number; colour: Color; height: (x: number, z: number) => number | null; covered: boolean; pixels: number }) => void
+  update: (o: { camera: PerspectiveCamera; focus: Vector3; dt: number; rain: number; /** 0 only drops .. 1 only flakes. */ snow: number; windX: number; windZ: number; colour: Color; height: (x: number, z: number) => number | null; covered: boolean; pixels: number }) => void
   dispose: () => void
 }
 export function makeRain(random: () => number = Math.random): Rain {
@@ -18,21 +22,25 @@ export function makeRain(random: () => number = Math.random): Rain {
   /* a box full of streaks goes with the camera, but each streak keeps its place in the world. One that leaves the box comes in on the other side */
   const drop = new InstancedBufferGeometry(), seed = new Float32Array(DROPS * 4); for (let i = 0; i < seed.length; i++) seed[i] = random()
   drop.setAttribute('position', new BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0]), 3)); drop.setIndex([0, 1, 2, 2, 1, 3]); drop.setAttribute('seed', new InstancedBufferAttribute(seed, 4))
-  const u = { uCentre: { value: new Vector3() }, uNear: { value: NEAR }, uFar: { value: FAR }, uFlownNear: { value: new Vector3() }, uFlownFar: { value: new Vector3() }, uSpeed: { value: new Vector3() }, uColour: { value: new Color() }, uStrong: { value: 1 }, uInner: { value: 0 }, uPixel: { value: 0.001 } }
+  const u = { uCentre: { value: new Vector3() }, uNear: { value: NEAR }, uFar: { value: FAR }, uFlownNear: { value: new Vector3() }, uFlownFar: { value: new Vector3() }, uSpeed: { value: new Vector3() }, uColour: { value: new Color() }, uStrong: { value: 1 }, uInner: { value: 0 }, uPixel: { value: 0.001 }, uSnow: { value: 0 }, uBoxNear: { value: FLAKES_NEAR }, uBoxFar: { value: FLAKES_FAR }, uSnowNear: { value: new Vector3() }, uSnowFar: { value: new Vector3() }, uClock: { value: 0 } }
   const streaks = new Mesh(drop, new ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, side: DoubleSide, fog: false,
-    vertexShader: `attribute vec4 seed; varying float vShow; varying vec2 vAt; uniform vec3 uCentre, uNear, uFar, uFlownNear, uFlownFar, uSpeed; uniform float uInner, uPixel;
+    vertexShader: `attribute vec4 seed; varying float vShow, vFlake; varying vec2 vAt; uniform vec3 uCentre, uNear, uFar, uFlownNear, uFlownFar, uSpeed, uSnowNear, uSnowFar, uBoxNear, uBoxFar; uniform float uInner, uPixel, uSnow, uClock;
       void main(){
-        bool far = seed.w > .34; vec3 box = far ? uFar : uNear, part = fract(seed.xyz + ((far ? uFlownFar : uFlownNear) - uCentre) / box) - .5, at = uCentre + part * box;
+        // the same quads are drops or flakes, so sleet costs no more than rain
+        bool far = seed.w > .34, flake = fract(seed.w * 53.) < uSnow; vec3 box = flake ? (far ? uBoxFar : uBoxNear) : (far ? uFar : uNear), part = fract(seed.xyz + ((flake ? (far ? uSnowFar : uSnowNear) : (far ? uFlownFar : uFlownNear)) - uCentre) / box) - .5, at = uCentre + part * box; vFlake = flake ? 1. : 0.;
         vec3 way = uSpeed * (.8 + .4 * fract(seed.w * 71.)) * (far ? .034 : .021);
+        // a flake sways on its way down, each in its own time
+        if (flake) at += vec3(sin(uClock * (.7 + seed.x) + seed.y * 40.), .3 * sin(uClock * (.9 + seed.z) + seed.x * 40.), cos(uClock * (.6 + seed.y) + seed.z * 40.)) * .22;
         vec4 a = viewMatrix * vec4(at, 1.), b = viewMatrix * vec4(at + way, 1.), p = mix(a, b, position.y);
         float real = .0022 + .0016 * fract(seed.w * 37.), away = max(length(p.xyz), .3), wide = max(real, away * uPixel * .85);
-        p.xyz += normalize(cross(b.xyz - a.xyz, p.xyz)) * position.x * wide;
+        if (flake) { p = a; away = max(length(p.xyz), .3); real = .007 + .011 * pow(fract(seed.w * 37.), 2.); wide = max(real, away * uPixel * 1.5); p.xy += vec2(position.x, position.y * 2. - 1.) * wide; }
+        else p.xyz += normalize(cross(b.xyz - a.xyz, p.xyz)) * position.x * wide;
         vec3 edge = 1. - smoothstep(.36, .5, abs(part)); float flat2 = length(at.xz - uCentre.xz);
         vShow = edge.x * edge.y * edge.z * mix(1., real / wide, .62) * smoothstep(.35, 1.2, away) * smoothstep(uInner, uInner + .6, flat2 + (uInner > .0 ? 0. : 1.));
         vAt = position.xy; gl_Position = projectionMatrix * p; }`,
-    fragmentShader: `varying float vShow; varying vec2 vAt; uniform vec3 uColour; uniform float uStrong;
-      void main(){ float a = vShow * uStrong * (1. - vAt.x * vAt.x) * smoothstep(0., .25, vAt.y) * smoothstep(1., .6, vAt.y); if (a < .004) discard; gl_FragColor = vec4(uColour, a);
+    fragmentShader: `varying float vShow, vFlake; varying vec2 vAt; uniform vec3 uColour; uniform float uStrong;
+      void main(){ float a = vFlake > .5 ? vShow * .92 * smoothstep(1., .3, length(vec2(vAt.x, vAt.y * 2. - 1.))) : vShow * uStrong * (1. - vAt.x * vAt.x) * smoothstep(0., .25, vAt.y) * smoothstep(1., .6, vAt.y); if (a < .004) discard; gl_FragColor = vec4(uColour, a);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }`,
@@ -62,16 +70,20 @@ export function makeRain(random: () => number = Math.random): Rain {
   const ahead = new Vector3(); let next = 0, owed = 0, inner = 0
   return {
     group,
-    update: ({ camera, focus, dt, rain, windX, windZ, colour, height, covered, pixels }) => {
-      const count = dropsFor(rain); streaks.visible = splashes.visible = count > 0; inner += ((covered ? 4.5 : 0) - inner) * Math.min(1, dt * 5); if (!count) return
+    update: ({ camera, focus, dt, rain, snow, windX, windZ, colour, height, covered, pixels }) => {
+      const count = Math.round(dropsFor(rain) * (1 - snow) + flakesFor(rain) * snow), wet = rain * (1 - snow); streaks.visible = count > 0; splashes.visible = dropsFor(wet) > 0 && snow < 0.95; inner += ((covered ? 4.5 : 0) - inner) * Math.min(1, dt * 5); if (!count) return
       // big drops fall faster than drizzle, and the wind carries all of them along
       const fall = 5 + 4 * ramp(0.2, 12, rain), lean = 0.75; u.uSpeed.value.set(windX * lean, -fall, windZ * lean); drop.instanceCount = count
       for (const [flown, box] of [[u.uFlownNear.value, NEAR], [u.uFlownFar.value, FAR]] as const) flown.set(wrap(flown.x + windX * lean * dt, box.x), wrap(flown.y - fall * dt, box.y), wrap(flown.z + windZ * lean * dt, box.z))
+      if (snow > 0) {
+        u.uSnow.value = snow > 0.98 ? 1 : snow; u.uClock.value = (u.uClock.value + dt) % 5000; const sinks = 0.9 + 0.5 * ramp(0.3, 4, rain)
+        for (const [flown, box] of [[u.uSnowNear.value, FLAKES_NEAR], [u.uSnowFar.value, FLAKES_FAR]] as const) flown.set(wrap(flown.x + windX * 0.8 * dt, box.x), wrap(flown.y - sinks * dt, box.y), wrap(flown.z + windZ * 0.8 * dt, box.z))
+      } else u.uSnow.value = 0
       camera.getWorldDirection(ahead); u.uCentre.value.copy(camera.position).addScaledVector(ahead, 2.5); u.uColour.value.copy(colour); u.uInner.value = inner < 0.05 ? 0 : inner
       u.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / pixels; u.uStrong.value = 0.34 + 0.2 * ramp(1, 30, rain); s.uStrong.value = 0.38 + 0.2 * ramp(1, 20, rain)
       s.uNow.value += dt; if (s.uNow.value > 2000) { s.uNow.value = 0; for (let i = 0; i < SPOTS; i++) spots.setW(i, -99) }
-      if (camera.position.y - focus.y > 25) { splashes.visible = false; return }
-      owed += (SPOTS / LIFE) * clamp01(0.06 + 0.94 * (rain / 30) ** 0.7) * dt; let n = Math.min(60, Math.floor(owed)); owed -= n; if (owed > 60) owed = 0
+      if (!splashes.visible || camera.position.y - focus.y > 25) { splashes.visible = false; return }
+      owed += (SPOTS / LIFE) * clamp01(0.06 + 0.94 * (wet / 30) ** 0.7) * dt; let n = Math.min(60, Math.floor(owed)); owed -= n; if (owed > 60) owed = 0
       const cx = camera.position.x + ahead.x * 5, cz = camera.position.z + ahead.z * 5, touched = n > 0
       for (; n > 0; n--) {
         const a = random() * 2 * Math.PI, r = 11 * random() ** 0.62, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; next = (next + 1) % SPOTS

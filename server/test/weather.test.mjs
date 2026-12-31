@@ -26,6 +26,19 @@ test('the rain becomes mm an hour with the interval of the answer', () => {
   for (const bad of [{}, null, current({ interval: 0 }), current({ interval: undefined }), current({ temperature_2m: null })]) assert.throws(() => readNow(bad))
 })
 test('the answer has the form of the contract', async t => { const { go } = world(t); assert.deepEqual(await go(HERE), { temperature: 31.2, humidity: 60, rain: 2, wind: 10, from: 90, clouds: 0.4, time: '2026-12-31T10:00:00.000Z', source: 'Open-Meteo', age: 0 }) })
+const snow = (over = {}, elevation = 1641) => ({ ...current({ temperature_2m: -3.2, snowfall: 0.35, snow_depth: 0.42, freezing_level_height: 1610, ...over }), elevation })
+test('snow comes beside the rain: what falls in an hour, what lies, where it freezes, and for which height all of it is', async t => {
+  const w = readNow(snow()); assert.equal(w.snowfall, 1.4); assert.equal(w.snowDepth, 0.42); assert.equal(w.freezing, 1610); assert.equal(w.elevation, 1641); assert.equal(w.rain, 2, 'rain stays all that falls, as water')
+  assert.equal(readNow(snow({ freezing_level_height: -930 }, -2)).freezing, -930); assert.equal(readNow(snow({}, -2)).elevation, -2)
+  const { go, state } = world(t); state.answer = snow(); const got = await go('/api/weather?lat=46.02&lon=7.75'); assert.deepEqual([got.snowfall, got.snowDepth, got.freezing, got.elevation], [1.4, 0.42, 1610, 1641]); assert.match(decodeURIComponent(state.asked[0]), /cloud_cover,snowfall,snow_depth,freezing_level_height&/)
+})
+test('missing or impossible snow is left out and never stops the weather', () => {
+  for (const [bad, elevation] of [[{ snowfall: null, snow_depth: null, freezing_level_height: null }, null], [{ snowfall: undefined, snow_depth: 'much', freezing_level_height: NaN }, 'high'], [{ snowfall: -1, snow_depth: -0.1, freezing_level_height: 99999 }, 1e6]]) {
+    const w = readNow(snow(bad, elevation)); assert.equal(w.temperature, -3.2); for (const k of ['snowfall', 'snowDepth', 'freezing', 'elevation']) assert(!(k in w), k)
+  }
+  const some = readNow(snow({ snowfall: null })); assert(!('snowfall' in some)); assert.equal(some.snowDepth, 0.42)
+})
+test('a station nearby does not take the snow away', () => { const w = blend({ ...open, snowDepth: 0.3, elevation: 900, freezing: 700 }, [station(1, { temperature: -4 })], AT, NOW); assert.equal(w.temperature, -4); assert.equal(w.snowDepth, 0.3); assert.equal(w.elevation, 900) })
 test('many who ask at one place make one call, for 15 minutes', async t => {
   const { go, state } = world(t); await Promise.all(Array.from({ length: 20 }, (_, i) => go(i % 2 ? HERE : '/api/weather?lat=10.81&lon=76.7'))); assert.equal(state.asked.length, 1); assert.match(state.asked[0], /^https:\/\/api\.open-meteo\.com\/v1\/forecast\?latitude=10\.8&longitude=76\.7&/)
   state.time += 14 * 60e3; assert.equal((await go(HERE)).age, 840); assert.equal(state.asked.length, 1); state.time += 60e3; assert.equal((await go(HERE)).age, 0); assert.equal(state.asked.length, 2)
@@ -53,7 +66,7 @@ test('the free service is not asked more often than it allows', async t => {
 })
 test('a season has 120 days, is asked for once, and is kept as a file', async t => {
   const { go, state, root, restart } = world(t), q = '/api/season?lat=10.77&lon=76.74&year=2025', [a] = await Promise.all([go(q), go(q), go(q)])
-  assert.equal(a.hours.length, 2880); assert.deepEqual(a.hours[0], { temperature: 27, humidity: 88, rain: 0.4, wind: 8, from: 0, clouds: 0.75 }); assert.equal(state.asked.length, 1); assert.match(state.asked[0], /start_date=2025-06-01&end_date=2025-09-28&.*timezone=auto/)
+  assert(!/snow|freezing/.test(state.asked[0]), 'a season is asked for as ever'); assert.equal(a.hours.length, 2880); assert.deepEqual(a.hours[0], { temperature: 27, humidity: 88, rain: 0.4, wind: 8, from: 0, clouds: 0.75 }); assert.equal(state.asked.length, 1); assert.match(state.asked[0], /start_date=2025-06-01&end_date=2025-09-28&.*timezone=auto/)
   restart(); state.fail = true; assert.deepEqual(await go(q), a); assert.equal(state.asked.length, 1); assert.deepEqual(readdirSync(join(root, 'raw/season/10.8_76.7')), ['2025.json'])
   await assert.rejects(go('/api/season?lat=10.77&lon=76.74&year=2024'), refused(503)); assert.equal(readdirSync(join(root, 'raw/season/10.8_76.7')).length, 1)
 })

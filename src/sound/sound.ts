@@ -5,7 +5,8 @@ import { playBird, playClick, playHorn, playLanded, playPart, playStep, playThun
 export type { Air, Ground, Part, Work }
 
 export type Scene = 'earth' | 'falling' | 'making' | 'ground'
-export interface Jeep { on: boolean; speed: number; gas: number; ground: 'tar' | 'earth' }
+/** `tone`: how high its engine sounds, 1 is the jeep. 0: it has none, only the wheels are heard. */
+export interface Jeep { on: boolean; speed: number; gas: number; ground: 'tar' | 'earth'; tone?: number }
 export interface Sound {
   /** Call it at every pointerdown and keydown. Only the first one does something, or one after the browser stopped the sound. */
   wake: () => void
@@ -117,9 +118,9 @@ export function createSound({ context, random = Math.random }: SoundOptions = {}
     thunder: (metres) => safely((e) => playThunder(e.kit, metres)),
     jeep(j) {
       if (!e) return; const t = e.kit.ctx.currentTime; if (t < nextJeep) return; nextJeep = t + 0.08
-      const on = j.on && scene === 'ground', speed = part01(j.speed), gas = part01(j.gas); if (!on && !e.motor.on && !e.tyres.on) return
-      gear = gearFor(speed, gear); const want = turns(speed, gas, gear) * (1 + 0.018 * Math.sin(t * 2.3) + 0.012 * Math.sin(t * 5.1)); rate = Math.abs(want - rate) > 0.004 ? want : rate
-      e.motor.level(on ? 0.62 + 0.2 * speed + 0.18 * gas : 0, on ? 0.6 : 0.9); e.tyres.level(on && speed > 0.01 ? speed ** 1.2 * (j.ground === 'earth' ? 1 : 0.7) : 0, 0.6); e.drive(rate, 680 + 240 * speed + 380 * gas, j.ground === 'earth', t)
+      const on = j.on && scene === 'ground', speed = part01(j.speed), gas = part01(j.gas), tone = Math.min(j.tone ?? 1, 2); if (!on && !e.motor.on && !e.tyres.on) return
+      gear = gearFor(speed, gear); const want = turns(speed, gas, gear) * (tone || 1) * (1 + 0.018 * Math.sin(t * 2.3) + 0.012 * Math.sin(t * 5.1)); rate = Math.abs(want - rate) > 0.004 ? want : rate
+      e.motor.level(on && tone ? (0.62 + 0.2 * speed + 0.18 * gas) * (tone > 1 ? 0.8 : 1) : 0, on ? 0.6 : 0.9); e.tyres.level(on && speed > 0.01 ? speed ** 1.2 * (j.ground === 'earth' ? 1 : 0.7) : 0, 0.6); e.drive(rate, (680 + 240 * speed + 380 * gas) * (tone || 1), j.ground === 'earth', t)
     },
     horn: () => safely((e) => playHorn(e.kit)), click: () => safely((e) => playClick(e.kit)), landed: () => safely((e) => playLanded(e.kit)), work: (name) => safely((e) => playWork(e.kit, name)),
     dispose() { clearTimeout(resting); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', look); try { e?.close() } catch { /* it is closed already */ } e = null; broken = true },

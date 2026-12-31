@@ -27,8 +27,8 @@ export interface Person {
   enabled: boolean
   /** False: the figure is not there, does not move, and leaves the camera to somebody else. When it comes back, the camera flies to it from where it is. */
   visible: boolean
-  /** Puts the person on the ground there, or right beside it when there is a wall or deep water. False when there is no land yet. */
-  stand: (x: number, z: number, heading?: number) => boolean
+  /** Puts the person on the road or the ground there, or right beside it when there is a wall or deep water. `near`: a height, to say if it is over or under a bridge. False when there is no land yet. */
+  stand: (x: number, z: number, heading?: number, near?: number) => boolean
   /** Runs the physics too (nobody else calls physics.step), then moves the figure and the camera. Call it in every frame, also when not visible. */
   update: (dt: number) => void
   nextView: () => void
@@ -67,8 +67,8 @@ export function createPerson({ scene, camera, ground, look, dom, calm, physics }
     place, get heading() { return heading }, get look() { return eye.yaw }, get speed() { return speed }, get view() { return eye.view }, input: controls.input, walker, feet: figure.feet,
     get enabled() { return enabled }, set enabled(on) { enabled = on; if (!on) controls.free() },
     get visible() { return visible }, set visible(on) { if (on === visible) return; visible = on; figure.group.visible = on; here.visible = false; if (!on) controls.free(); else { figure.reset(moves); if (!landing) eye.land(place, camera.position.clone(), 1.2, heading, () => {}) } },
-    stand(x, z, to = heading) {
-      if (!walker.stand(x, z)) return false
+    stand(x, z, to = heading, near) {
+      if (!walker.stand(x, z, near)) return false
       heading = to; place.copy(walker.at as Vector3); Object.assign(moves, { heading, vx: 0, vz: 0, grounded: true, deep: walker.deep }); speed = 0; figure.reset(moves); eye.jump(heading, place); return true
     },
     update(dt) {

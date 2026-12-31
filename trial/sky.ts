@@ -20,12 +20,13 @@ const zone = place.lon / 15, day0 = new Date('2026-12-24T00:00:00Z').getTime()
 const sky = createSky({ scene, renderer, look, height: ground.height, covered: () => state.roof, thunder: (m) => { state.thunder = m } }), state = { hour: 11, day: 0, run: 1, roof: false, thunder: 0 }
 const life = createLife({ scene, look, height: ground.height, region: () => ({ ...place, green: 0.9 }) })
 const CLEAR: Weather = { temperature: 30, humidity: 58, rain: 0, wind: 10, from: 290, clouds: 0.3 }
-const goal = { ...CLEAR }, focus = new THREE.Vector3()
+const goal: Weather = { ...CLEAR }, focus = new THREE.Vector3()
 const SETS: Record<string, { hour?: number; w: Weather }> = {
   clear: { hour: 11, w: CLEAR }, rain: { hour: 15, w: { temperature: 25, humidity: 95, rain: 6, wind: 14, from: 250, clouds: 0.97 } }, storm: { hour: 16, w: { temperature: 24, humidity: 96, rain: 45, wind: 60, from: 240, clouds: 1 } },
   mist: { hour: 7.2, w: { temperature: 19, humidity: 99, rain: 0, wind: 2, from: 60, clouds: 0.2 } }, night: { hour: 21, w: { ...CLEAR, temperature: 23, clouds: 0.18 } }, sunset: { hour: 18.0, w: { ...CLEAR, clouds: 0.35 } },
+  snow: { hour: 12, w: { temperature: -4, humidity: 88, rain: 1.4, wind: 9, from: 300, clouds: 1, snowDepth: 0.3, elevation: 90 } }, sleet: { hour: 12, w: { temperature: 1.1, humidity: 94, rain: 2, wind: 14, from: 260, clouds: 1 } },
 }
-const panel = document.querySelector<HTMLElement>('#panel')!, SLIDERS = [['hour', 0, 24, 0.05], ['temperature', -5, 45, 1], ['humidity', 10, 100, 1], ['rain', 0, 80, 0.5], ['wind', 0, 100, 1], ['from', 0, 360, 5], ['clouds', 0, 1, 0.01]] as const
+const panel = document.querySelector<HTMLElement>('#panel')!, SLIDERS = [['hour', 0, 24, 0.05], ['temperature', -20, 45, 1], ['humidity', 10, 100, 1], ['rain', 0, 80, 0.5], ['wind', 0, 100, 1], ['from', 0, 360, 5], ['clouds', 0, 1, 0.01]] as const
 const words = document.createElement('b'), buttons = document.createElement('div'), show: (() => void)[] = []
 panel.append(words, buttons); for (const name of Object.keys(SETS)) { const b = document.createElement('button'); b.textContent = name; b.onclick = () => use(name, 6); buttons.append(b) }
 for (const [key, min, max, step] of SLIDERS) {
@@ -34,7 +35,7 @@ for (const [key, min, max, step] of SLIDERS) {
 }
 const tell = () => { const night = state.hour < 6.3 || state.hour > 18.5; words.textContent = `${wordsFor(goal, night)} (${symbolFor(goal, night)})`; for (const s of show) s() }
 /** `hour` in the time of the sun at the place. */
-function use(name: string, seconds = 0, hour?: number, more: Partial<Weather> = {}, day = 0) { const s = SETS[name]!; Object.assign(goal, s.w, more); state.hour = hour ?? s.hour ?? state.hour; state.day = day; sky.set({ ...goal }, seconds); tell() }
+function use(name: string, seconds = 0, hour?: number, more: Partial<Weather> = {}, day = 0) { const s = SETS[name]!; delete goal.snowDepth; delete goal.elevation; Object.assign(goal, s.w, more); state.hour = hour ?? s.hour ?? state.hour; state.day = day; sky.set({ ...goal }, seconds); tell() }
 const look2 = (cam: number[], to: number[]) => { camera.position.set(cam[0]!, cam[1]!, cam[2]!).add(start); camera.lookAt(new THREE.Vector3(to[0], to[1], to[2]).add(start)) }
 use('clear'); addEventListener('keydown', (e) => { if (e.key === 't' || e.key === 'T') panel.hidden = !panel.hidden })
 let drag: PointerEvent | null = null; addEventListener('pointerdown', (e) => { if (e.target === renderer.domElement) drag = e }); addEventListener('pointerup', () => { drag = null }); camera.rotation.reorder('YXZ')
@@ -46,4 +47,4 @@ t.run((dt) => {
   life.update(camera, focus, dt, sky.now, sunFrom(place, at).y); lively += performance.now() - mid; frames++
 })
 const before = (window as unknown as { numbers: () => object }).numbers
-Object.assign(window, { sky, life, use, look2, state, goal, weather: createWeather, numbers: () => ({ ...before(), skyMs: +(busy / frames).toFixed(3), lifeMs: +(lively / frames).toFixed(3) }) })
+Object.assign(window, { sky, life, look, use, look2, state, goal, weather: createWeather, numbers: () => ({ ...before(), skyMs: +(busy / frames).toFixed(3), lifeMs: +(lively / frames).toFixed(3) }) })

@@ -22,7 +22,7 @@ const AFTER = `if (up <= 0.) gl_Position = vec4(2., 2., 2., 1.);`
 const INSIDE = /* glsl */ `
 varying vec2 vWall; flat varying vec4 vIs; flat varying vec4 vHow; varying float vBase;
 uniform vec3 uWalls[16], uTiles[4], uMetal[4], uFlat, uFoot, uFrame, uWood; uniform vec4 uWays;
-float gGlass = 0., gLit = 0., gShine = 0., gSky = 0.;
+float gGlass = 0., gLit = 0., gShine = 0., gSky = 0., gLedge = 0.;
 /* how much of a point lies within half a width: soft over one point of the screen */
 float in1(float x, float half_, float w) { return clamp((half_ - abs(x)) / max(w, 1e-4) + .5, 0., 1.); }
 float in2(vec2 p, vec2 half_, vec2 w) { return in1(p.x, half_.x, w.x) * in1(p.y, half_.y, w.y); }
@@ -62,7 +62,7 @@ vec3 wall() {
   /* a shadow of the sunshade or of the reveal above, a sill below */
   c *= 1. - .3 * in2(q - vec2(.05, half_.y * .2 + .1), half_ + vec2(.12, .1), w * 2.) * (1. - rim);
   vec3 frame = door ? uFrame * .8 : uWays.y > .5 && luck2 < .0 ? vec3(.8) : uFrame;
-  c = mix(c, frame, rim * (1. - hole)); c = mix(c, paint * 1.12, in2(q + vec2(0., half_.y + .11), vec2(half_.x + .12, .045), w));
+  c = mix(c, frame, rim * (1. - hole)); gLedge = in2(q + vec2(0., half_.y + .11), vec2(half_.x + .12, .045), w); c = mix(c, paint * 1.12, gLedge);
   if (door) {
     float panel = in2(vec2(abs(q.x) - .26, abs(q.y) - .5), vec2(.17, .38), w); c = mix(c, uFrame * (.75 + .25 * soft(vec2(q.x * 30., q.y * 3.))) * mix(1., .72, panel * near), hole); return c;
   }
@@ -133,6 +133,15 @@ vec3 material_() {
 const WORDS: Words = {
   head: HEAD, place: PLACE, after: AFTER, inside: INSIDE,
   colour: `diffuseColor.rgb = material_(); diffuseColor.rgb *= 1. - .22 * uWet * (1. - gGlass);`,
+  // On roofs, with a soft edge along the eaves, and so thin at first that the tiles look through; it slides off metal and glass sooner. Walls get none, only a trace on the ledges of the windows.
+  snow: /* glsl */ `{ float of = vIs.x; vec2 m = vWall / 100.; float up_ = gl_FrontFacing ? dot(normalize(vNormal), snowUp()) : 0.;
+  if (up_ > .3) {
+    float lump = soft(m * .55 + vIs.z), n = .5 + (fract(vIs.z * .4142) - .5) * .4 + (lump - .5) * .5 + (soft(m * 2.7 - vIs.z) - .5) * .3 + (soft(m * 9.) - .5) * .25; bool slope = of > 1.5 && of < 2.5 || of > 6.5 && of < 7.5;
+    gWhite = snowOn(deep_, up_ + .06, n, of > 5.5 && of < 6.5 ? .6 : 1.); if (of > 3.5 && of < 4.5) gWhite *= smoothstep(.75, .45, n - .1 * clamp(deep_, 0., 3.));
+    gWhite *= mix(.5, 1., clamp(deep_ + .8, 0., 1.)); tone_ = .95 + .1 * lump;
+    if (slope) gWhite *= smoothstep(.0, .16, m.y - .3 * n + .06 * clamp(deep_, -1., 4.));
+  } else gWhite = gLedge * .8 * smoothstep(-.4, 1., deep_);
+  gGlass *= 1. - gWhite; gShine *= 1. - gWhite; }`,
   glow: /* glsl */ `totalEmissiveRadiance += gLit * smoothstep(.25, .8, uNight) * mix(vec3(1., .62, .28), vec3(.85, .88, .8), step(.8, fract(vIs.z * .77))) * .9;`,
   // Glass and wet metal show the sky, more so at a flat angle.
   end: /* glsl */ `{ float s = max(gGlass * (.55 + gSky), max(gShine, uWet * .25) * .5); if (s > .01) { vec3 to = normalize(vViewPosition), up = (viewMatrix * vec4(0., 1., 0., 0.)).xyz; float f = pow(1. - clamp(abs(dot(to, normal)), 0., 1.), 3.); vec3 r = reflect(-to, normal); outgoingLight = mix(outgoingLight, uHaze * (.55 + .45 * clamp(dot(r, up) + .3, 0., 1.)), s * (.22 + gSky * .5 + (.78 - gSky * .5) * f)); } }`,

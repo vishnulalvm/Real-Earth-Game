@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import * as Icon from './icons'
 import { PLACES } from './places'
-import { act, live, ui, useUI, type Credit, type Panel } from './store'
+import { act, live, ui, useUI, type Credit, type Panel, type ViewShown } from './store'
 
 function Round({ label, onClick, children, className = '', at = 0 }: { label: string; onClick: () => void; children: ReactNode; className?: string; at?: number }) {
   return <button type="button" className={`round ${className}`} aria-label={label} title={label} onClick={onClick} style={{ '--at': at } as CSSProperties}>{children}</button>
@@ -34,19 +34,34 @@ function Compass() {
   return <Round label="Turn north up" onClick={() => act.north()} at={1}><span ref={needle} className="needle"><Icon.Needle /></span></Round>
 }
 
+/** What the button shows is how one looks now. A tap goes on to the next one. */
+const VIEWS: Record<ViewShown, { icon: () => ReactNode; now: string }> = { behind: { icon: Icon.View, now: 'from behind' }, eyes: { icon: Icon.Eye, now: 'through the eyes' }, above: { icon: Icon.Above, now: 'from above' } }
+function ViewButton() {
+  const view = useUI((s) => s.view), { icon: Symbol, now } = VIEWS[view]
+  return <Round label={`Change the view. Now: ${now}`} onClick={() => act.view()} at={2}><span className="swap" key={view}><Symbol /></span></Round>
+}
+/** The world over the whole screen, without the browser around it. An iPhone does not allow that to pages, so there is no button there. */
+function FullButton() {
+  const [full, setFull] = useState(() => !!document.fullscreenElement)
+  useEffect(() => { const look = () => setFull(!!document.fullscreenElement); document.addEventListener('fullscreenchange', look); return () => document.removeEventListener('fullscreenchange', look) }, [])
+  if (!document.fullscreenEnabled) return null
+  return <Round label={full ? 'Leave full screen' : 'Full screen'} onClick={() => void (full ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => {})} at={4}><span className="swap" key={String(full)}>{full ? <Icon.Small /> : <Icon.Full />}</span></Round>
+}
+
 function Controls() {
-  const mode = useUI((s) => s.mode), kmh = useUI((s) => s.kmh), beside = useUI((s) => s.beside), ground = mode === 'ground'
+  const mode = useUI((s) => s.mode), kmh = useUI((s) => s.kmh), beside = useUI((s) => s.beside), bike = useUI((s) => s.bike), ground = mode === 'ground'
   if (mode === 'flying' || mode === 'making') return null
   return (
     <div className="controls" key={mode} role="toolbar" aria-label="View">
       <LocateButton />
       <Compass />
-      {ground && (kmh !== null || beside) && <Round label={kmh !== null ? 'Get out (E)' : 'Drive (E)'} className="ride" onClick={() => act.jeep()} at={2}>{kmh !== null ? <Icon.Out /> : <Icon.Jeep />}</Round>}
-      {ground && <Round label="Change the view" onClick={() => act.view()} at={2}><Icon.View /></Round>}
+      {ground && (kmh !== null || beside) && <Round label={kmh !== null ? (bike ? 'Get off (E)' : 'Get out (E)') : bike ? 'Ride (E)' : 'Drive (E)'} className="ride" onClick={() => act.ride()} at={2}>{kmh !== null ? <Icon.Out /> : bike ? <Icon.Bike /> : <Icon.Jeep />}</Round>}
+      {ground && <ViewButton />}
       <div className="pair" style={{ '--at': 3 } as CSSProperties}>
         <button type="button" aria-label="Farther" title="Farther" onClick={() => act.zoom(-1)}><Icon.Minus /></button>
         <button type="button" aria-label="Nearer" title="Nearer" onClick={() => act.zoom(1)}><Icon.Plus /></button>
       </div>
+      <FullButton />
     </div>
   )
 }
@@ -142,6 +157,20 @@ function Places() {
     </>
   )
 }
+/** The visitor's own things. They are added on the page /give, and stand where the visitor puts them. */
+function Assets() {
+  const assets = useUI((s) => s.assets), ground = useUI((s) => s.mode === 'ground')
+  return (
+    <>
+      {assets.length > 0 && <div className="list own">{assets.map((a) => <div className="pairs" key={a.id}>
+        <Row icon={a.small ? <img src={a.small} alt="" /> : <Icon.Box />} note={ground ? 'Put it here' : a.placed ? 'Go there' : undefined} onClick={() => act.asset(a.id, true)}><span>{a.name}</span></Row>
+        {a.placed && <button type="button" className="bin" aria-label={`Take ${a.name} away`} title="Take it away" onClick={() => act.asset(a.id, false)}><Icon.Close /></button>}
+      </div>)}</div>}
+      {!assets.length && <p className="note">Your bike, your dog or your car can stand here. Add a photo of it first. Bikes can be ridden.</p>}
+      <Row icon={<Icon.Plus />} onClick={() => window.open('/give#assets', '_blank', 'noopener')}>Add a photo or 3D file</Row>
+    </>
+  )
+}
 function Settings() {
   const quality = useUI((s) => s.quality), calm = useUI((s) => s.calm), sees = useUI((s) => s.sees), day = useUI((s) => s.day), sound = useUI((s) => s.sound), [sure, setSure] = useState(false)
   return (
@@ -160,10 +189,10 @@ function WeatherPanel() {
   if (w.missing) return <p className="note">Weather not available. It is tried again every few minutes.</p>
   return <dl><dt>Temperature</dt><dd>{Math.round(w.temperature)} °C</dd><dt>Wind</dt><dd>{Math.round(w.wind)} km/h</dd><dt>Rain</dt><dd>{w.rain < 0.05 ? 'none' : `${w.rain.toFixed(1)} mm an hour`}</dd><dt>Humidity</dt><dd>{Math.round(w.humidity)} %</dd><dt>Read</dt><dd>{w.age < 90 ? 'just now' : `${Math.round(w.age / 60)} minutes ago`}</dd></dl>
 }
-const TITLES = { menu: '', places: 'Places', settings: 'Settings', credits: 'Credits', weather: 'Weather here' }
+const TITLES = { menu: '', places: 'Places', settings: 'Settings', credits: 'Credits', weather: 'Weather here', assets: 'My assets' }
 
 function Corner() {
-  const panel = useUI((s) => s.panel), mode = useUI((s) => s.mode), weather = useUI((s) => s.weather), credits = useUI((s) => s.credits), kmh = useUI((s) => s.kmh === null ? null : 1), farm = useUI((s) => !!s.farm), box = useRef<HTMLElement>(null)
+  const panel = useUI((s) => s.panel), mode = useUI((s) => s.mode), weather = useUI((s) => s.weather), credits = useUI((s) => s.credits), kmh = useUI((s) => s.kmh === null ? null : 1), bike = useUI((s) => s.bike), box = useRef<HTMLElement>(null)
   useEffect(() => { if (panel) box.current?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true }) }, [panel])
   if (mode === 'flying' || mode === 'making') return null
   return (
@@ -175,8 +204,8 @@ function Corner() {
           {TITLES[panel] && <h2>{panel !== 'weather' && <button type="button" aria-label="Back" onClick={() => open('menu')}><Icon.Back /></button>}{TITLES[panel]}</h2>}
           {panel === 'menu' && <>
             <Row icon={<Icon.Pin />} onClick={() => open('places')}>Places</Row>
-            {mode === 'ground' && <Row icon={kmh !== null ? <Icon.Out /> : <Icon.Jeep />} onClick={() => { open(null); act.jeep() }}>{kmh !== null ? 'Leave the jeep' : 'Take the jeep'}</Row>}
-            <Row icon={<Icon.Sprout />} onClick={() => { open(null); if (farm) act.leaveFarm(); else act.farm() }}>{farm ? 'Leave the farm' : 'Grow rice in Palakkad'}</Row>
+            {mode === 'ground' && <Row icon={kmh !== null ? <Icon.Out /> : <Icon.Jeep />} onClick={() => { open(null); if (kmh !== null) act.ride(); else act.jeep() }}>{kmh === null ? 'Take the jeep' : bike ? 'Get off the bike' : 'Leave the jeep'}</Row>}
+            <Row icon={<Icon.Box />} onClick={() => open('assets')}>My assets</Row>
             {mode === 'ground' && <Row icon={<Icon.Star />} onClick={() => { open(null); act.keep() }}>Save this place</Row>}
             {mode === 'ground' && <Row icon={<Icon.Globe />} onClick={() => { open(null); act.earth() }}>Back to the Earth</Row>}
             <Row icon={<Icon.Heart />} onClick={() => window.open('/give', '_blank', 'noopener')}>Make a place better</Row>
@@ -184,6 +213,7 @@ function Corner() {
             <Row icon={<Icon.Info />} onClick={() => open('credits')}>Credits</Row>
           </>}
           {panel === 'places' && <Places />}
+          {panel === 'assets' && <Assets />}
           {panel === 'settings' && <Settings />}
           {panel === 'weather' && <WeatherPanel />}
           {panel === 'credits' && <ul>{[EARTH, ...credits].map((c, i) => <li key={i}><CreditText credit={c} /></li>)}<li>Names of places on the Earth: Natural Earth</li><li>Made with three.js, Rapier and React</li></ul>}
@@ -203,9 +233,6 @@ function Rolling({ value }: { value: number }) {
   return <>{shown}</>
 }
 
-/** Only there when somebody grows rice. */
-function FarmHere() { return useUI((s) => (s.mode === 'ground' ? s.farm : null)) }
-
 export function App() {
   const calm = useUI((s) => s.calm), mode = useUI((s) => s.mode), [quiet, setQuiet] = useState(false)
   // After four seconds without touching anything, all of it fades to a third.
@@ -215,5 +242,5 @@ export function App() {
     const key = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; const s = ui.get(); if (s.mode === 'flying' || s.mode === 'making') act.skip(); else if (s.bigMap) ui.set({ bigMap: false }); else ui.set({ panel: s.panel === 'menu' || s.panel === 'weather' ? null : 'menu' }) }
     addEventListener('keydown', key); return () => { clearTimeout(id); for (const e of on) removeEventListener(e, wake); removeEventListener('keydown', key) }
   }, [])
-  return <div className={`all ${mode}${quiet ? ' quiet' : ''}${calm ? ' calm' : ''}`}><HintLine /><FarmHere /><NameLine /><MakingLine /><Stick /><Corner /><Speed /><RoundMap /><Controls /><CreditLine /></div>
+  return <div className={`all ${mode}${quiet ? ' quiet' : ''}${calm ? ' calm' : ''}`}><HintLine /><NameLine /><MakingLine /><Stick /><Corner /><Speed /><RoundMap /><Controls /><CreditLine /></div>
 }

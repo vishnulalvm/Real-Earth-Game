@@ -10,6 +10,7 @@ import { createEarth, type Earth } from './earth/earth'
 import { placeFrom, type Place } from './world/geo'
 import { SETTINGS } from './settings'
 import { openSaves } from './saving/saving'
+import { openAssets } from './assets/shelf'
 import { createSound } from './sound/sound'
 import { isNight, sunHigh } from './visit/hour'
 import type { Visit } from './visit/visit'
@@ -29,6 +30,9 @@ function start(): void {
   for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, () => sound.wake(), { passive: true })
   document.querySelector('#ui')!.addEventListener('click', (e) => { if ((e.target as Element).closest('button')) sound.click() })
   const showKept = async () => { const kept = await saves.places(); ui.set({ kept }) }
+  /** The visitor's own things: in the menu, and in the world. */
+  const own = openAssets(), showOwn = async () => { const list = await own.all(); ui.set({ assets: list.map((a) => ({ id: a.id, name: a.name, small: a.small, placed: !!a.at })) }); visit?.assets(list); return list }
+  own.onChange(() => void showOwn())
   const newEarth = () => { const e = createEarth({ renderer, dom: canvas, calm: ui.get().calm }); e.resize(innerWidth, innerHeight); e.onTap(tapped); return e }
 
   /** A tap on the Earth puts the dot there and offers the flight. */
@@ -46,7 +50,7 @@ function start(): void {
     if (mine !== going || !earth) return
     ui.set({ mode: 'flying', making: null }); from = p
     // The land is asked for at once, so that most of the waiting happens during the flight.
-    const loading = import('./visit/visit').then((m) => (mine === going ? m.openVisit({ renderer, dom: canvas, place: p, sound }) : null))
+    const loading = import('./visit/visit').then((m) => (mine === going ? m.openVisit({ renderer, dom: canvas, place: p, sound, parked: (id, at) => void own.place(id, at) }) : null))
     loading.catch(() => {})
     // By night one falls through dark clouds.
     const light = ui.get().day ? 1 : Math.min(1, Math.max(0, (sunHigh(p, Date.now()) + 0.2) / 0.3)); veil.style.background = `rgb(${[24 + 196 * light, 32 + 199 * light, 45 + 193 * light].map(Math.round).join(' ')})`
@@ -57,11 +61,11 @@ function start(): void {
     visit = next; next.resize(innerWidth, innerHeight); earth.dispose(); earth = null; open = 1; ui.set({ mode: 'making' }); sound.scene('making')
     const how = await next.begin(); if (mine !== going) return
     if (how !== 'landed') { await back(); return say(how === 'water' ? 'Only water here. Tap a place on land.' : 'There is no land to show here now. Tap another place, or try again later.', { stays: 10 }) }
-    ui.set({ mode: 'ground', making: null }); sound.scene('ground'); document.documentElement.dataset.landed = '1'
+    ui.set({ mode: 'ground', making: null }); sound.scene('ground'); document.documentElement.dataset.landed = '1'; void showOwn()
     setTimeout(() => { if (visit === next) void saves.setLast({ name: ui.get().name ?? 'the last place', ...next.here() }) }, 2500)
     const first = !localStorage.getItem('walked'), touch = matchMedia('(pointer: coarse)').matches
     if (first) { say(touch ? 'Left thumb walks, right thumb looks around' : 'W A S D to walk, drag to look around', { stays: 6 }); try { localStorage.setItem('walked', '1') } catch { /* fine */ } }
-    if (isNight(p) && !ui.get().day) setTimeout(() => { if (visit === next && !ui.get().hint && !ui.get().day && !ui.get().farm) say('It is night here now.', { action: { label: 'Show it by day', run: () => { say(null); ui.set({ day: true }) } }, stays: 12 }) }, first ? 6500 : 900)
+    if (isNight(p) && !ui.get().day) setTimeout(() => { if (visit === next && !ui.get().hint && !ui.get().day) say('It is night here now.', { action: { label: 'Show it by day', run: () => { say(null); ui.set({ day: true }) } }, stays: 12 }) }, first ? 6500 : 900)
   }
   const up = async (p: Place) => { if (earth) { await earth.rise(p); ui.set({ mode: 'earth', making: null }) } }
   /** Back to the Earth. The land is freed. */
@@ -77,9 +81,15 @@ function start(): void {
   act.north = () => { earth?.north(); visit?.north() }
   act.zoom = (by) => { earth?.zoom(by); visit?.zoom(by) }
   act.jeep = () => visit?.jeep()
-  /** The farm is near the start place: from anywhere else one flies there first. */
-  act.farm = () => { const p = SETTINGS.start, h = visit?.here(), there = h && Math.abs(h.lat - p.lat) < 0.004 && Math.abs(h.lon - p.lon) < 0.004; void (there ? Promise.resolve() : fly(p)).then(() => { if (ui.get().mode === 'ground') void visit?.farm() }) }
-  act.leaveFarm = () => visit?.leaveFarm()
+  act.ride = () => visit?.ride()
+  act.asset = (id, put) => void (async () => {
+    const a = (await own.all()).find((o) => o.id === id); if (!a) return void showOwn()
+    if (!put) { await own.place(id, null); await showOwn(); return say(`${a.name} is taken away.`, { stays: 3 }) }
+    if (!visit || ui.get().mode !== 'ground') { if (a.at) return void fly(a.at); return say('Go to a place first. There you can put it on the ground.', { stays: 5 }) }
+    if (visit.rides() === id) return say(`You are sitting on ${a.name}.`, { stays: 4 })
+    const at = visit.ahead(a.wide); if (!at) return say(`There is no room for ${a.name} here. Go a few steps and try again.`, { stays: 5 })
+    ui.set({ panel: null }); const ok = await own.place(id, at); await showOwn(); say(ok ? `${a.name} stands here now.${a.ride ? matchMedia('(pointer: coarse)').matches ? ' Tap the bike button to ride it.' : ' Press E to ride it.' : ''}` : 'It could not be saved. Please try again.', { stays: 5 })
+  })()
   act.keep = () => { if (!visit) return; const name = ui.get().name ?? 'My place'; void saves.keepPlace({ name, ...visit.here() }).then((p) => { say(p ? `${p.name} is saved in this browser.` : saves.trouble(), { stays: 4 }); void showKept() }) }
   act.forget = (id) => void saves.forgetPlace(id).then(showKept)
   act.forgetAll = () => void saves.forgetEverything().then((ok) => { ui.set(FRESH); try { localStorage.clear() } catch { /* fine */ } say(ok ? 'Everything is forgotten.' : saves.trouble(), { stays: 4 }); void showKept() })
@@ -99,7 +109,7 @@ function start(): void {
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
     )
   }
-  let loud = ui.get().sound; ui.on(() => { sizes.set(ui.get().quality); if (loud !== ui.get().sound) sound.volume(loud = ui.get().sound) }); void showKept()
+  let loud = ui.get().sound; ui.on(() => { sizes.set(ui.get().quality); if (loud !== ui.get().sound) sound.volume(loud = ui.get().sound) }); void showKept(); void showOwn()
 
   earth = newEarth(); sizes.set(ui.get().quality); sizes.apply()
   void earth.ready.then(() => { document.documentElement.dataset.ready = '1'; const p = placeFrom(location.hash); if (p) return void fly(p)

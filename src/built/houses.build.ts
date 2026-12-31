@@ -1,6 +1,7 @@
 /** Houses as plain arrays, in the worker: walls from the outline, a real roof over it, and from near porches, sunshades and tanks. Windows, doors and tiles are drawn by the shader, from metres on the wall. */
 import { heightIn, HOUSE, ROOF, type House, type Pack } from '../data/pack'
 import { apart, rest, type Body } from './party'
+import { onPorch, POST, porchOf, postsOf, solidPorch, STAIR, stepsOf, type Porch } from './porch'
 import { isTower, REGIONS, regionOf } from './regions'
 import { chance, EMPTY, flat, hips, inside, moved, room, Sheet, Streets, tidy, transfer, turn, type Part, type Ring } from './shape'
 
@@ -9,7 +10,7 @@ export const OF = { wall: 0, plain: 1, tiles: 2, level: 3, metal: 4, wood: 5, ta
 export const WIDE = 10, THIN = 8
 /** Steps of the small numbers in a corner: bays of a wall, metres, width of a bay, height of a storey. */
 export const STEP = { bay: 256, metre: 100, wide: 0.08, high: 0.05 } as const
-export interface HouseData { parts: (Part | null)[]; region: number; count: number }
+export interface HouseData { parts: (Part | null)[]; region: number; count: number; porches: Porch[]; /** What of the porches is solid, for the physics: see solid.ts. */ solids: Float32Array }
 
 interface Own extends Body, Plan { h: House; rings: Ring[]; x: number; z: number; base: number; mark: number; colour: number }
 /** What is decided before anything is drawn: where the front is, how high the house stands, and its roof. */
@@ -17,7 +18,7 @@ interface Plan { road: ReturnType<Streets['nearest']>; front: number; foot: numb
 export function buildHouses(pack: Pack, side: number): { data: HouseData; transfer: Transferable[] } {
   const region = regionOf(pack), look = REGIONS[region], ground = pack.heights(), high = (x: number, z: number) => heightIn(ground, pack.n, x / side, z / side)
   const groups: Own[][] = Array.from({ length: 16 }, () => []), town: Own[] = [], parts = EMPTY(), all = pack.houses(), streets = all.length ? new Streets(pack, side, 40, (r) => r.kind < 8) : null
-  let count = 0
+  const porches: Porch[] = []; let count = 0
   for (const h of all) {
     const out = h.rings[0] ? tidy(h.rings[0], side) : []; if (out.length < 6 || !(h.height > 0.5) || turn(out) < 4) continue
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9
@@ -36,7 +37,8 @@ export function buildHouses(pack: Pack, side: number): { data: HouseData; transf
     for (const o of list) house(s, o)
     parts[k] = s.done()
   })
-  return { data: { parts, region, count }, transfer: transfer(parts) }
+  const hard: number[] = []; for (const p of porches) solidPorch(p, hard); const solids = Float32Array.from(hard)
+  return { data: { parts, region, count, porches, solids }, transfer: solids.length ? [...transfer(parts), solids.buffer as ArrayBuffer] : transfer(parts) }
 
   function plan(h: House, rings: Ring[], x: number, z: number): Plan & Omit<Body, 'rings'> {
     // The house is let into the hill, and its door is where the road is.
@@ -131,7 +133,7 @@ export function buildHouses(pack: Pack, side: number): { data: HouseData; transf
     const free = road ? Math.hypot(road.x - midX, road.z - midZ) - streets!.roads[road.road].width / 2 : 99
     if (shop && wide > 2.4 && look.shade && !tower && !taken(front)) {
       const d = Math.min(1.5, free - 0.2); if (d > 0.5) { const y = foot + Math.min(2.95, each - 0.1), a = 0.1, b = wide - 0.1, p = (t: number, q: number, v: number): P => [out[front] + ex * t + ox * q, v, out[front + 1] + ez * t + oz * q]; plate(p(b, d, y - 0.45), p(a, d, y - 0.45), p(a, 0.01, y), p(b, 0.01, y), OF.awning) }
-    } else if (look.porch && !tower && !taken(front) && (h.kind === HOUSE.house || h.kind === HOUSE.public) && size > 34 && wide > 3.6 && free > 2.8 && chance(seed, 5) < look.porch) porch()
+    } else if (look.porch && !tower && !taken(front) && (h.kind === HOUSE.house || h.kind === HOUSE.public) && size > 34 && wide > 3.6 && free > 2.8 && chance(seed, 5) < look.porch) { const p = porchOf({ x: out[front], z: out[front + 1], ex, ez, wide, floor: h.floor, foot, each, free, seed, ground: high }); porches.push(p); porch(p) }
     s.to = s.main
 
     function lid(r: Ring[], y: number, m: number) {
@@ -145,11 +147,11 @@ export function buildHouses(pack: Pack, side: number): { data: HouseData; transf
       for (let l = 0; l < 2; l++) for (let i = 0; i < sides; i++) { const a = k + l * (sides + 1) + i, b = a + sides + 1; s.tri(a, b, a + 1); s.tri(a + 1, b, b + 1) }
       for (let i = 1; i + 1 < sides; i++) { const a = k + 2 * (sides + 1); s.tri(a, a + i + 1, a + i) }
     }
-    /** The place to sit before the door: a floor, two or three posts, and a roof of its own. */
-    function porch() {
-      const deep = Math.min(2, free - 0.9), half = Math.min(wide * (0.3 + 0.2 * chance(seed, 12)), 3.4), mid = Math.min(Math.max(wide / 2, half), wide - half), y = foot + Math.min(2.5, each - 0.25), p = (t: number, q: number, v: number): P => [out[front] + ex * (mid + t) + ox * q, v, out[front + 1] + ez * (mid + t) + oz * q]
-      const c = p(0, deep / 2, 0); block(c[0], c[2], ex, ez, half, deep / 2, h.floor - 0.6, foot, OF.floor)
-      for (const t of half > 2.3 ? [-half + 0.16, 0, half - 0.16] : [-half + 0.16, half - 0.16]) { const q = p(t, deep - 0.18, 0); block(q[0], q[2], ex, ez, 0.12, 0.12, foot, y - 0.02, OF.plain, false) }
+    function porch(o: Porch) {
+      const { half, deep, foot, roof: y } = o, p = (t: number, q: number, v: number): P => { const [x, z] = onPorch(o, t, q); return [x, v, z] }
+      const c = p(0, deep / 2, 0); block(c[0], c[2], ex, ez, half, deep / 2, o.low, foot, OF.floor)
+      for (const [x, z] of postsOf(o)) block(x, z, ex, ez, POST, POST, foot, y - 0.02, OF.plain, false)
+      for (const q of stepsOf(o)) block(q.x, q.z, ex, ez, STAIR.wide, STAIR.deep, foot - o.rise * (o.steps + 1) - 0.4, q.top, OF.floor)
       const w = half + 0.35, d = deep + 0.4
       if (bones) {
         const m = metal ? OF.metal : OF.tiles, rise = Math.min(0.85, d * 0.4), i = w - Math.min(w * 0.7, d * 0.8), e = y - 0.08

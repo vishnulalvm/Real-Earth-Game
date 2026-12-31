@@ -104,6 +104,10 @@ dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; padding: 4px
 .speed { position: absolute; left: 50%; bottom: calc(var(--low) + 4px); transform: translateX(-50%); margin: 0; padding: 9px 18px; border-radius: 99px; background: var(--glass); font-variant-numeric: tabular-nums; animation: fade var(--soft); } .speed b { display: inline-block; min-width: 1.7ch; text-align: right; font-size: 21px; font-weight: 500; }
 .pairs { display: flex; align-items: center; } .pairs .row { flex: 1; min-width: 0; } .bin { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; opacity: .55; } .bin:hover { opacity: 1; } .bin svg { width: 16px; height: 16px; }
 .kept { border-bottom: 1px solid rgb(255 255 255 / .12); margin-bottom: 6px; padding-bottom: 6px; }
+/* a symbol that changes grows in, so that one sees that something happened */
+.swap { display: grid; animation: grow var(--short) var(--out); }
+.own .row { min-height: 52px; } .own .row > span { align-items: center; } .own .row img { width: 40px; height: 40px; margin: 0 -4px 0 -6px; flex: none; object-fit: contain; }
+.own .row > span { min-width: 0; } .own .row > span > span { overflow: hidden; text-overflow: ellipsis; } .own .row small { flex: none; } .own + .row { border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; margin-top: 6px; }
 .forget { width: 100%; min-height: 44px; margin-top: 4px; border-radius: 10px; text-align: left; padding: 6px 10px; opacity: .75; } .forget:hover { opacity: 1; background: rgb(255 255 255 / .08); }
 /* On a phone the hint has its own line under the buttons, and the name comes below it. */
 @media (max-width: 560px) { .ground .hints { top: calc(76px + env(safe-area-inset-top)); left: 14px; right: 14px; } .hint { border-radius: 22px; } .ground .name { top: calc(136px + env(safe-area-inset-top)); } .speed { bottom: calc(var(--low) + 124px); } }

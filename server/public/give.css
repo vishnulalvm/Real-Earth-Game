@@ -21,7 +21,7 @@ h1 { font-size: clamp(2.1rem, 1.4rem + 3.2vw, 3.25rem); letter-spacing: -.015em 
 .hello { padding-block: clamp(2rem, 6vw, 3.75rem) 0 } .lead { margin-top: 1rem; max-width: 38em; font-size: 1.1875rem; color: var(--soft); text-wrap: pretty }
 section { padding-top: clamp(2.5rem, 7vw, 4rem) }
 a { color: var(--press); text-underline-offset: .18em } a:hover { color: var(--press-over) }
-:focus-visible { outline: 3px solid var(--public); outline-offset: 2px; border-radius: 4px } #result:focus { outline: none }
+:focus-visible { outline: 3px solid var(--public); outline-offset: 2px; border-radius: 4px } #result:focus, #send-p:focus { outline: none }
 .skip { position: absolute; left: -99rem } .skip:focus { left: 1rem; top: 1rem; z-index: 2; background: var(--sheet); padding: .6rem 1rem }
 
 .row, .edges { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end } .edges { align-items: start } .edges > p, .edges > legend { flex-basis: 100%; max-width: 40em }
@@ -44,13 +44,20 @@ figcaption { display: grid; gap: .3rem; margin-top: .9rem; color: var(--soft); f
 .bar { grid-column: 1 / -1; height: .5rem; border-radius: 4px; background: var(--rough); overflow: hidden } .bar::before { content: ""; display: block; height: 100%; width: calc(var(--much) * 1%); background: var(--real); border-radius: 0 4px 4px 0 } .layers .who { grid-column: 1 / -1; color: var(--soft); font-size: .9375rem; overflow-wrap: anywhere }
 .plain { padding: 0; list-style: none; display: grid; gap: .6rem; max-width: 40em }
 
-#form { display: grid; gap: 1.75rem } #form > * { min-width: 0 }
-.kinds { display: grid; gap: .75rem } @media (min-width: 40rem) { .kinds { grid-template-columns: 1fr 1fr } } .kinds legend { margin-bottom: .75rem }
-.kinds label { display: flex; gap: .75rem; padding: .9rem 1rem; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; color: var(--soft); line-height: 1.4 } .kinds b { display: block; color: var(--ink) } .kinds label:hover { border-color: var(--soft) } .kinds label:has(:checked) { border-color: var(--press); box-shadow: inset 0 0 0 1px var(--press) } .kinds label:has(:focus-visible) { outline: 3px solid var(--public); outline-offset: 2px } .kinds input:focus-visible { outline: none }
-input[type=radio], input[type=checkbox] { accent-color: var(--press); width: 1.25rem; height: 1.25rem; flex: none; margin-top: .1rem }
-.drop { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: 1.25rem; border: 2px dashed var(--soft); border-radius: 8px; background: var(--sheet); cursor: pointer; font-weight: 400; overflow-wrap: anywhere } .drop.over { border-color: var(--press); border-style: solid } .drop:has(:focus-visible) { outline: 3px solid var(--public); outline-offset: 2px }
+#form { display: grid; gap: 1.75rem; margin-top: 2rem } #form > * { min-width: 0 }
+#form h2 { font-size: 1.3rem; margin-bottom: .35rem } #rest { display: grid; gap: 1.75rem } #rest > * { min-width: 0 } .kind { max-width: 24rem }
+.works { display: grid; gap: 1rem 2.75rem; margin-block: .75rem 1.25rem } @media (min-width: 40rem) { .works { grid-template-columns: 1fr 1fr } } .works dt { font-weight: 600 } .works dd { color: var(--soft); max-width: 26rem }
+.find { margin-top: 1rem } .lay { position: relative; margin-top: 1rem } #map { display: block; width: 100%; height: clamp(18rem, 58vh, 32rem); border-radius: 8px; background: var(--rough); touch-action: none; cursor: grab } #map.over { cursor: move } #map.held { cursor: grabbing }
+.zoom { position: absolute; right: .75rem; top: .75rem; display: grid; gap: .5rem } .zoom button { width: 2.875rem; padding: 0; font-size: 1.35rem; background: var(--sheet) } .zoom button:hover { background: var(--paper) }
+.slide { display: grid; grid-template-columns: 3rem 1fr 7.5rem; gap: .5rem 1rem; align-items: center; margin-top: .75rem } .slide label { font-weight: 600 } .slide output { font-variant-numeric: tabular-nums; color: var(--soft) } input[type=range] { width: 100%; height: 2.25rem; accent-color: var(--press) }
+.things { list-style: none; padding: 0; margin-top: 1.25rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 1rem } .things li { background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; display: grid; grid-template-rows: auto auto 1fr auto; gap: .25rem } .things .empty { grid-column: 1 / -1; background: none; border: 0; padding: 0; margin: 0; color: var(--soft) }
+.things figure { height: 8rem; display: grid; place-items: center; margin-bottom: .5rem; border-radius: 4px; background: var(--rough) } .things img { max-width: 100%; max-height: 8rem; object-fit: contain } .things svg { width: 3.5rem; color: var(--soft) } .things b { overflow-wrap: anywhere } .things button { margin-top: .5rem } .said { margin-top: 1rem; max-width: 42em }
+#assets > .drop { margin-top: 1.25rem } #own-form { gap: 1.5rem } #own-map { display: block; margin-block: .9rem; max-width: 100%; border-radius: 8px; background: var(--rough); touch-action: none; cursor: crosshair } #which { margin: 0 } #which h2 { margin: 0 }
+.button { display: inline-grid; place-items: center; min-height: 2.875rem; padding: .6rem 1.15rem; border-radius: 6px; font-weight: 600; line-height: 1.3; text-decoration: none; background: var(--press); color: var(--press-ink) } .button:hover { background: var(--press-over); color: var(--press-ink) }
+input[type=checkbox] { accent-color: var(--press); width: 1.25rem; height: 1.25rem; flex: none; margin-top: .1rem }
+.drop { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; justify-content: center; text-align: center; padding: clamp(2rem, 7vw, 3.5rem) 1.25rem; border: 2px dashed var(--soft); border-radius: 8px; background: var(--sheet); cursor: pointer; font-weight: 400; overflow-wrap: anywhere } .drop.small { justify-content: start; text-align: start; padding: 1rem 1.25rem; border-style: solid; border-width: 1px } .drop.over { border-color: var(--press); border-style: solid } .drop:has(:focus-visible) { outline: 3px solid var(--public); outline-offset: 2px }
 .drop input { position: absolute; width: 1px; height: 1px; opacity: 0 } .pick { display: inline-grid; place-items: center } .drop:hover .pick { background: var(--shade) }
-.check { display: flex; gap: .75rem; max-width: 44em; cursor: pointer } .part:not(.on) { display: none } #hgt { margin-top: 1rem }
+.check { display: flex; gap: .75rem; max-width: 44em; cursor: pointer } .part:not(.on) { display: none } #more > div { margin-top: 1rem }
 
 .gift { background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: clamp(1.1rem, 3vw, 1.75rem); display: grid; gap: 1rem; margin-top: 1.5rem } .gift + .gift { margin-top: 1rem } .gift h3 { margin: 0 }
 .empty { margin-top: 1rem } .meta { color: var(--soft); font-size: .9375rem; overflow-wrap: anywhere } .state { display: inline-block; font: 600 .875rem/1.3 var(--text); padding: .2rem .6rem; border: 1px solid currentcolor; border-radius: 99px; margin-left: .5rem; vertical-align: .15em; color: var(--soft) } .state.accepted { color: var(--good) } .state.refused { color: var(--bad) } .state.waiting { color: var(--care) }
@@ -60,7 +67,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--press); width: 1.2
 .owner { padding-bottom: 1rem } summary { cursor: pointer; font-weight: 600; padding-block: .6rem } details > .row { margin-block: .75rem 1rem }
 dialog { margin: auto; border: 1px solid var(--line); border-radius: 10px; padding: 1.5rem; max-width: min(28rem, 100% - 2rem); background: var(--sheet); color: var(--ink) } dialog::backdrop { background: rgb(0 0 0 / .5) } dialog .row { margin-top: 1.25rem }
 footer { margin-top: 4rem; padding-block: 1.5rem 3rem; border-top: 1px solid var(--line); color: var(--soft); font-size: .875rem }
-@media (max-width: 30rem) { .field.short { flex: 1 1 8.5rem } .found li { grid-template-columns: 1fr; gap: 0 } .main, .quiet { flex: 1 1 auto } nav { gap: 1rem } #busy { flex: 1 1 100% } }
+@media (max-width: 30rem) { .field.short { flex: 1 1 8.5rem } .found li { grid-template-columns: 1fr; gap: 0 } .main, .quiet { flex: 1 1 auto } nav { gap: 1rem } .slide { grid-template-columns: 2.75rem 1fr } .slide output { grid-column: 2 } #busy { flex: 1 1 100% } }
 @media (prefers-reduced-motion: no-preference) { .bar::before { transition: width .35s ease-out } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
 @media (forced-colors: active) { .cells button { border: 1px solid } .cells [aria-pressed=true] { outline: 3px solid Highlight } }

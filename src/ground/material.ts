@@ -37,7 +37,7 @@ function build(skin: GroundSkin, look: Look, finished: boolean): MeshLambertMate
   const uniforms = {
     uPicture: { value: skin.picture ?? nothing() }, uCover: { value: skin.cover ?? nothing() }, uNoise: { value: groundNoise() }, uHas: { value: new Vector2(skin.picture ? 1 : 0, skin.cover ? 1 : 0) },
     uSide: { value: skin.side }, uMany: { value: new Vector4(x, y, z, w) }, uPlain: { value: new Color('#7f8a55') }, uKindA: { value: KIND_ROWS.a }, uKindB: { value: KIND_ROWS.b }, uKindC: { value: KIND_ROWS.c },
-    uTime: look.time, uWet: look.wet, uNight: look.night, uSun: look.sun, uHaze: look.haze, uHazeFrom: look.hazeFrom, uHazeTo: look.hazeTo,
+    uTime: look.time, uWet: look.wet, uNight: look.night, uSnow: look.snow, uSun: look.sun, uHaze: look.haze, uHazeFrom: look.hazeFrom, uHazeTo: look.hazeTo,
     uFrom: look.from, uMadeGrid: grid, uMadeHeights: heights, uMadePicture: picture, uBase: base,
   }
   const isMaking = () => !finished && Math.min(grid.value, heights.value, picture.value) < FINISHED[skin.detail]

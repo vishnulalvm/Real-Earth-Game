@@ -18,6 +18,8 @@ interface Ring { cell: number; to: number; from: number; blades: number; segment
 const RINGS: Ring[] = [{ cell: 0.27, to: 17, from: 0, blades: 8, segments: 2, wide: 0.0068 }, { cell: 0.62, to: 60, from: 15, blades: 7, segments: 1, wide: 0.017 }]
 /** Tufts are drawn in groups of 16 x 16, so that those behind the camera cost nothing. */
 const GROUP = 16
+/** Metres that the person is above the snow line when all grass around is under the snow. */
+const BURIED = 260
 /** New tufts in one frame: about one millisecond. */
 const EACH = 2600
 
@@ -73,7 +75,9 @@ export function createGrass({ scene, look, ground }: { scene: Object3D; look: Lo
       before = { x: person.x, z: person.z }; own.uFeet.value = [person.x, person.y, person.z]; own.uFeet.value[3] = press
       camera.updateMatrixWorld(); seen.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
       // from high above nobody sees blades
-      const y = ground.height(person.x, person.z), low = camera.position.y - (y ?? person.y) < 90
+      const y = ground.height(person.x, person.z)
+      // under deep snow none looks out any more, also not on the slopes around
+      const low = camera.position.y - (y ?? person.y) < 90 && look.snow.value > (y ?? person.y) - BURIED
       let left = EACH; for (const r of rings) { r.mesh.visible = low && y !== null; if (r.mesh.visible) left = r.update(camera.position.x * 0.5 + person.x * 0.5, camera.position.z * 0.5 + person.z * 0.5, left, seen, plant, ground.frame.zero) }
     },
     dispose() { for (const s of stops) s(); for (const r of rings) { r.mesh.removeFromParent(); r.mesh.geometry.dispose(); r.mesh.material.dispose() } known.clear() },

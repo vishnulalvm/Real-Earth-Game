@@ -19,7 +19,8 @@ export interface Rules {
   /** The land ahead is not there yet. */
   waiting: boolean
   readonly asleep: boolean
-  put: (x: number, z: number, heading: number) => boolean
+  /** `near`: over or under a bridge, see `level` in the physics. */
+  put: (x: number, z: number, heading: number, near?: number) => boolean
   /** Back on its wheels, where it is. */
   upright: () => void
   tick: (want: Drive, wet: number) => void
@@ -46,7 +47,7 @@ export function createRules(ground: Ground, physics: Physics): Rules {
     .setAdditionalMassProperties(m, { x: 0, y: BODY.middle, z: 0.05 }, { x: m * 1.15, y: m * 1.3, z: m * 0.42 }, { x: 0, y: 0, z: 0, w: 1 }))
   // It does not push the person: whoever sits in it has left their capsule outside. The person is still stopped by it, see walker.ts.
   // Its body only touches roads when it lies on its side: at crossings the edge of one road can stand up out of the other like a kerb, and that would stop it dead. The wheels climb it.
-  const groups = touches(TOUCH.MOVES, TOUCH.GROUND | TOUCH.WALL | TOUCH.MOVES), lying = touches(TOUCH.MOVES, TOUCH.GROUND | TOUCH.ROAD | TOUCH.WALL | TOUCH.MOVES); let lies = false
+  const groups = touches(TOUCH.MOVES, TOUCH.GROUND | TOUCH.WALL | TOUCH.MOVES | TOUCH.STOP), lying = touches(TOUCH.MOVES, TOUCH.GROUND | TOUCH.ROAD | TOUCH.WALL | TOUCH.MOVES | TOUCH.STOP); let lies = false
   world.createCollider(R.ColliderDesc.roundCuboid(0.68, 0.2, 1.72, 0.1).setTranslation(0, 0.84, 0.05).setDensity(0).setFriction(0.25).setRestitution(0.05).setCollisionGroups(groups), body)
   world.createCollider(R.ColliderDesc.roundCuboid(0.5, 0.2, 0.3, 0.1).setTranslation(0, 1.38, 0.6).setDensity(0).setFriction(0.5).setCollisionGroups(groups), body)
   const car = world.createVehicleController(body); car.indexUpAxis = 1; car.setIndexForwardAxis = 2
@@ -55,11 +56,12 @@ export function createRules(ground: Ground, physics: Physics): Rules {
     car.setWheelSuspensionStiffness(i, SPRING.hard); car.setWheelSuspensionCompression(i, SPRING.press); car.setWheelSuspensionRelaxation(i, SPRING.open); car.setWheelMaxSuspensionTravel(i, SPRING.travel); car.setWheelMaxSuspensionForce(i, m * G * 0.9)
   })
   const fwd = new Vector3(), up = new Vector3(), right = new Vector3(), v = new Vector3(), basis = new Matrix4(), solid = touches(0xffff, TOUCH.GROUND | TOUCH.ROAD | TOUCH.WALL)
-  let steer = 0, still = 0, ticks = 0, limit = Infinity, asleep = true, out = false, shaken = 0, moved = false
+  let steer = 0, still = 0, ticks = 0, limit = Infinity, asleep = true, out = false, shaken = 0, moved = false, laid = 0
 
   /** The height of what carries wheels there: not physics.under, for that would find the jeep itself. */
   const top = (x: number, z: number, y: number) => { const hit = world.castRay(new R.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), 30, true, undefined, solid); return hit && hit.timeOfImpact > 0 ? y - hit.timeOfImpact : ground.height(x, z) }
-  const good = (x: number, z: number, heading: number) => { const s = Math.sin(heading), c = -Math.cos(heading); return [-1.5, 0, 1.5].every((d) => ground.height(x + s * d, z + c * d) !== null && !physics.inHouse(x + s * d, z + c * d, 1)) }
+  const box = new R.Cuboid(0.85, 0.4, 1.95)
+  const good = (x: number, z: number, heading: number, near?: number) => { const s = Math.sin(heading), c = -Math.cos(heading), y = physics.level(x, z, near); return y !== null && !world.intersectionWithShape({ x, y: y + 1.1, z }, { x: 0, y: Math.sin(-heading / 2), z: 0, w: Math.cos(heading / 2) }, box, undefined, touches(0xffff, TOUCH.STOP)) && [-1.5, 0, 1.5].every((d) => ground.height(x + s * d, z + c * d) !== null && !physics.inHouse(x + s * d, z + c * d, 1)) }
   /** On what does a wheel stand? */
   function floorOf(i: number, x: number, y: number, z: number): Floor {
     const is = (car.wheelGroundObject(i)?.collisionGroups() ?? 0) >>> 16
@@ -84,7 +86,7 @@ export function createRules(ground: Ground, physics: Physics): Rules {
     set(x, (front + back) / 2 + lift, z, new Quaternion().setFromRotationMatrix(basis.makeBasis(right, up, v.copy(fwd).negate())))
   }
   /** The nearest place where the jeep has room. */
-  const room = (x: number, z: number, heading: number) => { for (let i = 0; i < 500; i++) { const a = i * 2.39996, d = 0.8 * Math.sqrt(i), q = { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d }; if (good(q.x, q.z, heading)) return q } return { x, z } }
+  const room = (x: number, z: number, heading: number, near?: number) => { for (let i = 0; i < 500; i++) { const a = i * 2.39996, d = 0.8 * Math.sqrt(i), q = { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d }; if (good(q.x, q.z, heading, near)) return q } return { x, z } }
 
   /** So fast may it go, that it stands before the land ends. */
   function lookAhead(): void {
@@ -97,18 +99,19 @@ export function createRules(ground: Ground, physics: Physics): Rules {
     at: new Vector3(0, -1000, 0), q: new Quaternion(), before: new Vector3(0, -1000, 0), qBefore: new Quaternion(),
     wheels: PLACES.map(() => ({ turn: 0, up: 0, touch: false, floor: 'tar', slip: 0, x: 0, y: 0, z: 0 })), wheelsBefore: PLACES.map(() => ({ turn: 0, up: 0 })), speed: 0, braking: false, gas: 0, waiting: false,
     get asleep() { return asleep },
-    put(x, z, heading) {
+    put(x, z, heading, near) {
       physics.around([{ x, z }], true); const h = ground.height(x, z); if (h === null) return false
-      const p = good(x, z, heading) ? { x, z } : room(x, z, heading), y = ground.height(p.x, p.z)!
+      const p = good(x, z, heading, near) ? { x, z } : room(x, z, heading, near), y = physics.level(p.x, p.z, near)!
       lay(p.x, p.z, heading, y + 1.2, 0.02); out = true; return true
     },
     upright() {
-      if (!out) return; const heading = rules.heading(), p = good(rules.at.x, rules.at.z, heading) ? rules.at : room(rules.at.x, rules.at.z, heading), land = ground.height(p.x, p.z); if (land === null) return
+      if (!out) return; const heading = rules.heading(), p = good(rules.at.x, rules.at.z, heading, rules.at.y) ? rules.at : room(rules.at.x, rules.at.z, heading, rules.at.y), land = ground.height(p.x, p.z); if (land === null) return
       lay(p.x, p.z, heading, Math.max(rules.at.y + 0.9, land + 0.9), 0.35)
     },
     tick(want, wet) {
       if (!out) return
-      read(); same()
+      read(); if (laid !== physics.laid) { laid = physics.laid; const over = physics.over(rules.at.x, rules.at.y, rules.at.z); if (over > 0.12) { body.setTranslation({ x: rules.at.x, y: rules.at.y + over, z: rules.at.z }, true); read() } }
+      same()
       if (asleep) { if (want.gas || want.steer) rules.wake(); else return }
       const land = ground.height(rules.at.x, rules.at.z)
       // No land here (any more): it waits as it is, until there is some.

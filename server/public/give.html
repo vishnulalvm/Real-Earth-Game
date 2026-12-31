@@ -4,27 +4,133 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="Give heights, pictures, maps or weather of a place you know, and Real Earth makes it more real for everybody.">
-<title>Give data of your place: Real Earth</title>
+<meta name="description" content="Give a picture, a track or a map of a place you know, and Real Earth makes it more real for everybody.">
+<title>Make a place better: Real Earth</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%2317633a'/%3E%3Cpath d='M2 11l4-5 3 3 2-2 3 4a7 7 0 0 1-12 0z' fill='%23b8561f'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/give.css">
 <script type="module" src="/give.js"></script>
 </head>
 <body>
 <a class="skip" href="#give">Go to the form</a>
-<header class="top"><a class="name" href="/">Real Earth</a><nav aria-label="On this page"><a href="#place">Your place</a><a href="#give">Give</a><a href="#mine">Your gifts</a></nav></header>
+<header class="top"><a class="name" href="/">Real Earth</a><nav aria-label="On this page"><a href="#give">Give</a><a href="#assets">My assets</a><a href="#place">Your place</a><a href="#mine">Your gifts</a></nav></header>
 
 <main>
-<section class="hello">
-  <h1>Make your own place more real</h1>
-  <p class="lead">The world starts with coarse data from satellites. You know your village, your fields and your hills better. Give what you measured, and those squares of land are made again with it, for everybody who comes there.</p>
+<section class="hello" id="give" aria-labelledby="give-h">
+  <h1 id="give-h">Make your own place more real</h1>
+  <p class="lead">Drop a file from a place you know. The land there is made again with it, for everybody who comes there.</p>
+
+  <form id="form" novalidate>
+    <div>
+      <label class="drop" id="drop"><input type="file" id="file" aria-describedby="file-p"><span class="pick" id="pick">Choose a file</span> <span id="file-n">or drop it here</span></label>
+      <p class="problem" id="file-p" role="alert" hidden></p>
+    </div>
+
+    <div id="works">
+      <h2>What you can give</h2>
+      <dl class="works">
+        <div><dt>A picture from above</dt><dd>A photo from a drone or a kite that looks straight down. JPG or PNG.</dd></div>
+        <div><dt>A walk or a ride</dt><dd>A GPX track from your phone or watch. It tells how high the land is.</dd></div>
+        <div><dt>A map</dt><dd>Houses, roads, water or fields. You can draw them on <a href="https://geojson.io/" target="_blank" rel="noopener noreferrer">geojson.io</a> and save them as GeoJSON.</dd></div>
+        <div><dt>Weather</dt><dd>Readings of your own weather station, as CSV.</dd></div>
+        <div><dt>Something of your own</dt><dd>A photo of your bike, your dog or your car. It goes into <a href="#assets">My assets</a>, and you can put it into the game.</dd></div>
+      </dl>
+      <p class="hint">Videos do not work yet.</p>
+    </div>
+
+    <div id="which" class="gift" tabindex="-1" hidden>
+      <h2>What does this photo show?</h2>
+      <div class="row"><button type="button" class="quiet" id="is-thing">Something of mine, such as a bike</button><button type="button" class="quiet" id="is-land">The land, straight from above</button></div>
+    </div>
+
+    <div id="rest" hidden>
+      <label class="field kind" id="is">This is<select name="kind"><option value="picture">A picture from above</option><option value="height">Heights of the land</option><option value="map">A map of houses, roads, water or fields</option><option value="weather">Weather readings</option></select></label>
+
+      <div data-kind="picture" class="part">
+        <h2 id="lay-h">Lay the picture on its place</h2>
+        <p id="lay-k" class="hint"></p>
+        <div class="row find" id="seek" role="group" aria-label="Find the place">
+          <label class="field">Town, or latitude and longitude<input id="find" autocomplete="off" placeholder="Kochi, or 10.77, 76.74"></label>
+          <button type="button" class="quiet" id="find-go">Show on the map</button>
+          <button type="button" class="quiet" id="find-me">Use where I am</button>
+        </div>
+        <p class="problem" id="find-p" role="alert" hidden></p>
+        <div class="lay"><canvas id="map" tabindex="0" role="application" aria-label="Map with your picture. Move the picture with the arrow keys, zoom with plus and minus."></canvas>
+          <div class="zoom"><button type="button" class="quiet" id="in" aria-label="Zoom in">+</button><button type="button" class="quiet" id="out" aria-label="Zoom out">−</button></div></div>
+        <div class="slide"><label for="wide">Size</label><input type="range" id="wide" min="0" max="1000" step="1"><output id="wide-n" for="wide"></output></div>
+        <div class="slide"><label for="turn">Turn</label><input type="range" id="turn" min="-180" max="180" step="1" value="0"><output id="turn-n" for="turn"></output></div>
+      </div>
+
+      <details id="more"><summary>Add your name, the date and other details (optional)</summary>
+        <div class="edges">
+          <label class="field">Name to be shown<input name="credit" maxlength="60" autocomplete="name" aria-describedby="credit-k"><span class="hint" id="credit-k">It stands in the credits of this land. We ask for nothing else about you.</span></label>
+          <label class="field short day">Made on<input name="made" type="date"></label>
+        </div>
+        <div data-kind="picture" class="part edges">
+          <p id="edge-k">If you know the four edges of the picture in degrees, type them here. Then they count, and not the map.</p>
+          <label class="field short">West edge<input name="west" inputmode="decimal" placeholder="76.7350" aria-describedby="edge-k"></label>
+          <label class="field short">South edge<input name="south" inputmode="decimal" placeholder="10.7650"></label>
+          <label class="field short">East edge<input name="east" inputmode="decimal" placeholder="76.7410"></label>
+          <label class="field short">North edge<input name="north" inputmode="decimal" placeholder="10.7710"></label>
+        </div>
+        <div data-kind="height" class="part edges" id="hgt" hidden><p>This .hgt file does not say by its name where it lies. Type its corner in the south-west, in whole degrees.</p>
+          <label class="field short">South edge<input name="south" inputmode="numeric" placeholder="10"></label><label class="field short">West edge<input name="west" inputmode="numeric" placeholder="76"></label></div>
+        <div data-kind="map" class="part">
+          <label class="field">What are the things in the file?<select name="is"><option value="">The file says it for each of them</option><option value="building">All are houses</option><option value="road">All are roads</option><option value="water">All are water</option><option value="field">All are fields</option></select></label>
+        </div>
+        <div data-kind="weather" class="part edges">
+          <p>Fill this in only when the file does not say it.</p>
+          <label class="field short">Latitude<input name="lat" inputmode="decimal" placeholder="10.7750"></label>
+          <label class="field short">Longitude<input name="lon" inputmode="decimal" placeholder="76.7450"></label>
+          <label class="field short">Its times are in<select name="zone"></select></label>
+        </div>
+      </details>
+
+      <div>
+        <label class="check rights"><input type="checkbox" name="rights" value="yes" id="rights" aria-describedby="rights-p"><span>I made this myself, or I may share it.<small>Others may then use it too, and must name you: <a id="licence" target="_blank" rel="noopener noreferrer"></a>. Nothing from Google Maps or Google Earth. Do not give a track that shows the way to your own door.</small></span></label>
+        <p class="problem" id="rights-p" role="alert" hidden></p>
+      </div>
+
+      <div>
+        <div class="row"><button type="submit" class="main" id="send">Put it into the world</button><span id="busy" class="hint" role="status"></span></div>
+        <p class="problem" id="send-p" role="alert" tabindex="-1" hidden></p>
+      </div>
+    </div>
+  </form>
+  <div id="result" class="gift" tabindex="-1" hidden></div>
+</section>
+
+<section id="assets" aria-labelledby="assets-h">
+  <h2 id="assets-h">My assets</h2>
+  <p class="hint">Add a photo of something that is yours, such as your bike. In the game you can then put it where you stand, and a motorbike or bicycle can be ridden. Your assets stay in this browser: nobody else sees them, and nothing is sent to the server.</p>
+  <label class="drop small" id="own-drop"><input type="file" id="own-file" accept="image/*,.glb" aria-describedby="own-p"><span class="pick">Add a photo or 3D file</span> <span id="own-n">JPG, PNG or GLB</span></label>
+  <p class="problem" id="own-p" role="alert" hidden></p>
+
+  <form id="own-form" class="gift" novalidate hidden>
+    <div id="own-cut">
+      <h3>Draw a line around it</h3>
+      <p class="hint" id="own-k">Go once around with the mouse or your finger. What is outside goes away. Or tap from corner to corner, and end where you began. A PNG with a clear background needs no line.</p>
+      <canvas id="own-map" tabindex="0" role="img" aria-label="Your photo. Draw a line around the thing that you want to keep."></canvas>
+      <div class="row"><button type="button" class="quiet" id="own-again">Draw again</button><button type="button" class="quiet" id="own-whole">Keep the whole photo</button></div>
+    </div>
+    <div class="edges">
+      <label class="field kind">What is it?<select id="own-what"></select></label>
+      <label class="field">Name<input id="own-name" maxlength="40" autocomplete="off"></label>
+      <label class="field short">Length in metres<input id="own-wide" inputmode="decimal" autocomplete="off"></label>
+    </div>
+    <div>
+      <div class="row"><button type="submit" class="main" id="own-send">Add to my assets</button><button type="button" class="quiet" id="own-stop">Cancel</button></div>
+      <p class="problem" id="own-send-p" role="alert" hidden></p>
+    </div>
+  </form>
+
+  <p id="own-said" class="said" role="status" hidden></p>
+  <ul id="own-list" class="things"></ul>
 </section>
 
 <section id="place" aria-labelledby="place-h">
-  <h2 id="place-h">See what is known about your place</h2>
-  <form id="where" class="row" novalidate>
-    <label class="field short">Latitude<input id="lat" name="lat" inputmode="decimal" autocomplete="off" placeholder="10.77"></label>
-    <label class="field short">Longitude<input id="lon" name="lon" inputmode="decimal" autocomplete="off" placeholder="76.74"></label>
+  <h2 id="place-h">See what your place still needs</h2>
+  <form id="where" class="row find" novalidate>
+    <label class="field">Town, or latitude and longitude<input id="spot" autocomplete="off" placeholder="Kochi, or 10.77, 76.74"></label>
     <button type="submit" class="quiet">Show this place</button>
     <button type="button" class="quiet" id="here">Use where I am</button>
   </form>
@@ -43,70 +149,16 @@
   </div>
 </section>
 
-<section id="give" aria-labelledby="give-h">
-  <h2 id="give-h">Give something</h2>
-  <form id="form" novalidate>
-    <fieldset class="kinds">
-      <legend>What do you have?</legend>
-      <label><input type="radio" name="kind" value="height" checked><span><b>Heights</b> A drone survey, a GPX track, or a list of points with their height</span></label>
-      <label><input type="radio" name="kind" value="picture"><span><b>A picture from above</b> From a drone or a kite, straight down</span></label>
-      <label><input type="radio" name="kind" value="map"><span><b>A map</b> Houses, roads, water, or fields with their crop</span></label>
-      <label><input type="radio" name="kind" value="weather"><span><b>Weather</b> Readings of your own weather station</span></label>
-    </fieldset>
-
-    <div class="field">
-      <span class="label" id="file-l">The file</span>
-      <label class="drop" id="drop"><input type="file" id="file" aria-labelledby="file-l file-n" aria-describedby="file-k file-p"><span class="pick">Choose a file</span> <span id="file-n">or drop it here</span></label>
-      <span class="hint" id="file-k"></span>
-      <span class="problem" id="file-p" role="alert" hidden></span>
-    </div>
-
-    <div data-kind="height" class="part">
-      <label class="check"><input type="checkbox" name="fit" value="yes"><span>Move my heights so that they fit the land around<small>Choose this for a GPS receiver or a phone. In India they often show about 90&nbsp;m too little, since they count from another zero.</small></span></label>
-      <div class="edges" id="hgt" hidden><p>This .hgt file does not say by its name where it lies. Type its corner in the south-west, in whole degrees.</p>
-        <label class="field short">South edge<input name="south" inputmode="numeric" placeholder="10"></label><label class="field short">West edge<input name="west" inputmode="numeric" placeholder="76"></label></div>
-    </div>
-    <fieldset data-kind="picture" class="part edges">
-      <legend>Where does the picture lie?</legend>
-      <p id="edge-k">Type the four edges in degrees. The program that made the picture shows them. You can also paste all four at once: west, south, east, north.</p>
-      <label class="field short">West edge<input name="west" inputmode="decimal" placeholder="76.7350" aria-describedby="edge-k"></label>
-      <label class="field short">South edge<input name="south" inputmode="decimal" placeholder="10.7650"></label>
-      <label class="field short">East edge<input name="east" inputmode="decimal" placeholder="76.7410"></label>
-      <label class="field short">North edge<input name="north" inputmode="decimal" placeholder="10.7710"></label>
-    </fieldset>
-    <div data-kind="map" class="part">
-      <label class="field">What are the things in the file?<select name="is"><option value="">The file says it for each of them</option><option value="building">All are houses</option><option value="road">All are roads</option><option value="water">All are water</option><option value="field">All are fields</option></select></label>
-    </div>
-    <div data-kind="weather" class="part edges">
-      <p>Fill in what the file does not say itself.</p>
-      <label class="field short">Latitude (optional)<input name="lat" inputmode="decimal" placeholder="10.7750"></label>
-      <label class="field short">Longitude (optional)<input name="lon" inputmode="decimal" placeholder="76.7450"></label>
-      <label class="field short">Its times are in<select name="zone"></select></label>
-    </div>
-
-    <div class="edges">
-      <label class="field">Name to be shown (optional)<input name="credit" maxlength="60" autocomplete="name" aria-describedby="credit-k"><span class="hint" id="credit-k">It stands in the credits of these squares. Leave it empty to stay unnamed. We ask for nothing else about you.</span></label>
-      <label class="field short day">Measured on (optional)<input name="made" type="date"></label>
-    </div>
-
-    <label class="check rights"><input type="checkbox" name="rights" value="yes" id="rights" aria-describedby="rights-p"><span>I made these data myself, or I may share them, and I give them under <a id="licence" target="_blank" rel="noopener noreferrer"></a>.<small>Others may then use them and must name you. Nothing from Google Maps or Google Earth, and nothing drawn from their pictures. Do not give a track that shows the way to your own door.</small></span></label>
-    <span class="problem" id="rights-p" role="alert" hidden></span>
-
-    <div class="row"><button type="submit" class="main" id="send">Give and check</button><span id="busy" class="hint" role="status"></span></div>
-  </form>
-  <div id="result" class="gift" tabindex="-1" hidden></div>
-</section>
-
 <section id="mine" aria-labelledby="mine-h">
   <h2 id="mine-h">Your gifts</h2>
-  <p class="hint">This browser keeps the secret links of your gifts. Copy a link to see the gift on another device. Whoever has it can also take the gift back.</p>
+  <p class="hint">Only this browser knows which gifts are yours. Copy the secret link of a gift to see it on another device, or to take it back from there.</p>
   <div id="gifts"></div>
 </section>
 
 <section class="owner">
   <details id="owner"><summary>For the owner of this server</summary>
     <form id="token-f" class="row" hidden><label class="field">Token<input id="token" type="password" autocomplete="off" spellcheck="false"></label><button type="submit" class="quiet">Open the list</button></form>
-    <div class="row"><label class="field short">Show<select id="state"><option value="waiting">Waiting gifts</option><option value="accepted">Accepted gifts</option><option value="refused">Refused gifts</option></select></label></div>
+    <div class="row"><label class="field short">Show<select id="state"><option value="accepted">In the world</option><option value="waiting">Waiting for you</option><option value="refused">Taken out</option></select></label></div>
     <p class="problem" id="owner-p" role="alert" hidden></p>
     <div id="waiting" aria-live="polite"></div>
   </details>

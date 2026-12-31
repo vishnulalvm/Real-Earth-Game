@@ -11,7 +11,7 @@ Read PROJECT-RULES.md, above all "How it looks and moves", and 00-START-HERE.md 
 
 BUILD
 - The home page stays the Earth with its few round buttons. No list of large buttons, no title page. If somebody was here before, a small line at the top says "Go on in Kochi?" and fades after 8 seconds.
-- The menu: one small panel that grows out of its button. Places, Back to the Earth, Take the jeep, Grow rice in Palakkad (if step 8 is built), Make this place better, Settings, Credits. Nothing else.
+- The menu: one small panel that grows out of its button. Places, Back to the Earth, Take the jeep, Get off the bike (only while riding), My assets, Make this place better, Settings, Credits. Nothing else.
 - Places: the ones the visitor saved, each with a small picture, and ten good places in the world that you have tried yourself: Palakkad, Munnar, Varkala, and seven others. They are also small dots on the Earth. Coming near one shows its name. Latitude and longitude can be typed in too. No address search, because we have not checked the terms of such a service.
 - Esc closes what is open, and then opens the menu. While the menu is open, the world goes on softly behind it. Only the farm stands still.
 - Make this place better: shows how real the land here is, as a short sentence and four thin bars (heights, picture, map, weather), who gave data here, and what would help most. All of this comes from /api/quality. A button opens our page /give at the middle of this square. On the Earth, regions that people made better glow very softly (/api/quality/area).

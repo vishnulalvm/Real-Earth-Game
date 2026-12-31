@@ -282,6 +282,7 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
       return out
     },
     roads: (p) => (spots.get(squareKey(p.tile.x, p.tile.y))?.things?.surface as RoadSurface | undefined) ?? null,
+    solids: (p) => { const t = spots.get(squareKey(p.tile.x, p.tile.y))?.things as Record<string, { solids?: Float32Array } | undefined> | null | undefined; return t ? [t.houses, t.roads].flatMap((d) => d?.solids ? [d.solids] : []) : null },
     data: (t, name) => spots.get(squareKey(t.x, t.y))?.things?.[name],
     dispose() {
       if (gone) return

@@ -13,6 +13,8 @@ export interface Look {
   /** 0 dry .. 1 wet ground, and 0 day .. 1 night. */
   wet: { value: number }
   night: { value: number }
+  /** The height above the sea, in metres, at which snow lies half and half: 150 m lower there is none, 150 m higher everything is white. A very large number: no snow at all. */
+  snow: { value: number }
   /** Direction to the sun (or moon at night), and the colour of the haze, into which all land goes over far away. */
   sun: { value: Vector3 }
   haze: { value: Color }
@@ -28,6 +30,7 @@ export interface Look {
 export type Layer = 'grid' | 'heights' | 'picture' | 'water' | 'roads' | 'houses' | 'plants'
 export const LAYERS: Layer[] = ['grid', 'heights', 'picture', 'water', 'roads', 'houses', 'plants']
 export const MADE = 1e6
+export const NO_SNOW = 1e5
 
 /**
  * One kind of thing on a near square: houses, roads, water, plants.
@@ -67,6 +70,8 @@ export interface Ground {
   trunks?: (x: number, z: number, r: number) => Trunk[]
   /** The finished surface of the roads of a near square, for the physics. Null as long as it is not made. */
   roads?: (piece: Piece) => RoadSurface | null
+  /** What houses and bridges have that can be bumped into, besides the walls: see src/built/solid.ts. Null as long as it is not made. */
+  solids?: (piece: Piece) => Float32Array[] | null
   /** Called when the zero point moved: add these metres to every place you keep. */
   onShift: (call: (x: number, z: number) => void) => () => void
 }

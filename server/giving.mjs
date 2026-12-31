@@ -1,4 +1,4 @@
-// What users give: taking it, checking it, and handing it to the baker. The forms are in contract.txt under GIFTS; the parts are in giving/.
+// What users give: taking it, checking it, and handing it to the baker. The program decides by itself, unless `review` is on: then every gift waits for the owner. The forms are in contract.txt under GIFTS; the parts are in giving/.
 import { readFile } from 'node:fs/promises'
 import { boundsOf, isTile, tileOf } from './places.mjs'
 import { block } from './baker.mjs'
@@ -6,19 +6,20 @@ import { forLand } from './sources/rules.mjs'
 import { fromFile, heightBlock, mapBlock, pictureBlock } from './giving/blocks.mjs'
 import { openDesk, openPast } from './giving/desk.mjs'
 import { body, hash, isSecret, json, newSecret, openGuard, sameSite } from './giving/guard.mjs'
-import { FAR, FRESH, KEEP, KINDS, LICENCE, MOST, STORE, WAITING, no } from './giving/limits.mjs'
+import { ENOUGH, FAR, FRESH, KEEP, KINDS, LICENCE, MOST, STORE, WAITING, no } from './giving/limits.mjs'
 import { LAYERS, PUBLIC, help, layer, together, weigh } from './giving/quality.mjs'
 import { openStore } from './giving/store.mjs'
+import { nearby } from './giving/nearby.mjs'
 
 const DAY = 864e5, day = t => new Date(t).toISOString().slice(0, 10), WORD = { height: 'Heights', picture: 'Picture', map: 'Map', weather: 'Weather' }
 const TERMS = { 'ODbL 1.0': 'https://opendatacommons.org/licenses/odbl/1-0/', 'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/' }
 /// Text of a visitor that others will see: one line, no signs that turn or hide text, and nothing that a careless page could take for HTML. The two joiners stay, for Malayalam and other scripts need them.
 const tidy = (v, most) => typeof v === 'string' && [...v.slice(0, 2000).normalize('NFC').replace(/[\p{Cc}\p{Co}\p{Cn}\p{Cs}<>&"`]|(?![\u200c\u200d])\p{Cf}/gu, ' ').replace(/(\p{M}{4})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim()].slice(0, most).join('').trim() || null
 /// The page for givers. A fixed list, so no address can lead to another file.
-const PAGES = { '/give': ['give.html', 'text/html; charset=utf-8'], '/give.css': ['give.css', 'text/css'], '/give.js': ['give.js', 'text/javascript'] }
+const PAGES = { '/give': ['give.html', 'text/html; charset=utf-8'], '/give.css': ['give.css', 'text/css'], ...Object.fromEntries(['give', 'give-photo', 'give-place', 'give-cut', 'give-assets'].map(n => [`/${n}.js`, [`${n}.js`, 'text/javascript']])) }
 const SAFE = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", 'Cache-Control': 'no-cache' }
 
-export function openGiving({ root, squares, token, now = Date.now, rate, time, weather = openPast({ now }) }) {
+export function openGiving({ root, squares, token, now = Date.now, rate, time, weather = openPast({ now }), review = process.env.EARTH_REVIEW === '1' }) {
   const store = openStore(root), { sql } = store, guard = openGuard({ token, now, rate }), { sources } = squares, desk = openDesk({ root, sources, weather, time }), base = { height: sources.heights.quality ?? PUBLIC.height, picture: sources.picture.quality ?? PUBLIC.picture, map: sources.map.quality ?? PUBLIC.map }
   let closed = false; const looks = new Map()
 
@@ -48,6 +49,17 @@ export function openGiving({ root, squares, token, now = Date.now, rate, time, w
   }
 
   // ---- Giving
+  /// Why a gift does not go into the world, in the words of the checks; nothing when it may. The giver can correct the file and give it again.
+  function doubt(kind, { trust, quality, findings }) {
+    const say = mark => findings.filter(f => f.mark === mark).map(f => f.say).join(' ')
+    if (trust < ENOUGH) return `This was not put into the world. ${say('bad') || say('care')}`
+    if (kind !== 'weather' && quality <= base[kind]) return `This would not change the land, for it is not finer than what we have already: ${kind === 'height' ? 'a height every 30 metres' : 'one point of the picture for 10 metres'}.`
+  }
+  /// Writes down what became of a gift, and has its squares made again when that changes the land. Gives back how many.
+  function settle(g, state, { why = null, live = false } = {}) {
+    sql('update gifts set state = ?, decided = ?, why = ?, live = ? where id = ?').run(state, now(), why, state === 'accepted' && g.kind === 'weather' && live ? 1 : 0, g.id)
+    return g.kind !== 'weather' && (state === 'accepted') !== (g.state === 'accepted') ? touch(g.id, state !== 'accepted') : 0
+  }
   const number = (q, k) => { const t = q.get(k)?.trim(); if (!t) return undefined; const v = +t; if (!Number.isFinite(v)) throw no(`"${tidy(k, 20)}" must be a number.`); return v }
   const bySecret = s => { const g = isSecret(s) && sql('select * from gifts where secret = ?').get(hash(s)); if (!g) throw no('This link is not known here. Perhaps it is not complete.', 404); return g }
   const shown = g => ({ id: g.id, kind: g.kind, state: g.state, trust: g.trust, findings: JSON.parse(g.findings), bounds: { west: g.west, south: g.south, east: g.east, north: g.north }, squares: sql('select count(*) n from cover where gift = ? and share > 0').get(g.id).n, licence: g.licence, credit: g.credit, given: day(g.given), made: g.made, decided: g.decided ? day(g.decided) : null, why: g.why, quality: g.quality, fine: g.fine, live: !!g.live, sketch: g.sketch ? JSON.parse(g.sketch) : null })
@@ -58,14 +70,15 @@ export function openGiving({ root, squares, token, now = Date.now, rate, time, w
     sameSite(req); const kind = q.get('kind'); if (!KINDS.includes(kind)) throw no('Say what it is: height, picture, map or weather.')
     if (q.get('rights') !== 'yes') throw no('Please confirm that you made these data yourself, or that you may share them.')
     const made = q.get('made')?.trim() || null; if (made && !(/^\d{4}-\d\d-\d\d$/.test(made) && Date.parse(made) <= now() + DAY && made >= '1900' && day(Date.parse(made)) === made)) throw no('The day on which it was measured must look like 2026-12-31, and must not be still to come.')
-    const is = q.get('is'), what = { name: (q.get('name') ?? '').slice(0, 40), fit: q.get('fit') === 'yes', is: ['building', 'road', 'water', 'field'].includes(is) ? is : undefined }; for (const k of ['west', 'south', 'east', 'north', 'lat', 'lon', 'zone']) what[k] = number(q, k); if (Math.abs(what.zone ?? 0) > 840) throw no('This time zone is not possible.')
+    const is = q.get('is'), what = { name: (q.get('name') ?? '').slice(0, 40), fit: { yes: true, auto: 'auto' }[q.get('fit')] ?? false, is: ['building', 'road', 'water', 'field'].includes(is) ? is : undefined }; for (const k of ['west', 'south', 'east', 'north', 'lat', 'lon', 'zone']) what[k] = number(q, k); if (Math.abs(what.zone ?? 0) > 840) throw no('This time zone is not possible.')
     guard.count('gifts', req); tidyUp(); const full = sql(`select coalesce(sum(bytes), 0) bytes, coalesce(sum(state = 'waiting'), 0) waiting from gifts`).get(); if (full.waiting >= WAITING || full.bytes >= STORE) throw no('So many gifts are waiting that there is no room for more just now. Please come again in some days.', 503)
     // The same file with another place, or with "fit", is another gift.
     const b = await body(req, MOST[kind]), print = hash(`${kind} ${JSON.stringify({ ...what, name: undefined })} ${hash(b)}`), twice = () => { if (sql(`select 1 from gifts where hash = ? and state in ('waiting', 'accepted')`).get(print)) throw no('This file was given already.', 409) }
-    twice(); const r = await desk.check(kind, what, b, now())
+    twice(); const r = await desk.check(kind, what, b, now()), why = review ? null : doubt(kind, r); if (why) throw no(why, 422)
     const secret = newSecret(), licence = LICENCE(kind), given = now(), year = +(made ?? day(given)).slice(0, 4)
     const id = await store.add({ secret: hash(secret), kind, state: 'waiting', credit: tidy(q.get('credit'), 60), licence, given, made, trust: r.trust, quality: r.quality, weight: weigh(r.quality, r.trust, year), fine: r.fine, west: r.west, south: r.south, east: r.east, north: r.north, w: r.w, h: r.h, form: r.form, hash: print, findings: JSON.stringify(r.findings), sketch: JSON.stringify(r.sketch) }, r, twice)
-    return { secret, ...shown(sql('select * from gifts where id = ?').get(id)) }
+    // It is written down as waiting first. Should the server stop just now, the owner still finds it.
+    const g = sql('select * from gifts where id = ?'), again = review ? 0 : settle(g.get(id), 'accepted', { live: true }); return { secret, ...shown(g.get(id)), again }
   }
   async function takeBack(req) {
     sameSite(req); guard.count('looks', req); const g = bySecret((await json(req)).gift); if (g.state === 'withdrawn') return shown(g)
@@ -87,8 +100,7 @@ export function openGiving({ root, squares, token, now = Date.now, rate, time, w
   async function decide(id, req) {
     sameSite(req); guard.owner(req); const { do: act, why, live } = await json(req), g = sql('select * from gifts where id = ?').get(id); if (!g) throw no('There is no such gift.', 404); if (!['accept', 'refuse'].includes(act)) throw no('"do" must be accept or refuse.')
     if (g.state === 'withdrawn') throw no('The giver has taken this gift back.', 409); const has = sql('select 1 from cover where gift = ?').get(id); if (act === 'accept' && !has) throw no('The file of this gift is deleted already.', 409)
-    const state = act === 'accept' ? 'accepted' : 'refused', before = g.state; sql('update gifts set state = ?, decided = ?, why = ?, live = ? where id = ?').run(state, now(), tidy(why, 300), act === 'accept' && g.kind === 'weather' && live === true ? 1 : 0, id)
-    const again = g.kind !== 'weather' && (state === 'accepted') !== (before === 'accepted') ? touch(id, state !== 'accepted') : 0; return { ...shown(sql('select * from gifts where id = ?').get(id)), again }
+    const again = settle(g, act === 'accept' ? 'accepted' : 'refused', { why: tidy(why, 300), live: live === true }); return { ...shown(sql('select * from gifts where id = ?').get(id)), again }
   }
 
   // ---- What is known about a place
@@ -124,9 +136,10 @@ export function openGiving({ root, squares, token, now = Date.now, rate, time, w
     ['POST', /^\/api\/contributions$/, (m, q, req) => give(q, req)],
     ['GET', /^\/api\/contributions$/, (m, q, req) => { if (!q.has('gift')) return waitingList(q, req); guard.count('looks', req); return shown(bySecret(q.get('gift'))) }],
     ['POST', /^\/api\/contributions\/take-back$/, (m, q, req) => takeBack(req)], ['POST', /^\/api\/contributions\/readings$/, (m, q, req) => more(q, req)], ['POST', ID, (m, q, req) => decide(+m[1], req)],
+    ...nearby(root, sources, req => guard.count('tiles', req)),
     ['GET', /^\/api\/quality\/15\/(\d{1,5})\/(\d{1,5})$/, (m, q, req) => quality(+m[1], +m[2], req)], ['GET', /^\/api\/quality\/area$/, (m, q, req) => area(q, req)],
   ],
-    /// The page for givers: {body, type, heads}, or nothing when the address is not one of its three files.
+    /// The page for givers: {body, type, heads}, or nothing when the address is not one of its files.
     async page(path) { const p = Object.hasOwn(PAGES, path) && PAGES[path]; return p ? { body: await readFile(new URL(`./public/${p[0]}`, import.meta.url)), type: p[1], heads: SAFE } : null },
     close() { closed = true; desk.close(); store.close() } }
 }

@@ -18,8 +18,8 @@ export interface Walker {
   /** Makes everything faster, only for tests. */
   haste: number
   tick: (wish: Wish) => void
-  /** Puts the feet on the ground there, or beside it, when there is a house or deep water. False: no land yet. */
-  stand: (x: number, z: number) => boolean
+  /** Puts the feet on the road or the ground there, or beside it, when there is a house or deep water. `near`: over or under a bridge, see `level` in the physics. False: no land yet. */
+  stand: (x: number, z: number, near?: number) => boolean
   dispose: () => void
 }
 
@@ -31,16 +31,20 @@ export function createWalker(ground: Ground, physics: Physics): Walker {
   const half = (1.74 - KNEE - 2 * RADIUS) / 2, middle = KNEE + RADIUS + half
   const body = world.createCollider(R.ColliderDesc.capsule(half, RADIUS).setTranslation(0, -1000, 0).setCollisionGroups(touches(TOUCH.PERSON)))
   const control = world.createCharacterController(0.02); control.setSlideEnabled(true); control.disableAutostep(); control.disableSnapToGround()
-  let slope = 0
+  let slope = 0, laid = 0
   const top = (x: number, z: number, y: number) => physics.under(x, y + KNEE, z)?.y ?? y
   /** How much the ground rises to the east and to the south. */
   const rise = (x: number, y: number, z: number) => { const d = 0.4; return { x: (top(x + d, z, y) - top(x - d, z, y)) / (2 * d), z: (top(x, z + d, y) - top(x, z - d, y)) / (2 * d) } }
-  const good = (x: number, z: number) => { const h = ground.height(x, z); if (h === null || physics.inHouse(x, z, 0.6) || physics.atTrunk(x, z, 0.45) || physics.water(x, z).deep > 0.6) return false; const r = rise(x, h + 0.3, z); return Math.hypot(r.x, r.z) < STEEP }
+  const shape = new R.Capsule(half, RADIUS), still = { x: 0, y: 0, z: 0, w: 1 }
+  const good = (x: number, z: number, near?: number) => { const h = physics.level(x, z, near); if (h === null || physics.inHouse(x, z, 0.6) || physics.atTrunk(x, z, 0.45) || physics.water(x, z).level - h > 0.6) return false
+    // Not in a porch or a railing either.
+    if (world.intersectionWithShape({ x, y: h + middle, z }, still, shape, undefined, touches(0xffff, TOUCH.WALL | TOUCH.TRUNK))) return false; const r = rise(x, h + 0.3, z); return Math.hypot(r.x, r.z) < STEEP }
 
   const w: Walker = {
     at: { x: 0, y: 0, z: 0 }, before: { x: 0, y: 0, z: 0 }, vx: 0, vz: 0, up: 0, grounded: true, deep: 0, level: -Infinity, on: 'earth', haste: 1,
     tick(wish) {
-      const p = w.at; w.before = { ...p }
+      const p = w.at; if (laid !== physics.laid) { laid = physics.laid; if (w.grounded) p.y += physics.over(p.x, p.y, p.z) }
+      w.before = { ...p }
       const r = rise(p.x, p.y, p.z), steep = Math.hypot(r.x, r.z), long = Math.min(Math.hypot(wish.x, wish.z), 1), wl = Math.hypot(wish.x, wish.z) || 1, dx = wish.x / wl, dz = wish.z / wl
       slope += ((r.x * dx + r.z * dz) - slope) * 0.15
       // Uphill takes strength, steep downhill takes care, and water holds the legs.
@@ -83,12 +87,12 @@ export function createWalker(ground: Ground, physics: Physics): Walker {
       const water = physics.water(p.x, p.z); w.level = water.level; w.deep = Math.max(water.level - p.y, 0)
       body.setTranslation({ x: p.x, y: p.y + middle, z: p.z })
     },
-    stand(x, z) {
+    stand(x, z, near) {
       physics.around([{ x, z }], true); if (ground.height(x, z) === null) return false
       let at = { x, z }
       // A wider and wider spiral, until a place is free.
-      for (let i = 0; i < 1600; i++) { const a = i * 2.39996, d = 0.7 * Math.sqrt(i), q = { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d }; if (good(q.x, q.z)) { at = q; break } }
-      const h = ground.height(at.x, at.z)!, y = physics.under(at.x, h + 0.5, at.z)?.y ?? h
+      for (let i = 0; i < 1600; i++) { const a = i * 2.39996, d = 0.7 * Math.sqrt(i), q = { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d }; if (good(q.x, q.z, near)) { at = q; break } }
+      const h = physics.level(at.x, at.z, near)!, y = physics.under(at.x, h + 0.5, at.z)?.y ?? h
       w.at = { ...at, y }; w.before = { ...w.at }; w.vx = w.vz = w.up = slope = 0; w.grounded = true
       const water = physics.water(at.x, at.z); w.level = water.level; w.deep = Math.max(water.level - y, 0)
       body.setTranslation({ x: at.x, y: y + middle, z: at.z }); return true

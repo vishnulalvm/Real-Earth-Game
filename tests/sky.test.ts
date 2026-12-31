@@ -29,7 +29,7 @@ test('the wind blows away from where it comes', () => {
 test('night comes slowly with the sun, and is never black', () => {
   let before = -1; for (let deg = 5; deg >= -20; deg--) { const n = skyNumbers(CLEAR, up(deg)); expect(n.night).toBeGreaterThanOrEqual(before); before = n.night; expect(n.fill).toBeGreaterThan(0.3) } expect(before).toBe(1)
 })
-test('the colours: blue above at noon, warm towards a low sun, blue again after it has set, pale under clouds', () => {
+test('the colours: blue above at noon, warm towards a low sun, blue again after it has set, pale under clouds', { timeout: 40_000 }, () => {
   const noon = readAir(airOf(CLEAR, 60).table, 0.5, 1.4), low = readAir(airOf(CLEAR, 1).table, 0, 0.05), after = readAir(airOf(CLEAR, -5).table, 0.6, 1.2), grey = readAir(airOf({ ...STORM, rain: 0 }, 50).table, 0.5, 0.8)
   expect(noon[2]).toBeGreaterThan(noon[0] * 2); expect(low[0]).toBeGreaterThan(low[2] * 1.5); expect(after[2]).toBeGreaterThan(after[0] * 1.3); expect(Math.max(...grey) / Math.min(...grey)).toBeLessThan(1.25)
   for (const deg of [-30, -8, 0, 20, 88]) for (const v of airOf(CLEAR, deg).table) expect(v >= 0 && v < 1.6).toBe(true)

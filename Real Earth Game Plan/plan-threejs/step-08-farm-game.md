@@ -1,5 +1,7 @@
 # Step 8: for those who want a goal, the farm
 
+**Taken out on 31 December 2026 by the wish of the owner.** It was built and is in git, in commit 284421a. This file stays as the design, in case a goal is wanted again.
+
 **You get:** a goal for those who want one. You grow rice for one season in the real weather, and bring the harvest to the market.
 
 Everybody else never sees it: it is one line in the menu, "Grow rice in Palakkad". The world stays the quiet world that it is. If you want no farm, leave this step out and go on with step 9. If you want another goal, change this file and keep the rest.

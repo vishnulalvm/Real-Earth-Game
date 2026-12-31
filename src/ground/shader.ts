@@ -5,6 +5,8 @@
  * - The making has programs of its own. All in one was twice as slow, also when nothing was made any more: too much for the fast memory of the graphics card.
  *   For the same reason each point reads one cell of the cover and not four; noise makes the borders between them soft.
  */
+import { NONE, SNOW_LIES, SNOW_LOOK } from './snow'
+
 export const VERTEX_HEAD = /* glsl */ `
 varying vec2 vPart; varying vec3 vUp, vWorld;
 uniform vec2 uFrom; uniform float uMadeHeights, uBase;`
@@ -29,7 +31,9 @@ varying vec2 vPart; varying vec3 vUp, vWorld;
 uniform sampler2D uPicture, uCover, uNoise; uniform vec2 uHas, uFrom; uniform vec4 uMany; uniform vec3 uSun, uHaze, uPlain;
 uniform float uSide, uTime, uWet, uNight, uHazeFrom, uHazeTo, uMadeGrid, uMadeHeights, uMadePicture, uBase;
 uniform vec4 uKindA[14], uKindB[14], uKindC[14];
-float gHigh = 0., gPool = 0.; vec4 gBig, gWide;
+float gHigh = 0., gPool = 0., gTone = 1., gDrift = 0.; vec4 gBig, gWide;
+${SNOW_LIES}
+${SNOW_LOOK}
 /* turned by whole numbers: still the same at both edges of the square */
 vec4 chance(float many, vec2 k) { return texture2D(uNoise, vec2(vPart.x * k.x + vPart.y * k.y, vPart.y * k.x - vPart.x * k.y) * many); }
 /* The picture comes already brightened, pale, and with false colours from being packed small. Give it depth, and pull its colours half way to those of real leaves and earth. */
@@ -64,7 +68,7 @@ vec3 pictureAt(vec2 uv) {
 
 /** Blades, crumbs, stones, sand and puddles, for what is nearer than 330 m. */
 const CLOSE = /* glsl */ `
-if (away < 330.) {
+if (away < 330. && gWhite < .995) {
   vec4 a = uKindA[is], b = uKindB[is], c = uKindC[is];
   /* where the picture is green, more grows; where it is as pale as a desert, the ground is sand */
   float light = dot(seen, vec3(.2126, .7152, .0722)), green = (2. * seen.g - seen.r - seen.b) / (seen.r + seen.g + seen.b + .01);
@@ -90,10 +94,21 @@ if (away < 330.) {
   diffuseColor.rgb = goal * mix(vec3(grain), drawn / max(mean, .01) * mix(1., grain, .6), here);
   /* earth beside green must not turn purple */
   diffuseColor.b = mix(min(diffuseColor.b, .62 * diffuseColor.g), diffuseColor.b, c.y);
-  gHigh = (mix(crumb * .022 + crack * c.y * .22, .01 + blade * .007 * c.x, on) + ripple * .012) * here;
+  gHigh = mix((mix(crumb * .022 + crack * c.y * .22, .01 + blade * .007 * c.x, on) + ripple * .012) * here, gHigh, gWhite);
   /* water stands only where it is really flat */
-  gPool = uWet * smoothstep(.0, .06, (gWide.r - .5) * .55 + (few.r - .5) * .85 - .24 + .1 * uWet) * smoothstep(.9965, .9993, vUp.y) * (1. - .7 * on) * (1. - sand) * (1. - smoothstep(60., 200., away));
+  gPool = uWet * smoothstep(.0, .06, (gWide.r - .5) * .55 + (few.r - .5) * .85 - .24 + .1 * uWet) * smoothstep(.9965, .9993, vUp.y) * (1. - .7 * on) * (1. - sand) * (1. - smoothstep(60., 200., away)) * (1. - gWhite);
   gHigh *= 1. - gPool; diffuseColor.rgb *= 1. - .55 * gPool;
+}`
+
+/** Where snow lies. Its patches come from the wide noise, which near, middle and far land have in common; close by they only get a finer edge, and tips of grass and stones look out.
+ *  Under trees there is less of it. Woods without a cover, far away, are known by their dark colour. Water of far land is only part of the picture: it stays open.
+ *  It is decided before the blades and crumbs are drawn, which are left out where all is white. */
+const SNOW = (soft: boolean, close: boolean) => /* glsl */ `
+if (uSnow < ${NONE}) {
+  float lumps = .5 + (gWide.r - .5) * .8 + (gBig.r - .5) * .9 + (gBig.b - .5) * .5, wood = max(what.z, smoothstep(.075, .035, dot(seen, vec3(.2126, .7152, .0722))) * .8), deep = snowDeep(snowHigh(vViewPosition)), closed = clamp(deep * .2, 0., 1.);
+  gTone = 1. + (gBig.r - .5) * .09 + (gWide.r - .5) * .08;
+  ${close ? `float fade = 1. - smoothstep(60., 200., away); lumps += ((few.r - .5) * .7 + (fine.r - .5) * .3 + (fine.g - .45) * .55) * fade; gTone += (few.r - .5) * .07 * fade; gHigh = (few.r * .1 * (1. - smoothstep(8., 40., away)) + fine.r * .03 * (1. - smoothstep(3., 12., away)) + .012) * fade; /* wide drifts lie under all of it, or their height would jump at the edge of each patch */ gDrift = (gWide.r * 1.1 + few.r * .07 * (1. - smoothstep(8., 40., away))) * fade * clamp(deep * .5 + .5, 0., 1.);` : ''}
+  gWhite = ${soft ? '' : 'is == 8 ? 0. : '}snowOn(deep, dot(normalize(vNormal), snowUp()), lumps + wood * .25 * (1. - closed), 1. - wood * (.2 + .55 * smoothstep(.62, .4, gWide.b * .5 + gBig.b * .5)) * (1. - .8 * closed)${close ? ' * (1. - .65 * fade)' : ''});
 }`
 
 /** Colour of all land: the picture with grain, and close by what is drawn. */
@@ -110,8 +125,10 @@ float grain = 1. + (gBig.r - .5) * .25 + (gWide.r - .5) * .5 + (gWide.g - .5) * 
 grain *= mix(1., (.5 + gWide.b) * (1. + (gBig.b - .5) * 1.5), what.z * .8);
 if (what.w > 0.) grain *= 1. + what.w * smoothstep(110., 380., away) * smoothstep(.36, .56, gWide.r * .3 + gBig.r * .7) * plots(gBig.r > .5 ? vec2(2., 1.) : vec2(3., -1.));
 diffuseColor.rgb = seen * grain;
+${SNOW(soft, close)}
 ${close ? CLOSE : ''}
-diffuseColor.rgb *= (1. - .42 * uWet) * mix(vec3(1.), vec3(.6, .72, 1.), uNight);`
+diffuseColor.rgb *= (1. - .42 * uWet) * mix(vec3(1.), vec3(.6, .72, 1.), uNight);
+if (uSnow < ${NONE}) { diffuseColor.rgb = mix(snowFaded(diffuseColor.rgb, snowDeep(snowHigh(vViewPosition))), snowWhite(gTone), gWhite); gHigh += gDrift; }`
 
 
 /** Small bumps in the light, from the difference between neighbouring points on the screen. */
@@ -129,6 +146,11 @@ ${close ? `if (gPool > .001) {
   float flatly = pow(1. - clamp(dot(up, to), 0., 1.), 4.);
   outgoingLight = mix(outgoingLight, uHaze * .9, gPool * (.16 + .8 * flatly)) + gPool * pow(max(dot(reflect(-to, up), sunAt), 0.), 500.) * (1. - uNight) * 2.;
 }` : ''}
+if (gWhite > 0.) {
+  outgoingLight = snowLight(outgoingLight, reflectedLight.indirectDiffuse, gWhite);
+  ${close ? `/* single flakes that catch the sun, other ones with every step */
+  if (away < 18.) { float one = dice(floor(vPart * uSide * 55.)); outgoingLight += reflectedLight.directDiffuse * gWhite * (1. - smoothstep(4., 18., away)) * step(.955, one) * smoothstep(.95, 1., sin(one * 9000. + dot(normalize(vViewPosition), vec3(37., 53., 41.)))) * .7; }` : ''}
+}
 ${making ? 'outgoingLight = making(outgoingLight);' : ''}
 outgoingLight = mix(outgoingLight, uHaze, smoothstep(uHazeFrom, uHazeTo, away));
 #include <opaque_fragment>`

@@ -1,5 +1,5 @@
 /** The jeep: puts together how it drives, how it looks, its camera, its keys, and what flies from its wheels. */
-import { Quaternion, Vector3, type Object3D, type PerspectiveCamera, type Scene } from 'three'
+import { Quaternion, Vector3, type Group, type Object3D, type PerspectiveCamera, type Scene, type SpotLight } from 'three'
 import type { Ground, Look } from '../world/parts'
 import { createJeepCamera, type JeepView } from './jeep-camera'
 import { createDriver } from './jeep-driver'
@@ -8,7 +8,7 @@ import { SIZE } from './jeep-feel'
 import { createKeys } from './jeep-keys'
 import { createLook } from './jeep-look'
 import { createRules, type Drive, type Rules } from './jeep-rules'
-import type { Physics } from './physics'
+import { TOUCH, touches, type Physics } from './physics'
 
 export { SEAT } from './jeep-feel'
 export type { Drive, JeepView }
@@ -33,11 +33,11 @@ export interface Jeep {
   /** Touch controls write into this. It is added to the keys. */
   readonly input: Drive
   /** Puts it there, or right beside, where it has room, and blinks once. False: no land there yet. */
-  park: (x: number, z: number, heading: number) => boolean
+  park: (x: number, z: number, heading: number, near?: number) => boolean
   /** Driving on. The camera flies to it from where it is. False: it is not here. */
   take: () => boolean
   /** Driving off: the brakes hold it. Gives a free place beside it for the person. */
-  leave: () => { x: number; z: number; heading: number }
+  leave: () => { x: number; y: number; z: number; heading: number }
   /** Within 3 m of it. */
   near: (x: number, z: number) => boolean
   /** In every frame, after the steps of the physics (person.update runs them). */
@@ -56,6 +56,8 @@ export interface Jeep {
   /** The place of the driver: a person who sits is made there when somebody drives. And the open back, for loads. */
   readonly driver: Object3D
   readonly bed: Object3D
+  /** The one beam of light in the world. The bike borrows it. */
+  readonly light: SpotLight; readonly beam: Group
   readonly rules: Rules
 }
 
@@ -85,9 +87,9 @@ export function createJeep({ scene, camera, ground, look, dom, calm, physics }: 
 
   const jeep: Jeep = {
     place, get heading() { return rules.heading() }, get speed() { return rules.speed }, get kmh() { return Math.abs(rules.speed) * 3.6 }, get revs() { return revs }, get load() { return Math.abs(rules.gas) }, get slip() { return Math.max(...rules.wheels.map((w) => w.slip)) }, get on() { return rules.wheels[2].floor },
-    get here() { return here }, get driving() { return driving }, get waiting() { return driving && rules.waiting }, get view() { return eye.view }, get lights() { return lights }, set lights(on) { lights = on }, input: keys.input, driver: shape.driver, bed: shape.bed, rules,
-    park(x, z, heading) {
-      if (!rules.put(x, z, heading)) return false
+    get here() { return here }, get driving() { return driving }, get waiting() { return driving && rules.waiting }, get view() { return eye.view }, get lights() { return lights }, set lights(on) { lights = on }, input: keys.input, driver: shape.driver, bed: shape.bed, light: shape.light, beam: shape.beam, rules,
+    park(x, z, heading, near) {
+      if (!rules.put(x, z, heading, near)) return false
       here = true; blink = 0; shape.group.visible = true; pose(); return true
     },
     take() {
@@ -97,11 +99,11 @@ export function createJeep({ scene, camera, ground, look, dom, calm, physics }: 
     },
     leave() {
       driving = false; keys.free(); shape.driver.visible = false; const heading = rules.heading(), s = Math.sin(heading), c = Math.cos(heading), { x, y, z } = rules.at
-      const spot = (right: number, ahead: number) => ({ x: x + c * right + s * ahead, z: z + s * right - c * ahead, heading })
+      const spot = (right: number, ahead: number) => ({ x: x + c * right + s * ahead, y, z: z + s * right - c * ahead, heading })
       const good = (p: { x: number; z: number }) => {
-        const h = ground.height(p.x, p.z), dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (h === null || Math.abs(h - y) > 1.2 || physics.inHouse(p.x, p.z, 0.5) || physics.water(p.x, p.z).deep > 0.6) return false
-        // Not through a wall either.
-        return physics.free({ x, y: y + 1, z }, { x: dx / d, y: 0, z: dz / d }, d + 0.3) >= d + 0.25
+        const h = physics.level(p.x, p.z, y), dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (h === null || Math.abs(h - y) > 1.2 || physics.inHouse(p.x, p.z, 0.5) || physics.water(p.x, p.z).level - h > 0.6) return false
+        // Not through a wall either, and not over a railing.
+        const way = { x: dx / d, y: 0, z: dz / d }; return physics.free({ x, y: y + 1, z }, way, d + 0.3) >= d + 0.25 && !physics.world.castRay(new physics.R.Ray({ x, y: y + 0.7, z }, way), d + 0.3, true, undefined, touches(0xffff, TOUCH.TRUNK))
       }
       // The driver's side first, then the other side, behind, in front, and then in wider and wider circles.
       for (const [r, a] of [[1.45, -0.1], [-1.5, -0.1], [1.45, -1.4], [-1.5, -1.4], [0, -2.7], [0, 2.5]]) { const p = spot(r, a); if (good(p)) return p }

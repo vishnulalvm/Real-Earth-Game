@@ -33,7 +33,7 @@ vec4 road() {
   if (vDown.y > (of > .5 ? -.15 : ${UNDER.toFixed(2)})) discard;
   float open_ = vDown.z;
   if (of > .5 && !gl_FrontFacing) discard;
-  if (of > .5) return vec4(mix(dust, vec3(.115, .115, .05), .5 * some), smoothstep(.10, .17, vDown.x) * (1. - smoothstep(.2, .5, open_)));
+  if (of > .5) { float turf = smoothstep(.34, .6, soft(m * vec2(.9, .6) + 3.) * .6 + soft(m * 3.7) * .4); return vec4(mix(dust, vec3(.125, .14, .042), turf * .85) * (.68 + .5 * grit + .3 * (fine - .5)), smoothstep(.08, .3, vDown.x + .1 * (grit - .5)) * (1. - smoothstep(.2, .5, open_))); }
   float edge = half_ + .22 - abs(x), a = 1.; vec3 c;
   /* where streets open into each other there is no edge */
   float mouth = smoothstep(.45, .9, open_), bare = max(mouth, smoothstep(-.9, -.1, vDown.y)); if (kind < 7.5) edge = mix(edge, max(edge, 1.2), bare * step(0., edge));
@@ -71,6 +71,17 @@ vec4 own = road(); diffuseColor = own; diffuseColor.a *= uBorn;
 float tip = 0.; if (uMade < 5e5) { float t = front(vAt); diffuseColor.a *= smoothstep(0., .5, t); tip = (1. - smoothstep(.3, 1., t)) * step(.001, t); }
 if (diffuseColor.a < .02) discard;`,
   glow: `totalEmissiveRadiance += vec3(.55, .8, 1.) * tip * .35;`,
+  // Cars and ploughs keep tar free: a thin white rest, two dark tracks in each lane, white edges. Small roads have more of it. On paths and earth it stays, but feet and wheels have pressed it.
+  snow: /* glsl */ `if (vKind.z < 1.5) {
+  float x = vRoad.x, y = vRoad.y, half_ = vRoad.z, kind = vKind.x, s = vKind.y, side_ = half_ - abs(x), lump = soft(vec2(x * 2.6, y * .22) + kind), fine = soft(vec2(x * 7., y * 1.7));
+  float lies = snowOn(deep_, 1., .5 + (soft(vec2(x * .12, y * .045) + 3.) - .5) * 1.1 + (lump - .5) * .5, 1.);
+  bool rails = kind > 7.5, soft_ = !rails && (kind > 5.5 || s > 1.5 && s < 2.5);
+  float lane = half_ > 2.4 ? abs(x) - half_ * .5 : x, track = clamp((.24 - abs(abs(lane) - .76)) / .3 + .5, 0., 1.), much = clamp(deep_ * .035, 0., .2);
+  float rest = rails ? .72 - .25 * smoothstep(.5, .3, abs(abs(x) - .8)) : soft_ ? (kind > 6.5 ? .98 - .5 * smoothstep(.66, .82, lump * .5 + fine * .5 - much) : .97 - .55 * track * smoothstep(.75, .35, lump * .6 + fine * .4 + much)) : smoothstep(.62, .98, lump * .55 + fine * .45 + (kind < 2.5 ? .12 : kind < 3.5 ? .2 : .32) + much - .3 * track);
+  gWhite = vKind.z > .5 ? lies : lies * mix(1., rest, soft_ ? 1. : smoothstep(.0, .75, side_ + (lump - .5) * .7));
+  /* pressed and a little dirty where one walks and drives, clean at the edges */
+  tone_ = mix(1., .78 + .12 * lump + .14 * fine - .06 * track, vKind.z > .5 ? 0. : smoothstep(.05, .9, side_ + (lump - .5) * .8)); gPool *= 1. - gWhite;
+}`,
   end: /* glsl */ `{ float s = max(gPool, max(uWet * .28 * step(vKind.z, .5), gSteel * .3)); if (s > .01) { vec3 to = normalize(vViewPosition), up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), sun_ = normalize((viewMatrix * vec4(uSun, 0.)).xyz); float f = pow(1. - clamp(abs(dot(to, up)), 0., 1.), 4.); outgoingLight = mix(outgoingLight, uHaze * .9, s * (.08 + .85 * f)) + s * pow(max(dot(reflect(-to, up), sun_), 0.), mix(60., 500., gPool)) * (1. - uNight) * 1.3; } }`,
 }
 

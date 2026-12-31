@@ -9,13 +9,13 @@ import { HANDS, SIZE } from './jeep-feel'
 
 /** Which lamp a point belongs to. `wheel` is none: it marks tyres and rims, which get their dust in another way. `hole` is what lies deep in the dark. */
 export const LAMP = { none: 0, head: 1, brake: 2, blink: 3, dial: 4, wheel: 5, hole: 6 } as const
-interface Skin { colour: string; rough: number; metal: number }
-const PAINT: Skin = { colour: '#69704a', rough: 0.5, metal: 0 }, DARK: Skin = { colour: '#4b5136', rough: 0.68, metal: 0 }, BLACK: Skin = { colour: '#1d1e1c', rough: 0.7, metal: 0 }, IRON: Skin = { colour: '#33342f', rough: 0.6, metal: 0.25 }, STEEL: Skin = { colour: '#b9bab4', rough: 0.24, metal: 0.55 }, RUBBER: Skin = { colour: '#232321', rough: 0.93, metal: 0 }
-const CANVAS: Skin = { colour: '#6d5a3e', rough: 0.95, metal: 0 }, GLASS: Skin = { colour: '#2c3634', rough: 0.05, metal: 0 }, LENS: Skin = { colour: '#e4e6da', rough: 0.08, metal: 0 }, RED: Skin = { colour: '#8d1712', rough: 0.2, metal: 0 }, AMBER: Skin = { colour: '#d07a1c', rough: 0.2, metal: 0 }, DIAL: Skin = { colour: '#e8e4d2', rough: 0.4, metal: 0 }
+export interface Skin { colour: string; rough: number; metal: number }
+export const PAINT: Skin = { colour: '#69704a', rough: 0.5, metal: 0 }, DARK: Skin = { colour: '#4b5136', rough: 0.68, metal: 0 }, BLACK: Skin = { colour: '#1d1e1c', rough: 0.7, metal: 0 }, IRON: Skin = { colour: '#33342f', rough: 0.6, metal: 0.25 }, STEEL: Skin = { colour: '#b9bab4', rough: 0.24, metal: 0.55 }, RUBBER: Skin = { colour: '#232321', rough: 0.93, metal: 0 }
+export const CANVAS: Skin = { colour: '#6d5a3e', rough: 0.95, metal: 0 }, GLASS: Skin = { colour: '#2c3634', rough: 0.05, metal: 0 }, LENS: Skin = { colour: '#e4e6da', rough: 0.08, metal: 0 }, RED: Skin = { colour: '#8d1712', rough: 0.2, metal: 0 }, AMBER: Skin = { colour: '#d07a1c', rough: 0.2, metal: 0 }, DIAL: Skin = { colour: '#e8e4d2', rough: 0.4, metal: 0 }
 
-const V = (x: number, y: number, z: number) => new Vector3(x, y, z), move = new Matrix4()
+export const V = (x: number, y: number, z: number) => new Vector3(x, y, z), move = new Matrix4()
 /** Collects parts, and makes one geometry of them. */
-class Heap {
+export class Heap {
   private parts: BufferGeometry[] = []
   add(g: BufferGeometry, skin: Skin, lamp = 0): this {
     const n = g.getAttribute('position').count, c = new Color(skin.colour), out = new BufferGeometry(), colours = new Float32Array(n * 3), skins = new Float32Array(n * 3)
@@ -27,10 +27,10 @@ class Heap {
   both(make: (s: 1 | -1) => BufferGeometry, skin: Skin, lamp = 0): this { this.add(make(-1), skin, lamp); return this.add(make(1), skin, lamp) }
   done(): BufferGeometry { const g = mergeGeometries(this.parts); for (const p of this.parts) p.dispose(); g.computeBoundingSphere(); return g }
 }
-const box = (w: number, h: number, d: number, x: number, y: number, z: number, r = 0.02, tip = 0) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01)).rotateX(tip).translate(x, y, z)
-const round = (r: number, long: number, x: number, y: number, z: number, axis: 'x' | 'y' | 'z', many = 20) => { const g = new CylinderGeometry(r, r, long, many); if (axis === 'x') g.rotateZ(Math.PI / 2); if (axis === 'z') g.rotateX(Math.PI / 2); return g.translate(x, y, z) }
+export const box = (w: number, h: number, d: number, x: number, y: number, z: number, r = 0.02, tip = 0) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01)).rotateX(tip).translate(x, y, z)
+export const round = (r: number, long: number, x: number, y: number, z: number, axis: 'x' | 'y' | 'z', many = 20) => { const g = new CylinderGeometry(r, r, long, many); if (axis === 'x') g.rotateZ(Math.PI / 2); if (axis === 'z') g.rotateX(Math.PI / 2); return g.translate(x, y, z) }
 /** A tube through points, round at the corners. */
-function pipe(points: Vector3[], r: number, corner = 0.08, sides = 8): BufferGeometry {
+export function pipe(points: Vector3[], r: number, corner = 0.08, sides = 8): BufferGeometry {
   const way = new CurvePath<Vector3>(); let from = points[0], bends = 0
   for (let i = 1; i < points.length; i++) {
     const p = points[i]; if (i === points.length - 1) { way.add(new LineCurve3(from, p)); break }

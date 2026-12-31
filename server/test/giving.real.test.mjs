@@ -12,7 +12,7 @@ import { inside } from '../giving/maps.mjs'
 import { X, Y, TOKEN, asc, box, drone, edges, file, house, inSquare } from './makers.mjs'
 
 const store = fileURLToPath(new URL('../../store/raw', import.meta.url)); mkdirSync(store, { recursive: true }); const root = mkdtempSync(join(tmpdir(), 'gifts-real-')); symlinkSync(store, join(root, 'raw'))
-const s = await serve({ port: 0, root, game: root, gifts: { token: TOKEN } }), at = `http://127.0.0.1:${s.port}`; test.after(async () => { await s.close(); rmSync(root, { recursive: true, force: true }) })
+const s = await serve({ port: 0, root, game: root, gifts: { token: TOKEN, review: true } }), at = `http://127.0.0.1:${s.port}`; test.after(async () => { await s.close(); rmSync(root, { recursive: true, force: true }) })
 const known = openKnown(q => ({ height: open.heights, picture: open.picture, map: open.map })[q.layer].read(root, q.z, q.x, q.y)), say = g => g.findings.map(f => `${f.mark}: ${f.say}`).join('\n')
 const give = async (kind, body, more = {}) => { const r = await fetch(`${at}/api/contributions?${new URLSearchParams({ kind, rights: 'yes', ...more })}`, { method: 'POST', body }), g = await r.json(); assert.equal(r.status, 200, JSON.stringify(g)); console.log(`${kind}, trust ${g.trust}\n${say(g)}`); return g }
 const b = inSquare(0.1, 0.1, 0.9, 0.9)

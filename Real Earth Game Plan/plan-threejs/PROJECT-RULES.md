@@ -4,7 +4,7 @@ Read this before every task.
 
 ## What it is
 
-The real Earth in the browser, made with three.js. It opens with the Earth in space. The visitor taps the location button, flies down to their own place, sees how the land there is made, and walks on a real road. Only the land around the person exists. A jeep, and a small farm in Palakkad, are there for those who ask for them. The weather is the real weather.
+The real Earth in the browser, made with three.js. It opens with the Earth in space. The visitor taps the location button, flies down to their own place, sees how the land there is made, and walks on a real road. Only the land around the person exists. A jeep is there for those who ask for it, and visitors can put their own things into the world. The weather is the real weather.
 
 It feels like Google Earth that one can walk in. It does not feel like a game.
 
@@ -17,7 +17,7 @@ This is the main idea. It starts with free public data, which is coarse. People 
 - A square of land is made once, on the server, and stored with a **version** and a **quality** from 0 to 100. Whoever comes next gets the stored one at once.
 - It is made again only when its data got better, never just because somebody came back. Worse data never replaces better data.
 - Every piece of data keeps its origin: who gave it, when, under which licence. Nothing is mixed without a trace, so a bad gift can be taken out again.
-- What a user gives is checked by the program first, then by a person. Until then only the giver sees it.
+- What a user gives is checked by the program. When it passes, it is in the world at once; nobody has to accept it. What is clearly wrong is sent back with the reason. The owner can take a gift out again.
 - The way of the data and all forms are in `contract.txt`, beside this file. Change that file first, then the code on both sides.
 
 All of this works in the server already. Do not write it again in the browser.
@@ -45,7 +45,7 @@ These were the newest on 31 December 2026: three 0.188.0, Rapier 0.21.0, React 1
   src/data/        reading a land package, far land, weather
   src/sky/         sun, sky, clouds, rain, mist, wind
   src/person/      walking, jeep, camera, controls
-  src/farm/        the farm: rules, goals
+  src/assets/      the visitor's own things: photos that were cut out, and 3D files. See ASSETS in the contract. Riding them is in src/person/bike*.ts
   src/ui/          buttons and panels (React)
   server/          Node: fetches, stores, serves, takes gifts. Copied from the Blood project
   tests/           Vitest and Playwright
@@ -55,7 +55,7 @@ These were the newest on 31 December 2026: three 0.188.0, Rapier 0.21.0, React 1
 
 The name of the folder has spaces in it. So put every path in quotes, and use `fileURLToPath`, never `.pathname`.
 
-`earth`, `world`, `data` and `sky` never import from `farm`. So the farm can be left out, or something else put on the same world.
+`earth`, `world`, `data` and `sky` never import from `assets`, nor from a game that is put on the world later. The rice farm of step 8 was taken out on 31 December 2026; it is in git, in commit 284421a.
 
 `server/baker.wasm` makes the squares. It is a finished program, written in Blood, and it draws nothing. Put it into git, and do not change it. Its source is in `/Users/anonymous/development/real_earth_blood/baker`. If it has a mistake, tell the owner.
 

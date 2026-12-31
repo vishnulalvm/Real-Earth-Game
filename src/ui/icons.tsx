@@ -6,6 +6,12 @@ export const Plus = () => <Svg><path d="M12 6v12M6 12h12" /></Svg>
 export const Minus = () => <Svg><path d="M6 12h12" /></Svg>
 export const Needle = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 15 12H9z" fill="#ff6a5c" /><path d="M12 20.8 9 12h6z" fill="#f3f5f7" /></svg>
 export const View = () => <Svg><circle cx="12" cy="5.6" r="2.3" /><path d="M8.4 14.6V12a3.6 3.6 0 0 1 7.2 0v2.6h-1.5V21h-4.2v-6.4z" /></Svg>
+/** From high above: a small drone with its four rotors. */
+export const Above = () => <Svg><circle cx="6.2" cy="6.2" r="2.7" /><circle cx="17.8" cy="6.2" r="2.7" /><circle cx="6.2" cy="17.8" r="2.7" /><circle cx="17.8" cy="17.8" r="2.7" /><path d="m8.1 8.1 2 2M15.900 8.100l-2 2M8.100 15.900l2-2M15.900 15.900l-2-2" /><rect x="9.900" y="9.900" width="4.200" height="4.200" rx="1.200" /></Svg>
+export const Eye = () => <Svg><path d="M2.800 12C5 8 8.200 6 12 6s7 2 9.200 6c-2.200 4-5.400 6-9.200 6s-7-2-9.200-6z" /><circle cx="12" cy="12" r="2.700" /></Svg>
+export const Full = () => <Svg><path d="M4.500 9V4.500H9M15 4.500h4.500V9M19.500 15v4.500H15M9 19.500H4.500V15" /></Svg>
+export const Small = () => <Svg><path d="M9 4.500V9H4.500M19.500 9H15V4.500M15 19.500V15h4.500M4.500 15H9v4.500" /></Svg>
+export const Box = () => <Svg><path d="m12 3.500 7.500 4.200v8.600L12 20.500l-7.500-4.200V7.700z" /><path d="M4.500 7.700 12 12l7.500-4.300M12 12v8.500" /></Svg>
 export const Menu = () => <Svg><path d="M5 8.5h14M5 15.5h14" /></Svg>
 export const Close = () => <Svg><path d="m7 7 10 10M17 7 7 17" /></Svg>
 export const Back = () => <Svg><path d="m14.5 6-6 6 6 6" /></Svg>
@@ -14,9 +20,9 @@ export const Pin = () => <Svg><path d="M12 21c4.5-4.9 6.5-8.2 6.5-11a6.5 6.5 0 0
 export const Tune = () => <Svg><path d="M4 8h9M17.5 8H20M4 16h2.5M11 16h9" /><circle cx="15.2" cy="8" r="2.2" /><circle cx="8.7" cy="16" r="2.2" /></Svg>
 export const Heart = () => <Svg><path d="M12 19.5C6.5 15.8 4 12.9 4 9.7A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 8 1.7c0 3.2-2.5 6.1-8 9.8z" /></Svg>
 export const Jeep = () => <Svg><path d="M3 16.5v-4.6h3.6L8.8 7.500h7.100l1.200 4.400H21v4.600h-1.600M15.200 16.500H8.800M3 16.500h1.200" /><path d="M6.600 11.900h10.500M12.300 7.500v4.400" /><circle cx="6.500" cy="16.700" r="2.200" /><circle cx="17.400" cy="16.700" r="2.200" /></Svg>
+export const Bike = () => <Svg><circle cx="5.8" cy="16" r="3.30" /><circle cx="18.20" cy="16" r="3.30" /><path d="M5.800 16 9 10.500h6l-2.500 5.500H9.500L7.500 9.800M5.800 9.800h3.400M18.200 16l-3-9h-2.400M15 10.500l3-1.20" /></Svg>
 export const Out = () => <Svg><path d="M13.500 5H6.500v14h7M10.500 12H20M16.500 8.500 20 12l-3.500 3.500" /></Svg>
 export const Star = () => <Svg><path d="m12 4.200 2.400 4.900 5.400.8-3.900 3.800.9 5.400-4.800-2.600-4.800 2.600.9-5.400-3.900-3.800 5.400-.8z" /></Svg>
-export const Sprout = () => <Svg><path d="M12 20.5V10M12 13c0-4-2.600-6.500-7-6.500 0 4 2.600 6.500 7 6.500zM12 10.500c0-4 2.600-6.500 7-6.500 0 4-2.600 6.500-7 6.500z" /></Svg>
 export const Info = () => <Svg><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8v.1" /></Svg>
 
 const cloud = 'M7.5 17.5h9a3.7 3.7 0 0 0 .5-7.4 5.2 5.2 0 0 0-9.9-1A4.3 4.3 0 0 0 7.5 17.5z'
@@ -26,6 +32,8 @@ export function Weather({ symbol }: { symbol: string }) {
   if (symbol === 'sun') return <Svg>{rays}<circle cx="12" cy="12" r="4" /></Svg>
   if (symbol === 'moon') return <Svg><path d="M18.5 14.5A7.5 7.5 0 0 1 9.5 5.5a7.5 7.5 0 1 0 9 9z" /></Svg>
   if (symbol === 'mist') return <Svg><path className="drift" d="M4 9h13M7 13h13M4 17h11" /></Svg>
+  // the flakes fall like the drops, only slower
+  if (symbol === 'snow') return <Svg><g transform="translate(0 -3)"><path className="drift" d={cloud} /></g><g className="drops">{[8.6, 12.4, 16.2].map((x, i) => <path key={x} style={{ animationDuration: '2.8s', animationDelay: `${-0.9 * i}s` }} d={`M${x - 1.2} 18.6h2.4M${x - 0.6} 17.560l1.2 2.080M${x + 0.6} 17.560l-1.2 2.080`} strokeWidth="1.1" />)}</g></Svg>
   const wet = symbol === 'rain' || symbol === 'storm'
   return <Svg><g transform={wet ? 'translate(0 -3)' : undefined}><path className="drift" d={cloud} /></g>{wet && <g className="drops"><path d="m9 17-1 3M13 17l-1 3M17 17l-1 3" /></g>}{symbol === 'storm' && <path className="bolt" d="m12.5 13-2 3.5h3l-2 3.5" />}</Svg>
 }

@@ -27,14 +27,16 @@ export async function checkHeights(g, known, { fit, foreign }) {
     const t = tiles[i]; if (!t) return; const rows = [cy.indexOf(s.y), cy.lastIndexOf(s.y)], cols = [cx.indexOf(s.x), cx.lastIndexOf(s.x)], jump = Math.max(1, Math.floor(Math.sqrt((rows[1] - rows[0] + 1) * (cols[1] - cols[0] + 1) * s.share / 700)))
     for (let y = rows[0]; y <= rows[1]; y += jump) for (let x = cols[0]; x <= cols[1]; x += jump) { const v = data[y * w + x]; if (v !== v) continue; const u = xOf(g.west + (x + 0.5) * dx, Z) - s.x, q = yOf(g.north - (y + 0.5) * dy, Z) - s.y; pairs.push([v, t[Math.min(255, Math.max(0, Math.floor(q * 256))) * 256 + Math.min(255, Math.max(0, Math.floor(u * 256)))]]) }
   })
-  if (pairs.length < 4) r.say('care', 'The heights could not be compared with the public ones just now. Somebody has to look at them more closely.', 0.5)
+  if (pairs.length < 4) r.say('care', 'The heights could not be compared with the public ones just now, so they count less.', 0.5)
   else {
     const offset = middle(pairs.map(p => p[0] - p[1])), base = middle(pairs.map(p => p[1])), mean = middle(pairs.map(p => p[0])), off = pairs.map(p => Math.abs(p[0] - p[1] - offset)), usual = middle(off), wild = off.filter(d => d > Math.max(25, usual * 5)).length / off.length, way = offset < 0 ? 'low' : 'high'
-    if (fit && Math.abs(offset) >= 0.5) { const far = Math.abs(offset) >= 130; for (let i = 0; i < data.length; i++) data[i] -= offset; r.say(far ? 'bad' : 'good', `As you wished, all heights were moved ${offset > 0 ? 'down' : 'up'} by ${metres(offset)}, so that they fit the land around.${far ? ' That is more than any receiver is wrong.' : ''}`, far ? 0.2 : 0.95) }
+    // "auto" moves only what clearly has another zero, or a track, whose receiver is always some metres wrong. A good survey stays as it is, for the public heights count treetops.
+    const feet = base > 30 && Math.abs(mean / base - 3.28) < 0.2, move = fit === 'auto' ? !feet && Math.abs(offset) > (g.form === 'GPX' ? 6 : 15) : fit && Math.abs(offset) >= 0.5
+    if (move) { const far = Math.abs(offset) >= 130; for (let i = 0; i < data.length; i++) data[i] -= offset; r.say(far ? 'bad' : 'good', `All heights were moved ${offset > 0 ? 'down' : 'up'} by ${metres(offset)}, so that they fit the land around.${far ? ' That is more than any receiver is wrong.' : ''}`, far ? 0.2 : 0.95) }
     else if (Math.abs(offset) <= 6) r.say('good', `The heights fit the public ones. They are usually ${metres(offset)} ${offset < 0 ? 'lower' : 'higher'}. The public ones count treetops and roofs, so a small difference is normal.`)
-    else if (base > 30 && Math.abs(mean / base - 3.28) < 0.2) r.say('bad', 'All heights are about three times too large. They seem to be in feet. Give them in metres.', 0.1)
+    else if (feet) r.say('bad', 'All heights are about three times too large. They seem to be in feet. Give them in metres.', 0.1)
     else if (Math.abs(offset) <= 15) r.say('care', `All heights are about ${metres(offset)} too ${way}, compared with the public ones.`, 0.7)
-    else r.say('bad', `All heights are about ${metres(offset)} too ${way}. This looks like another zero, as GPS receivers use it, and not the height over the sea. Give the file again with "Move my heights so that they fit the land around", and take this gift back.`, 0.15)
+    else r.say('bad', `All heights are about ${metres(offset)} too ${way}. This looks like another zero, as GPS receivers use it, and not the height over the sea. Give the file again and let the heights be moved, so that they fit the land around.`, 0.15)
     if (usual <= 8) r.say('good', `Hills and valleys lie where we know them. The usual difference is ${metres(usual)}.`); else r.say(usual <= 15 ? 'care' : 'bad', `The shape of the land differs from what we know, usually by ${metres(usual)}.`, usual <= 15 ? 0.7 : 0.3)
     if (wild > 0.02) r.say(wild > 0.1 ? 'bad' : 'care', `${percent(wild)} of the heights are far away from what is possible here.`, wild > 0.1 ? 0.3 : 0.75)
   }
@@ -68,7 +70,7 @@ export async function checkPicture(p, box, known, { foreign }) {
     if (b.length > all / 3 && fine * Math.max(p.w, p.h) > 400) {
       const ma = b.reduce((n, v) => n + v[0], 0) / b.length, mb = b.reduce((n, v) => n + v[1], 0) / b.length; let ab = 0, aa = 0, bb = 0; for (const [u, v] of b) { ab += (u - ma) * (v - mb); aa += (u - ma) ** 2; bb += (v - mb) ** 2 } const same = ab / Math.sqrt(aa * bb || 1)
       if (same > 0.35) r.say('good', 'Light and dark places lie where the satellite picture of 2016 has them.'); else r.say(same < 0.1 ? 'bad' : 'care', 'It does not look like the satellite picture of this place from 2016. Perhaps the edges are wrong, or much has changed.', same < 0.1 ? 0.45 : 0.75)
-    } else r.say('care', old.any ? 'It shows too little land to be compared with the satellite picture. Somebody has to look at it.' : 'It could not be compared with the satellite picture just now. Somebody has to look at it.', 0.7)
+    } else r.say('care', old.any ? 'It shows too little land to be compared with the satellite picture, so it counts less.' : 'It could not be compared with the satellite picture just now, so it counts less.', 0.7)
   }
   const q = reach('picture', fine), size = fine < 1 ? `${Math.round(fine * 100)} cm` : metres(fine); r.say(q > 25 ? 'good' : 'care', q > 25 ? `One point is ${size} on the ground. We have 10 m.` : `One point is ${size} on the ground, which is not finer than what we have. It would not change the land.`)
   const squares = [], X = [xOf(box.west, Z), xOf(box.east, Z)], Y = [yOf(box.north, Z), yOf(box.south, Z)], part = (a, i) => Math.max(0, Math.min(a[1], i + 1) - Math.max(a[0], i)); for (let y = Math.floor(Y[0]); y < Y[1]; y++) for (let x = Math.floor(X[0]); x < X[1]; x++) { const share = part(X, x) * part(Y, y); if (share > 1e-9) squares.push({ x, y, share: Math.max(0.001, Math.round(share * (1 - blank / all) * 1000) / 1000) }) }
@@ -89,7 +91,7 @@ export async function checkMap(m, known, { foreign }) {
   /// Whether something of the public map lies at a place; null where it is not known.
   const on = (what, [lon, lat]) => { const x = xOf(lon, 14), y = yOf(lat, 14), s = sheets.get(`${Math.floor(x)}/${Math.floor(y)}`); return s ? over(s[what], [x % 1, y % 1]) : null }
   const center = f => { const b = corner(f); return [(b.west + b.east) / 2, (b.south + b.north) / 2] }, houses = things.filter(f => f.properties.is === 'building'), own = some(things.filter(f => f.properties.is === 'water' && f.geometry.type === 'Polygon'), 200).map(f => ({ ring: f.geometry.coordinates[0], ...corner(f) }))
-  if (!tiles.size) r.say('care', 'The map could not be compared with the public one just now. Somebody has to look at it.', 0.6)
+  if (!tiles.size) r.say('care', 'The map could not be compared with the public one just now, so it counts less.', 0.6)
   if (houses.length) {
     const tried = some(houses, 3000); let wet = 0, there = 0, looked = 0; for (const f of tried) { const at = center(f), w = on('water', at); if (w !== null) looked++; if (w || over(own, at)) wet++; if (on('building', at)) there++ }
     if (wet) r.say(wet > tried.length / 20 ? 'bad' : 'care', `${wet} of ${tried.length} houses stand${wet > 1 ? '' : 's'} in water.`, wet > tried.length / 20 ? 0.3 : 0.85); else if (looked) r.say('good', 'No house stands in water.')

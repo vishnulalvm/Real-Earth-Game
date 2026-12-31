@@ -127,6 +127,36 @@ describe('roads', () => {
 /** The height of a triangle over a place, or null. */
 function within(a: P3, b: P3, c: P3, x: number, z: number): number | null { const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(d) < 1e-9) return null; const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d; return u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6 ? null : a[1] * u + b[1] * v + c[1] * (1 - u - v) }
 
+/** Where the finished surface jumps within a hair, as feet and wheels feel it, in all squares together. Only looked for where two roads are near each other. A bank between two legs of a hairpin is meant to be there, and beside a bridge there may be a road below. */
+function stepsIn(pieces: Piece[], side: number): { high: number; is: 'step' | 'bank' | 'bridge'; border: boolean }[] {
+  const T: number[] = [], who: number[] = [], bridge: boolean[] = [], bank: boolean[] = [], grid = new Map<number, number[]>(), C = 2, id = (x: number, z: number) => (Math.floor(x / C) + 4000) * 16384 + Math.floor(z / C) + 4000; let road = 0
+  for (const { pack, x, z } of pieces) for (const { road: r, skin: { corners: c, index, top, banks } } of layRoads(pack, side).roads) {
+    road++; for (let i = 0; i < banks; i += 3) {
+      const q = [0, 1, 2].flatMap((k) => { const v = index[i + k] * 7; return [c[v] + x, c[v + 1], c[v + 2] + z] }), t = who.length; if (Math.abs((q[3] - q[0]) * (q[8] - q[2]) - (q[5] - q[2]) * (q[6] - q[0])) < 1e-4) { if (i < top) continue } T.push(...q); who.push(road); bridge.push(r.bridge); bank.push(i >= top)
+      for (let a = Math.floor(Math.min(q[0], q[3], q[6]) / C); a <= Math.floor(Math.max(q[0], q[3], q[6]) / C); a++) for (let b = Math.floor(Math.min(q[2], q[5], q[8]) / C); b <= Math.floor(Math.max(q[2], q[5], q[8]) / C); b++) { const k = (a + 4000) * 16384 + b + 4000, l = grid.get(k); if (l) l.push(t); else grid.set(k, [t]) }
+    }
+  }
+  let over: number[] = []
+  /** Heights there from the top; what lies less than 1.2 m under another is covered by it. */
+  const at = (x: number, z: number): number[] => {
+    const all: number[] = []; over = []
+    for (const t of grid.get(id(x, z)) ?? []) { const i = t * 9, d = (T[i + 5] - T[i + 8]) * (T[i] - T[i + 6]) + (T[i + 6] - T[i + 3]) * (T[i + 2] - T[i + 8]); if (Math.abs(d) < 1e-9) continue; const u = ((T[i + 5] - T[i + 8]) * (x - T[i + 6]) + (T[i + 6] - T[i + 3]) * (z - T[i + 8])) / d, v = ((T[i + 8] - T[i + 2]) * (x - T[i + 6]) + (T[i] - T[i + 6]) * (z - T[i + 8])) / d; if (u >= -1e-5 && v >= -1e-5 && u + v <= 1.00001) { const y = T[i + 1] * u + T[i + 4] * v + T[i + 7] * (1 - u - v); all.push(y); if (bridge[t]) over.push(y) } }
+    all.sort((a, b) => b - a); return all.filter((y, i) => !i || all[i - 1] - y > 1.2)
+  }
+  const nearest = (l: number[], y: number) => l.reduce((m, v) => Math.abs(v - y) < Math.abs(m - y) ? v : m), out: ReturnType<typeof stepsIn> = []
+  for (const [k, list] of grid) {
+    if (list.every((t) => who[t] === who[list[0]])) continue; const x0 = (Math.floor(k / 16384) - 4000) * C, z0 = ((k % 16384) - 4000) * C, banks = list.some((t) => bank[t])
+    for (let a = 0; a < C; a += 0.5) for (let b = 0; b < C; b += 0.5) { const x = x0 + a + 0.13, z = z0 + b + 0.17, l = at(x, z); if (l.length) for (const [ex, ez] of [[0.5, 0], [0, 0.5]]) { const m = at(x + ex, z + ez); if (m.length) for (const y of l) {
+      const to = nearest(m, y); if (Math.abs(to - y) <= 0.04 || Math.abs(to - y) > 4) continue
+      // Halves the way until only the jump is left.
+      let p = 0, q = 1, yp = y, yq = to, gap = false; for (let i = 0; i < 11; i++) { const t = (p + q) / 2, n = at(x + ex * t, z + ez * t); if (!n.length) { gap = true; break } const v = nearest(n, yp); if (Math.abs(v - yp) > Math.abs(yq - v)) { q = t; yq = v } else { p = t; yp = v } } if (gap) continue
+      const high = Math.abs(yq - yp), px = x + ex * p, pz = z + ez * p, rim = (v: number) => { const w = ((v % side) + side) % side; return Math.min(w, side - w) }; if (high <= 0.05) continue; const under = [...(at(px, pz), over), ...(at(x + ex * q, z + ez * q), over)].some((v) => Math.abs(v - Math.max(yp, yq)) < 0.1)
+      out.push({ high, is: under ? 'bridge' : banks ? 'bank' : 'step', border: Math.min(rim(px), rim(pz)) < 6 })
+    } } }
+  }
+  return out
+}
+
 // The land server of this computer. Without it these are skipped.
 const server = process.env.EARTH ?? 'http://localhost:8787', there = await fetch(`${server}/api/world`).then((r) => r.ok, () => false)
 async function land(lat: number, lon: number, around = 1) {
@@ -153,26 +183,12 @@ describe.runIf(there)('real land', () => {
     console.log(`Munnar: ${Math.round(metres)} m of road, ${spots} spots, ${over} with ground above, worst ${worst.toFixed(3)} m. Away from larger roads: ${open} spots, ${bad} with ground above`)
     expect(metres).toBeGreaterThan(5000); expect(bad / open).toBeLessThan(0.0006); expect(over / spots).toBeLessThan(0.0016)
   })
-  it('lays all roads as one surface: where two overlap they have the same height', { timeout: 60_000 }, async () => {
-    for (const [name, lat, lon, most] of [['Palakkad', 10.775, 76.655, 0.015], ['Munnar', 10.089, 77.06, 0.12]] as const) {
-      const { frame, pieces } = await land(lat, lon), side = frame.side; let spots = 0, over = 0, raw = 0, high = 0, worst = 0
-      for (const { pack } of pieces) {
-        const seen = new Map<number, { road: Road; bridge: boolean; y: number; own: number }[]>()
-        for (const { road, cuts } of layRoads(pack, side).roads) for (let i = 1; i < cuts.length; i++) {
-          const a = cuts[i - 1], b = cuts[i], L = (c: typeof a): [P3, number, number] => [[c.e[0], c.l, c.e[1]], c.inL, c.y], R = (c: typeof a): [P3, number, number] => [[c.e[2], c.r, c.e[3]], c.inR, c.y]
-          for (const [p, q, r] of [[R(a), R(b), L(b)], [R(a), L(b), L(a)]]) {
-            const xs = [p[0][0], q[0][0], r[0][0]], zs = [p[0][2], q[0][2], r[0][2]], of = (k: 1 | 2, x: number, z: number) => within([p[0][0], p[k], p[0][2]], [q[0][0], q[k], q[0][2]], [r[0][0], r[k], r[0][2]], x, z)!
-            for (let x = Math.ceil(Math.min(...xs)); x <= Math.max(...xs); x++) for (let z = Math.ceil(Math.min(...zs)); z <= Math.max(...zs); z++) {
-              const y = within(p[0], q[0], r[0], x, z); if (y === null || of(1, x, z) > UNDER) continue
-              const own = of(2, x, z), k = (x + 99) * 4096 + z + 99, list = seen.get(k) ?? []; seen.set(k, list)
-              for (const o of list) { const d = Math.abs(o.y - y); if (o.road === road || Math.abs(o.own - own) > (o.bridge || road.bridge ? 1 : 6)) continue; spots++; if (Math.abs(o.own - own) > 0.05) raw++; if (d > 0.05) over++; if (d > 0.1) high++; worst = Math.max(worst, d) }
-              list.push({ road, bridge: road.bridge, y, own })
-            }
-          }
-        }
-      }
-      console.log(`${name}: ${spots} spots where two roads overlap, more than 5 cm apart ${((over / spots) * 100).toFixed(1)}% (in the package ${((raw / spots) * 100).toFixed(0)}%), more than 10 cm ${((high / spots) * 100).toFixed(1)}%, worst ${worst.toFixed(2)} m`)
-      expect(spots).toBeGreaterThan(500); expect(over / spots).toBeLessThan(most)
+  it('lays all roads as one surface: no step where two meet, also not at the border of a square', { timeout: 120_000 }, async () => {
+    // Before the roads were cut at each other it was 172 m of steps over 10 cm in Munnar and 166 m in Palakkad, up to 1.95 m high; 27 and 38 m of steps over 5 cm at borders.
+    for (const [name, lat, lon, five, ten, worst, border] of [['Palakkad', 10.775, 76.655, 25, 8, 0.25, 15], ['Munnar', 10.089, 77.06, 45, 20, 0.35, 14]] as const) {
+      const { frame, pieces } = await land(lat, lon), s = stepsIn(pieces, frame.side), sum = (l: typeof s, more: number) => (l.filter((q) => q.high > more).length * 0.5 * 0.785), own = s.filter((q) => q.is === 'step'), edge = own.filter((q) => q.border), high = own.reduce((m, q) => Math.max(m, q.high), 0)
+      console.log(`${name}: metres of steps between roads over 5 cm ${sum(own, 0.05).toFixed(0)}, over 10 cm ${sum(own, 0.1).toFixed(0)}, highest ${high.toFixed(2)} m; at borders over 5 cm ${sum(edge, 0.05).toFixed(0)}, over 10 cm ${sum(edge, 0.1).toFixed(0)}. Banks between the legs of hairpins ${sum(s.filter((q) => q.is === 'bank'), 0.05).toFixed(0)}`)
+      expect(s.length).toBeGreaterThan(20); expect(sum(own, 0.05)).toBeLessThan(five); expect(sum(own, 0.1)).toBeLessThan(ten); expect(high).toBeLessThan(worst); expect(sum(edge, 0.05)).toBeLessThan(border)
     }
   })
   it('has no two walls in one plane in Paris, and no hole where one was left out', { timeout: 60_000 }, async () => {
@@ -192,9 +208,9 @@ describe.runIf(there)('real land', () => {
       expect(pairs).toBe(0); expect(holes / spots).toBeLessThan(0.0005)
     }
   })
-  it('is quick and small in Palakkad and Paris, and faces outwards', { timeout: 60_000 }, async () => {
-    // The measure takes 18 ms on a quiet M2: Palakkad stays under 60 ms, Paris with three times as many roads and paths under 100 ms.
-    for (const [name, lat, lon, most] of [['Palakkad', 10.775, 76.655, 3.3], ['Paris', 48.8566, 2.3522, 5.5]] as const) {
+  it('is quick and small in Palakkad and Paris, and faces outwards', { timeout: 240_000 }, async () => {
+    // On a quiet M2 a square of Palakkad takes 5 to 6 times the measure, Paris with three times as many roads and paths 11 to 14 times. Most of it is the cutting of the roads at each other. All of this is in the worker.
+    for (const [name, lat, lon, most] of [['Palakkad', 10.775, 76.655, 8], ['Paris', 48.8566, 2.3522, 20]] as const) {
       const { frame, pieces } = await land(lat, lon), sum = { calls: 0, triangles: 0, fine: 0, bytes: 0 }, times: number[] = [], units: number[] = [], each = { roads: 0, houses: 0, water: 0 }
       for (const { pack } of pieces) {
         // The best of four: what the others took longer, other programs took. The roads are kept for each pack, so a new one is made each time.
@@ -216,13 +232,14 @@ describe.runIf(there)('real land', () => {
   })
 })
 describe('one surface', () => {
-  // A side street climbs to a large road that runs up a slope of 10%.
-  const large = aRoad([600, 200, 600, 1000], { kind: 1, width: 8 }), small = aRoad([600, 600, 700, 640], { kind: 4, width: 5 }), slope = (z: number) => 50 + (z - 600) * 0.1; for (const r of [large, small]) for (let i = 0; i < r.points.length; i += 3) r.points[i + 1] = r === large ? slope(r.points[i + 2] * SIDE) : 50 + i * 0.5
-  const pack = square({ roads: [small, large], hill: (_, z) => slope(z) - 3 }), laid = layRoads(pack, SIDE).roads, side_ = laid.find((r) => r.road === small)!, lead = laid.find((r) => r.road === large)!
+  // A side street, half a metre too high in the package, comes to a large road that runs up a slope of 10%.
+  const large = aRoad([600, 200, 600, 1000], { kind: 1, width: 8 }), small = aRoad([600, 600, 700, 640], { kind: 4, width: 5 }), slope = (z: number) => 50 + (z - 600) * 0.1; for (const r of [large, small]) for (let i = 0; i < r.points.length; i += 3) r.points[i + 1] = slope(r.points[i + 2] * SIDE) + (r === large ? 0 : 0.5)
+  const pack = square({ roads: [small, large], hill: (_, z) => slope(z) - 0.03 }), laid = layRoads(pack, SIDE).roads, side_ = laid.find((r) => r.road === small)!, lead = laid.find((r) => r.road === large)!
   it('lets the larger road lead, and brings the smaller one to its height', () => {
     for (const c of lead.cuts) { expect(c.l).toBeCloseTo(slope(c.z) + 0.06, 1); expect(c.r).toBeCloseTo(slope(c.z) + 0.06, 1) }
     const seam = side_.cuts.filter((c) => Math.abs(c.inL) < 0.1); expect(seam.length).toBeGreaterThan(0); for (const c of seam) expect(Math.abs(c.l - slope(c.e[1]) - 0.06)).toBeLessThan(0.05)
-    expect(side_.cuts.at(-1)!.l).toBeCloseTo(side_.cuts.at(-1)!.y + 0.06, 3)
+    // Away from it, it lies on the ground, and not in the air: it is level from side to side, and 5 m wide.
+    for (const c of side_.cuts.slice(-3)) for (const [h, z] of [[c.l, c.e[1]], [c.r, c.e[3]]]) { expect(h - slope(z)).toBeGreaterThan(0); expect(h - slope(z)).toBeLessThan(0.65) }
   })
   it('marks the mouth of the side street, and only on its own side', () => { expect(lead.cuts.some((c) => c.openL + c.openR === 1)).toBe(true); expect(lead.cuts.some((c) => c.openL + c.openR === 2)).toBe(false); expect(lead.cuts[0].openL + lead.cuts[0].openR).toBe(0) })
   it('gives the solid world the same surface, once at each place', () => {

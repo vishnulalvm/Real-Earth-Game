@@ -28,11 +28,12 @@ function mapTile() {
 /// Degrees of a corner of the public map tile that holds the square of the tests.
 export const spot = ([u, v]) => [lonAt((X >> 1) + u / 4096, 14), latAt((Y >> 1) + v / 4096, 14)]
 
+/// Here every gift waits for the owner, so that a test can look at it before and after. How it goes without the owner is in giving.auto.test.mjs.
 export function world(t, { gifts = {}, token = TOKEN, sources = {} } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'gifts-')), asked = { height: 0, picture: 0, map: 0, weather: 0 }, tiles = new Map(), once = (k, f) => { if (!tiles.has(k)) tiles.set(k, f()); return tiles.get(k) }
   const free = { heights: { quality: 30, read: async (r, z, x, y) => { asked.height++; return once(`h${z}/${x}/${y}`, () => heightTile(z, x, y)) } }, picture: { quality: 25, read: async (r, z, x, y) => { asked.picture++; return once(`p${z}/${x}/${y}`, () => pictureTile(z, x, y)) } }, map: { quality: 40, read: async (r, z, x, y) => { asked.map++; return x === X >> 1 && y === Y >> 1 ? mapTile() : null } }, ...sources }
   const weather = async ({ from, to }) => { asked.weather++; const time = []; for (let v = Math.floor(from / 36e5) * 36e5; v <= to + 36e5; v += 36e5) time.push(v); return { time, temperature: time.map(warm), humidity: time.map(() => 70), wind: time.map(() => 12) } }
-  return serve({ port: 0, root, sources: free, game: root, gifts: { token, weather, rate: { gifts: [1000, 1000], looks: [10000, 1000] }, ...gifts } }).then(s => {
+  return serve({ port: 0, root, sources: free, game: root, gifts: { token, weather, review: true, rate: { gifts: [1000, 1000], looks: [10000, 1000] }, ...gifts } }).then(s => {
     const at = `http://127.0.0.1:${s.port}`; t.after(async () => { await s.close(); rmSync(root, { recursive: true, force: true }) })
     const call = async (path, how = {}) => { const r = await fetch(at + path, how), type = r.headers.get('content-type') ?? ''; return { status: r.status, heads: r.headers, body: /json/.test(type) ? await r.json() : Buffer.from(await r.arrayBuffer()) } }
     return { s, root, at, asked, call, owner: { Authorization: `Bearer ${token}` },

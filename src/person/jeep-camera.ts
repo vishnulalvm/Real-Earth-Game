@@ -6,7 +6,7 @@ import type { Physics } from './physics'
 
 export type JeepView = 'behind' | 'driver'
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v), turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), glide = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
-export function createJeepCamera(camera: PerspectiveCamera, ground: Ground, physics: Physics, calm: boolean) {
+export function createJeepCamera(camera: PerspectiveCamera, ground: Ground, physics: Physics, calm: boolean, head: { x: number; y: number; z: number } = EYES) {
   const at = new Vector3(), look = { x: 0, y: 0, z: 0 }, from = new Vector3(), first = new Quaternion(), eyes = new Vector3(), e = new Euler(0, 0, 0, 'YXZ'), goal = new Vector3(), aim = new Quaternion()
   let view: JeepView = 'behind', yaw = 0, side = 0, wantSide = 0, tip = 0, wantTip = 0, far: number = EYE.far, wantFar: number = EYE.far, rest = 9, ahead = 0, high = 0, room = 1e9, t = 1, long = 1, nod = 0, bank = 0
   const fly = (seconds: number) => { from.copy(camera.position); first.copy(camera.quaternion); t = 0; long = calm ? 0.01 : seconds }
@@ -36,7 +36,7 @@ export function createJeepCamera(camera: PerspectiveCamera, ground: Ground, phys
         aim.setFromEuler(e.set(-Math.asin(clamp((goal.y - at.y) / Math.max(goal.distanceTo(at), 0.5), -1, 1)), -a, 0))
       } else {
         // The head does not nod as much as the jeep does.
-        e.setFromQuaternion(q, 'YXZ'); nod += (e.x - nod) * ease(10); bank += (e.z - bank) * ease(8); goal.set(EYES.x, EYES.y, EYES.z).applyQuaternion(q).add(place); aim.setFromEuler(e.set(nod * 0.75 - tip - 0.12, -(heading + side + clamp(turn(heading - yaw), -0.5, 0.5) * 0.25), bank * 0.5))
+        e.setFromQuaternion(q, 'YXZ'); nod += (e.x - nod) * ease(10); bank += (e.z - bank) * ease(8); goal.set(head.x, head.y, head.z).applyQuaternion(q).add(place); aim.setFromEuler(e.set(nod * 0.75 - tip - 0.12, -(heading + side + clamp(turn(heading - yaw), -0.5, 0.5) * 0.25), bank * 0.5))
       }
       if (t < 1) { t = Math.min(t + dt / long, 1); const k = glide(t); goal.lerpVectors(from, goal, k); aim.copy(first.clone().slerp(aim, k)) }
       camera.position.copy(goal); camera.quaternion.copy(aim); return view === 'behind' || t < 0.6

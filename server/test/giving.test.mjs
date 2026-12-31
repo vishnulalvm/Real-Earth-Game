@@ -89,7 +89,7 @@ test('far in the north, where squares are small, a gift is still cut 750 m outsi
 test('one more gift never makes the quality smaller', async () => { const { layer } = await import('../giving/quality.mjs'); for (let i = 0; i < 300; i++) { const v = k => (Math.sin(i * 12.9898 + k * 78.233) * 43758.5453 % 1 + 1) % 1, g = Array.from({ length: 5 }, (_, k) => ({ quality: 95 * v(k), trust: v(k + 9), share: v(k + 20) })); for (let n = 1; n <= 5; n++) assert(layer(30, g.slice(0, n)) >= layer(30, g.slice(0, n - 1))) } })
 test('the page comes with its own files only, and allows no others', async t => {
   const w = await world(t), p = await w.call('/give'), html = String(p.body), csp = p.heads.get('content-security-policy'); assert.equal(p.status, 200); assert.match(p.heads.get('content-type'), /text\/html/); assert.match(csp, /default-src 'none'.*script-src 'self'.*frame-ancestors 'none'/); assert(!/unsafe|http/.test(csp)); assert(!/ on[a-z]+=|<style|style=|<script(?![^>]* src="\/give\.js")/.test(html)); for (const m of html.matchAll(/<(?:script|link|img)[^>]+(?:src|href)="([^"]+)"/g)) assert.match(m[1], /^(\/give\.|data:)/)
-  for (const f of ['/give.js', '/give.css']) { const r = await w.call(f); assert.equal(r.status, 200); assert(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|@import|url\(/.test(String(r.body)), f) }
+  for (const f of ['/give.js', '/give-photo.js', '/give-place.js', '/give-cut.js', '/give-assets.js', '/give.css']) { const r = await w.call(f); assert.equal(r.status, 200); assert(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|@import|url\(/.test(String(r.body)), f) }
 })
 
 test('public services that do not answer make a gift doubtful, not impossible', async t => {

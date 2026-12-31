@@ -1,6 +1,6 @@
 /** Sky, light and weather around the person. Everything follows from the place, the moment and one object with the weather. */
 import { Color, DirectionalLight, Group, HemisphereLight, PCFShadowMap, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
-import { FRIENDLY, type Weather } from '../data/weather'
+import { FRIENDLY, snowLine, snowShare, type Weather } from '../data/weather'
 import type { Place } from '../world/geo'
 import type { Look } from '../world/parts'
 import { clearAir, dress, HIGH, readAir, sunColour, WIDE, type Dressed, type RGB } from './air'
@@ -43,6 +43,8 @@ export interface Sky {
   sun: DirectionalLight; fill: HemisphereLight
   dispose: () => void
 }
+/** Where the snow that fell during the visit lies, from so many cm at a height. */
+export const freshLine = (cm: number, height: number): number => cm < 0.05 ? Infinity : height + 150 - 850 * Math.min(1, Math.log(cm / 0.05) / Math.log(300))
 const light3 = (c: RGB) => c[0] * 0.25 + c[1] * 0.6 + c[2] * 0.15
 /** Where the light of a night without a moon comes from: high up, from the side, so that things still have a shape. */
 const STARLIGHT = new Vector3(0.35, 0.8, 0.45).normalize(), MOONLIGHT = new Color('#a9c3f0')
@@ -62,12 +64,12 @@ export function createSky({ scene, renderer, look, calm = false, covered = () =>
 
   const slow = createSlow(FRIENDLY), table = new Float32Array(WIDE * HIGH * 3), base = new Float32Array(WIDE * HIGH * 3), dressed: Dressed = { table, mean: [0.4, 0.5, 0.6] }
   const toSun = new Vector3(0, 1, 0), toMoon = new Vector3(0, -1, 0), toLight = new Vector3(0, 1, 0), shown = new Vector3(0, 0, 0), ahead = new Vector3(), right = new Vector3(), up = new Vector3(), spot = new Vector3(), UP = new Vector3(0, 1, 0), rainColour = new Color(), c: RGB = [0, 0, 0]
-  let own1 = 1, last = '', upWas = 9, starsAt = 0, first = true, fresh = true, wet = 0, storm = 0, n = skyNumbers(slow.now, 1)
+  let own1 = 1, last = '', upWas = 9, starsAt = 0, first = true, fresh = true, wet = 0, storm = 0, fallen = 0, lineAgain = 0, line = 0, lineThere = false, n = skyNumbers(slow.now, 1)
 
   const set = (weather: Weather, seconds = 20) => {
     // the first weather is there at once: nobody saw another one before
     const now = first || seconds <= 0
-    if ((slow.set(weather, now ? 0 : seconds) || first) && now) { wet = ramp(0, 2, weather.rain); storm = 0; fresh = true }
+    if ((slow.set(weather, now ? 0 : seconds) || first) && now) { wet = ramp(0, 2, weather.rain * (1 - snowShare(weather))); storm = 0; fresh = true; lineThere = false }
     first = false
   }
   const update: Sky['update'] = ({ camera, focus, place, at, dt }) => {
@@ -81,6 +83,12 @@ export function createSky({ scene, renderer, look, calm = false, covered = () =>
     const key = `${n.grey.toFixed(3)} ${n.dark.toFixed(3)} ${n.mist.toFixed(3)} ${n.hot.toFixed(3)} ${moon.toFixed(3)} ${space.toFixed(3)}`
     if (key !== last) { dress(base, upWas, n, moon, space, dressed); dome.air(table); last = key }
 
+    /* snow that lies. While it snows it gets more, about fifteen times as fast as in reality, or nobody would see it; in warm air it goes again */
+    fallen = clamp01(fallen / 35 + (dt / 35) * (n.snow * w.rain * 0.7 * 15) / 3600 - (dt / 35) * ramp(1, 8, w.temperature) * 0.05) * 35
+    if ((lineAgain -= dt) <= 0 || !lineThere) { lineAgain = 0.5; line = Math.min(snowLine(w, place.lat, at), freshLine(fallen, focus.y)) }
+    if (lineThere) look.snow.value += (line - look.snow.value) * (1 - Math.exp(-dt / 9)); else { look.snow.value = line; lineThere = true }
+    const white = clamp01((focus.y - look.snow.value + 150) / 300)
+
     /* light: from the sun, or at night from the moon and the stars. It changes over while neither of them shines */
     const strong = mix(n.sun, 3, space)
     if (deg > -3) toLight.copy(toSun); else toLight.copy(STARLIGHT).lerp(toMoon, ramp(0.03, 0.2, m.y) * ramp(0.05, 0.3, full)).normalize()
@@ -89,7 +97,7 @@ export function createSky({ scene, renderer, look, calm = false, covered = () =>
     if (deg > -3) { sunColour(s.y).forEach((v, k) => { c[k] = Math.max(v, 1e-4) ** 0.7 }); const most = Math.max(...c); sun.color.setRGB(mix(c[0] / most, 1, 0.12 + 0.8 * space), mix(c[1] / most, 1, 0.12 + 0.8 * space), mix(c[2] / most, 1, 0.12 + 0.8 * space)); sun.intensity = strong }
     else { sun.color.copy(MOONLIGHT); sun.intensity = dark * (0.12 * (1 - 0.6 * n.grey) + 0.62 * moon) }
     const mean = dressed.mean, l = light3(mean), most = Math.max(...mean), bright = flash.now()
-    fill.color.setRGB(mix(mean[0] / most, 1, 0.5), mix(mean[1] / most, 1, 0.5), mix(mean[2] / most, 1, 0.5)); fill.groundColor.setRGB(0.27, 0.27, 0.17).lerp(fill.color, 0.12 + 0.3 * n.grey)
+    fill.color.setRGB(mix(mean[0] / most, 1, 0.5), mix(mean[1] / most, 1, 0.5), mix(mean[2] / most, 1, 0.5)); fill.groundColor.setRGB(0.27, 0.27, 0.17).lerp(fill.color, Math.max(0.12 + 0.3 * n.grey, 0.72 * white))
     fill.intensity = mix(n.fill, 0.5, space) + 0.1 * moon + bright * 1.5 * (0.35 + n.night)
 
     /* the shadows go with the person, in steps of whole points of their map, so that their edges stand still */
@@ -115,8 +123,8 @@ export function createSky({ scene, renderer, look, calm = false, covered = () =>
 
     /* rain and lightning */
     storm += ((n.storm ? 1 : 0) - storm) * Math.min(1, dt / 4); flash.update(dt, storm * own1, camera.position, focus.y); u.uFlash.value = bright; u.uFlashAt.value.copy(flash.at)
-    rainColour.setRGB(mean[0], mean[1], mean[2]).multiplyScalar(1.25).addScalar(0.05 + 0.12 * l + 0.5 * bright)
-    rain.update({ camera, focus, dt, rain: own1 > 0.5 ? w.rain : 0, windX: n.windX, windZ: n.windZ, colour: rainColour, height: height ?? (() => focus.y), covered: covered(), pixels: renderer.domElement.height })
+    rainColour.setRGB(mean[0], mean[1], mean[2]).multiplyScalar(1.25).addScalar(0.05 + 0.12 * l + 0.5 * bright + n.snow * (0.05 + 0.1 * l))
+    rain.update({ camera, focus, dt, rain: own1 > 0.5 ? w.rain : 0, snow: n.snow, windX: n.windX, windZ: n.windZ, colour: rainColour, height: height ?? (() => focus.y), covered: covered(), pixels: renderer.domElement.height })
 
     /* what all others read. The haze has the colour of the sky low down where the camera looks, so far land goes over into it */
     camera.getWorldDirection(ahead); const flat = Math.hypot(ahead.x, ahead.z) * Math.hypot(s.x, s.z), side = flat < 1e-4 ? 0.5 : Math.acos(Math.min(1, Math.max(-1, (ahead.x * s.x + ahead.z * s.z) / flat))) / Math.PI
