@@ -65,11 +65,11 @@ export function createJeep({ scene, camera, ground, look, dom, calm, physics }: 
   let here = false, driving = false, lights = false, blink = 9, revs = 0.2, driver: ReturnType<typeof createDriver> | null = null, owed = 0, wheel = 0, want: Drive = NONE
   const keys = createKeys(dom, { active: () => driving, look: (dx, dy) => eye.turn(dx, dy), zoom: (by) => eye.zoom(by), view: () => jeep.nextView(), lights: () => { lights = !lights }, horn: (loud) => { for (const c of horns) c(loud) }, upright: () => jeep.upright() })
   const off = physics.every(() => { if (here) rules.tick(driving ? want : NONE, look.wet.value) })
-  const offShift = ground.onShift((x, z) => { rules.shift(x, z); place.x += x; place.z += z; shape.group.position.copy(place); dust.shift(x, z); eye.shift(x, z) })
+  const offShift = ground.onShift((x, z) => { rules.shift(x, z); place.x += x; place.z += z; shape.group.position.copy(place); shape.beam.position.copy(place); dust.shift(x, z); eye.shift(x, z) })
   // Better land came: it may be higher or lower now, so the jeep finds its feet again.
   const offPieces = ground.onPieces(() => { if (here && rules.asleep && !driving) rules.wake() })
   const turned = () => rules.wheels.map((w, i) => { const b = rules.wheelsBefore[i], k = physics.between; return { turn: b.turn + (w.turn - b.turn) * k, up: b.up + (w.up - b.up) * k } })
-  const pose = () => { place.lerpVectors(rules.before, rules.at, physics.between); q.slerpQuaternions(rules.qBefore, rules.q, physics.between); shape.group.position.copy(place); shape.group.quaternion.copy(q) }
+  const pose = () => { place.lerpVectors(rules.before, rules.at, physics.between); q.slerpQuaternions(rules.qBefore, rules.q, physics.between); shape.group.position.copy(place); shape.group.quaternion.copy(q); shape.beam.position.copy(place); shape.beam.quaternion.copy(q) }
 
   /** Dust from earth, spray from what is wet: the more the faster, and from the wheels at the back, where one sees it. */
   function throwUp(dt: number): void {
@@ -111,19 +111,18 @@ export function createJeep({ scene, camera, ground, look, dom, calm, physics }: 
     near(x, z) { if (!here) return false; const h = rules.heading(), dx = x - place.x, dz = z - place.z, long = Math.sin(h) * dx - Math.cos(h) * dz, half = SIZE.long / 2 - 0.7, a = Math.max(Math.abs(long) - half, 0), b = Math.cos(h) * dx + Math.sin(h) * dz; return Math.hypot(a, b) < 3 },
     update(dt) {
       dt = Math.min(Math.max(dt, 0), 0.1); want = driving ? keys.read() : NONE; dust.update(dt); if (!here) return
-      pose(); shape.group.visible = driving || camera.position.distanceToSquared(place) < 900 ** 2; if (!shape.group.visible) { shape.light.visible = false; return }
+      pose(); shape.group.visible = driving || camera.position.distanceToSquared(place) < 900 ** 2; if (!shape.group.visible) { shape.light.intensity = 0; return }
       const ease = (k: number) => 1 - Math.exp(-dt * k), night = look.night.value, list = turned(), roll = rules.speed * dt, locked = want.brake && driving; wheel += (rules.wheels[0].turn * 2.6 - wheel) * ease(14)
       shape.wheels(list, [roll, roll, locked ? 0 : roll, locked ? 0 : roll], wheel); throwUp(dt)
       blink += dt; const flash = blink > 0.25 && blink < 0.75 ? 1 : 0, l = shape.lamps; l.x += (Math.max(lights ? 1 : 0, flash) - l.x) * ease(22); l.y += ((rules.braking && driving ? 1 : lights ? 0.32 : 0) - l.y) * ease(26); l.z += (flash - l.z) * ease(18); l.w += ((lights ? night : 0) - l.w) * ease(8)
-      // By day one would not see its light, so it does not cost anything.
-      shape.light.visible = lights && night > 0.08; shape.light.intensity = 210 * l.x * Math.min(night * 1.4, 1)
-      const fast = Math.abs(rules.speed), gear = Math.max(GEARS.findIndex((g) => fast < g), 1), low = GEARS[gear - 1], goal = driving ? 0.2 + 0.72 * Math.min(Math.max((fast - low * 0.55) / (GEARS[gear] - low * 0.55), 0), 1) * (0.72 + 0.28 * Math.abs(rules.gas)) + 0.08 * Math.abs(rules.gas) : 0.2; revs += (goal - revs) * ease(goal < revs ? 7 : 4)
+      shape.light.intensity = night > 0.02 ? 230 * l.x * Math.min(night * 1.4, 1) : 0
+      const fast = Math.abs(rules.speed); shape.needle.value = Math.min(fast / 30, 1); const gear = Math.max(GEARS.findIndex((g) => fast < g), 1), low = GEARS[gear - 1], goal = driving ? 0.2 + 0.72 * Math.min(Math.max((fast - low * 0.55) / (GEARS[gear] - low * 0.55), 0), 1) * (0.72 + 0.28 * Math.abs(rules.gas)) + 0.08 * Math.abs(rules.gas) : 0.2; revs += (goal - revs) * ease(goal < revs ? 7 : 4)
       if (driving) { const seen = eye.update(place, q, rules.heading(), rules.speed, dt); shape.driver.visible = seen; if (seen) driver?.update(wheel) }
     },
     nextView() { if (driving) eye.next() }, zoom(by) { eye.zoom(by) }, face(degrees) { eye.face((degrees * Math.PI) / 180, rules.heading()) },
     onHorn(call) { horns.add(call); return () => { horns.delete(call) } },
     upright() { if (here) { rules.upright(); pose() } },
-    remove() { if (driving) { driving = false; keys.free() } here = false; lights = false; shape.group.visible = shape.light.visible = false; rules.away() },
+    remove() { if (driving) { driving = false; keys.free() } here = false; lights = false; shape.group.visible = false; shape.light.intensity = 0; rules.away() },
     dispose() { off(); offShift(); offPieces(); keys.dispose(); horns.clear(); driver?.dispose(); dust.dispose(); shape.dispose(); rules.dispose() },
   }
   return jeep

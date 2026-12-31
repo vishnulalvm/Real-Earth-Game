@@ -42,7 +42,7 @@ function make(pack: Pack, side: number): Lay {
   // --- what goes straight on in another piece of the same kind is one road
   const ends = new Map<number, { r: Laid; back: number; gx: number; gz: number }[]>(), mates = new Map<Laid, Laid[]>(), mate = (a: Laid, b: Laid) => { const l = mates.get(a); if (l) l.push(b); else mates.set(a, [b]) }
   for (const r of roads) for (const back of [0, 1]) { const c = r.cuts[back ? r.cuts.length - 1 : 0], g = back ? 1 : -1, k = Math.round(c.x * 10) * 65536 + Math.round(c.z * 10), e = { r, back, gx: c.gx * g, gz: c.gz * g }, list = ends.get(k); if (list) list.push(e); else ends.set(k, [e]) }
-  for (const list of ends.values()) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], b = list[j]; if (a.r !== b.r && a.r.road.kind === b.r.road.kind && a.gx * b.gx + a.gz * b.gz < -0.94) { mate(a.r, b.r); mate(b.r, a.r); if (list.length === 2 && Math.abs(a.r.w - b.r.w) < 0.1) a.r.goesOn[a.back] = b.r.goesOn[b.back] = true } }
+  for (const list of ends.values()) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], b = list[j]; if (a.r !== b.r && a.r.road.kind === b.r.road.kind && a.gx * b.gx + a.gz * b.gz < -0.94) { mate(a.r, b.r); mate(b.r, a.r); if (list.length === 2 && Math.abs(a.r.w - b.r.w) < 0.1 && a.gx * b.gx + a.gz * b.gz < -0.998) a.r.goesOn[a.back] = b.r.goesOn[b.back] = true } }
 
   // --- a grid of all pieces, each in every cell that it comes near to
   const cells = new Map<number, number[]>(), lines: { r: Laid; a: Cut; b: Cut; start: boolean; end: boolean }[] = []
@@ -136,19 +136,17 @@ function make(pack: Pack, side: number): Lay {
       }
       for (let i = 0; i < n; i++) if (k) s[i].r = s[i].y + LIFT + d[i]; else s[i].l = s[i].y + LIFT + d[i]
     }
-    if (!r.road.bridge) {
-      // The ground may reach over it in rare places: lift the edge that is nearer, and lead gently up to there.
-      const up = [new Float64Array(n), new Float64Array(n)], places = r.w > 2.6 ? [0, 0.25, 0.5, 0.75, 1] : r.w > 1 ? [0, 0.5, 1] : [0.5]
-      for (let i = 0; i < n; i++) { const p = s[i]; if (rim(p)) continue; for (const q of places) {
-        const miss = Math.min(ground(mix(p.e[0], p.e[2], q), mix(p.e[1], p.e[3], q)) + 0.035 - mix(p.l, p.r, q), 0.9); if (miss <= 0) continue
-        const a = fixed[0][i] === 1 ? 0 : 1 - q, b = fixed[1][i] === 1 ? 0 : q, both = a * a + b * b; if (both < 0.05) continue
-        up[0][i] = Math.max(up[0][i], Math.min(miss * 2, (miss * a) / both)); up[1][i] = Math.max(up[1][i], Math.min(miss * 2, (miss * b) / both))
-      } }
-      for (const k of [0, 1]) { const u = up[k], f = fixed[k]; for (let i = 1; i < n; i++) if (f[i] !== 1) u[i] = Math.max(u[i], u[i - 1] - (s[i].along - s[i - 1].along) * 0.05); for (let i = n - 2; i >= 0; i--) if (f[i] !== 1) u[i] = Math.max(u[i], u[i + 1] - (s[i + 1].along - s[i].along) * 0.05); 
-        // ... but not as a wall right beside the road that leads: from there it may rise by half a metre in one.
-        for (const back of [false, true]) { let far = 1e9; for (let j = 0; j < n; j++) { const i = back ? n - 1 - j : j; if (j) far += Math.abs(s[i].along - s[back ? i + 1 : i - 1].along); if (f[i] === 1) far = 0; u[i] = Math.min(u[i], far * 0.5) } }
-        for (let i = 0; i < n; i++) if (k) s[i].r += u[i]; else s[i].l += u[i] }
-    }
+    // The ground may reach over it in rare places (not over a bridge, which has none): lift the edge that is nearer, and lead gently up to there.
+    const up = [new Float64Array(n), new Float64Array(n)], places = r.w > 2.6 ? [0, 0.25, 0.5, 0.75, 1] : r.w > 1 ? [0, 0.5, 1] : [0.5]
+    for (let i = 0; i < n; i++) { const p = s[i]; if (rim(p) || r.road.bridge) continue; for (const q of places) {
+      const miss = Math.min(ground(mix(p.e[0], p.e[2], q), mix(p.e[1], p.e[3], q)) + 0.035 - mix(p.l, p.r, q), 3); if (miss <= 0) continue
+      const a = fixed[0][i] === 1 ? 0 : 1 - q, b = fixed[1][i] === 1 ? 0 : q, both = a * a + b * b; if (both < 0.05) continue
+      up[0][i] = Math.max(up[0][i], Math.min(miss * 2, (miss * a) / both)); up[1][i] = Math.max(up[1][i], Math.min(miss * 2, (miss * b) / both))
+    } }
+    for (const k of [0, 1]) { const u = up[k], f = fixed[k]; for (let i = 1; i < n; i++) if (f[i] !== 1) u[i] = Math.max(u[i], u[i - 1] - (s[i].along - s[i - 1].along) * 0.05); for (let i = n - 2; i >= 0; i--) if (f[i] !== 1) u[i] = Math.max(u[i], u[i + 1] - (s[i + 1].along - s[i].along) * 0.05); 
+      // ... but not as a wall right beside the road that leads: from there it may rise by 0.7 m in one metre.
+      for (const back of [false, true]) { let far = 1e9; for (let j = 0; j < n; j++) { const i = back ? n - 1 - j : j; if (j) far += Math.abs(s[i].along - s[back ? i + 1 : i - 1].along); if (f[i] === 1) far = 0; u[i] = Math.min(u[i], far * 0.7) } }
+      for (let i = 0; i < n; i++) if (k) s[i].r += u[i]; else s[i].l += u[i] }
     // Edges that wait in the corner of a bend have one height.
     for (const back of [false, true]) for (let j = 1; j < n; j++) { const i = back ? n - j : j, a = s[i - 1], b = s[i]; if (Math.abs(a.e[0] - b.e[0]) + Math.abs(a.e[1] - b.e[1]) < 1e-6) a.l = b.l = Math.max(a.l, b.l); if (Math.abs(a.e[2] - b.e[2]) + Math.abs(a.e[3] - b.e[3]) < 1e-6) a.r = b.r = Math.max(a.r, b.r) }
 

@@ -38,7 +38,8 @@ class Maker {
   quad(a: number, b: number, c: number, d: number) { this.i.push(a, b, c, c, b, d) }
   /** A round stem along `path`. The picture of the bark goes up and down again, so that it needs no repeating. */
   tube(path: V[], radii: number[], sides: number, cell: Cell, tone: (k: number) => Tone, every = 1) {
-    let before = -1
+    // the picture goes around forth and back: an odd number of sides would smear it where it turns
+    sides += sides & 1; let before = -1
     path.forEach((at, k) => {
       const dir = unit(add(path[Math.min(k + 1, path.length - 1)], path[Math.max(k - 1, 0)], -1)), side = unit(cross(dir, Math.abs(dir[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), other = cross(side, dir), start = this.p.length / 3
       const m = (k / every) % 2, v = m > 1 ? 2 - m : m
@@ -225,7 +226,7 @@ function tea(seed: number, fine: 0 | 1 | 2): Shape {
   let before = -1
   for (let i = 0; i <= cols; i++) {
     const x = (i / cols - 0.5) * TEA.long, start = m.p.length / 3, bump = fine ? 0.9 + 0.14 * Math.sin(i * 2.1 + seed) + r() * 0.06 : 1
-    ring.forEach(([z, y, light], k) => { const n: V = unit([0, 0.25 + y * y, z * 0.8]); m.point([x, y * TEA.high * (0.94 + 0.06 * bump) - (y ? 0 : 0.3), z * TEA.wide * 0.5 * bump], n, 'tea', i % 2 ? 1 : 0, k / (ring.length - 1), shade([1, 1.02, 0.9], light), y * 0.15) })
+    ring.forEach(([z, y, light], k) => { const n: V = unit([0, 0.25 + y * y, z * 0.8]); m.point([x, y * TEA.high * (0.94 + 0.06 * bump) - (y ? 0 : 0.3), z * TEA.wide * 0.5 * bump], n, 'tea', i % 2 ? 1 : 0, fine ? k % 2 : k / (ring.length - 1), shade([1, 1.02, 0.9], light), y * 0.15) })
     if (before >= 0) for (let k = 0; k < ring.length - 1; k++) m.quad(before + k, before + k + 1, start + k, start + k + 1)
     before = start
   }

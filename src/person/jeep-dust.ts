@@ -28,7 +28,7 @@ export function createDust(scene: Scene, look: Look) {
     /** One puff at a wheel. `hard`: 0..1. */
     puff(x: number, y: number, z: number, vx: number, vz: number, wet: boolean, hard: number) {
       const t = material.uniforms.time.value as number, r = Math.random, long = wet ? 0.35 + r() * 0.25 : 1.1 + hard * 1.3 + r() * 0.5, side = () => (r() - 0.5) * (wet ? 1.6 : 1.1)
-      place.setXYZW(next, x + side() * 0.12, y + 0.06, z + side() * 0.12, t); way.setXYZW(next, vx * (wet ? 0.45 : 0.22) + side(), wet ? 1.1 + hard * 1.6 * r() : 0.35 + 0.7 * hard * r(), vz * (wet ? 0.45 : 0.22) + side(), wet ? 0.1 + 0.2 * hard * r() : 0.4 + 0.75 * hard); kind.setXYZW(next, wet ? 1 : 0, long, r(), wet ? 0.28 : 0.1 + 0.16 * hard)
+      place.setXYZW(next, x + side() * 0.12, y + 0.06, z + side() * 0.12, t); way.setXYZW(next, vx * (wet ? 0.45 : 0.22) + side(), wet ? 1.1 + hard * 1.6 * r() : 0.35 + 0.7 * hard * r(), vz * (wet ? 0.45 : 0.22) + side(), wet ? 0.12 + 0.26 * hard * r() : 0.4 + 0.75 * hard); kind.setXYZW(next, wet ? 1 : 0, long, r(), wet ? 0.4 : 0.1 + 0.16 * hard)
       next = (next + 1) % MANY; last = Math.max(last, t + long); place.needsUpdate = way.needsUpdate = kind.needsUpdate = true
     },
     update(dt: number) { material.uniforms.time.value += dt; mesh.visible = (material.uniforms.time.value as number) < last },

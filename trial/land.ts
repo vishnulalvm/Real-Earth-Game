@@ -15,6 +15,7 @@ if (ask.has('posts')) drawers.posts = (data: Float32Array): Drawn => {
   for (let i = 0; i < data.length / 3; i++) group.setMatrixAt(i, m.makeTranslation(data[i * 3], data[i * 3 + 1] + 4, data[i * 3 + 2]))
   return { blocks: [group, ...Array<null>(15).fill(null)], born, dispose() { shape.dispose(); paint.dispose(); group.dispose() } }
 }
+for (const name of ask.get('without')?.split(',') ?? []) delete drawers[name]
 const land = createLand({ scene, look, place, server, ...(ask.has('posts') ? { makeWorker: () => new Worker(new URL('../tests/land.fake.worker.ts', import.meta.url), { type: 'module' }) } : {}) })
 const three = (key: string, or: number[]) => new THREE.Vector3(...((new RegExp(`${key}=(-?[\\d.]+),(-?[\\d.]+),(-?[\\d.]+)`).exec(location.hash)?.slice(1).map(Number) ?? or) as [number, number, number]))
 /** The person, and where the camera is and looks from there. */
@@ -52,6 +53,15 @@ const trial = {
     const before = memory(), near = land.trunks?.(walk.x, walk.z, 60) ?? [], outside = near.filter((t) => Math.hypot(t.x - walk.x, t.z - walk.z) > 61).length, off = near.filter((t) => land.height(t.x, t.z) === null).length
     renderer.setAnimationLoop(null); land.dispose(); renderer.render(scene, camera); await wait(200); const m = memory(); result = { before, left: { geometries: m.geometries, textures: m.textures, children: scene.children.length }, trunks: { near: near.length, outside, off } }; return result
   },
+  /** Every answer takes 1.5 s, and the person goes on at 60 m a second. */
+  async slow() { await fetch(`${server}/set?slow=1500`); const r = await trial.go(3000, 60); await fetch(`${server}/set?slow=0`); return r },
+  /** A second visit to the same place while the server is away: the squares that the browser kept must come. */
+  async again() {
+    await wait(5500); renderer.setAnimationLoop(null); land.dispose(); await fetch(`${server}/set?down=1`)
+    const next = createLand({ scene, look, place, server }), t = performance.now(), me = { ...at, dirX: 0, dirZ: -1, speed: 0 }; let ground = 0, near = 0
+    while (performance.now() - t < 25_000 && next.numbers()['land middle'] !== 72) { next.update(me, 0.016, camera.position); renderer.render(scene, camera); if (!ground && next.ready()) ground = Math.round(performance.now() - t); if (!near && next.nearReady() && next.progress().here === 9) near = Math.round(performance.now() - t); await wait(16) }
+    const away = { ground, near, took: Math.round(performance.now() - t), message: next.message(), ...next.numbers() }; await fetch(`${server}/set?down=0`); result = { away }; next.dispose(); return result
+  },
   /** Counts points of the picture that are magenta, that is, where nothing was drawn. */
   magenta() { const p = pixels(); let n = 0; for (let i = 0; i < p.length; i += 4) if (p[i] > 200 && p[i + 1] < 60 && p[i + 2] > 200) n++; result = { ...result, magenta: n }; return n },
   /** Stands in the middle of a square while the pretend server gets a better one: the ground must rise by 6 m, and softly. */
@@ -75,6 +85,8 @@ const trial = {
     // Just under the limit, then just over it: the same place to a millimetre.
     walk.x = 1999.9995; look_(); land.update(walk, 0, camera.position); look_(); const a = pixels(), m0 = moved; walk.x = 2000.0005; look_(); land.update(walk, 0, camera.position); look_(); const b = pixels(); let most = 0, other = 0
     for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d > most) most = d; if (d > 3) other++ }
+    // Where it differs, shown over the page.
+    const show = document.createElement('canvas'), w = show.width = renderer.domElement.width, h = show.height = renderer.domElement.height, pen = show.getContext('2d')!, d = pen.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = ((h - 1 - y) * w + x) * 4, q = (y * w + x) * 4; for (let c = 0; c < 3; c++) d.data[q + c] = Math.min(255, Math.abs(a[p + c] - b[p + c]) * 4); d.data[q + 3] = 255 } pen.putImageData(d, 0, 0); show.style.cssText = 'position:fixed;inset:0'; document.body.append(show)
     end(); renderer.setAnimationLoop(frame); result = { before, moved: moved - m0, most, other, of: a.length, x: walk.x }; return result
   },
 }

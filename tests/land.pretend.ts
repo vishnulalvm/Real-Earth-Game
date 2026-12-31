@@ -39,13 +39,13 @@ export function pretendServer(port: number) {
   let down = false, slow = 0, changes = 0; const better = new Map<string, [number, number]>(), asked = new Map<string, number>()
   return createServer(async (q, r) => {
     const url = new URL(q.url!, 'http://x'), p = url.pathname.split('/'), send = (status: number, type: string, body?: Uint8Array | string) => { r.writeHead(status, { 'content-type': type, 'access-control-allow-origin': '*' }); r.end(body) }
-    if (p[1] === 'set') { const s = url.searchParams; if (s.has('down')) down = s.get('down') === '1'; if (s.has('slow')) slow = Number(s.get('slow')); if (s.has('better')) better.set(s.get('better')!.replace(',', '/'), [2, ++changes]); return send(200, 'text/plain', 'ok') }
+    if (p[1] === 'set') { const s = url.searchParams; if (s.has('down')) down = s.get('down') === '1'; if (s.has('slow')) slow = Number(s.get('slow')); if (s.has('better')) { const k = s.get('better')!.replace(',', '/'); better.set(k, [(better.get(k)?.[0] ?? 1) + 1, ++changes]) }; return send(200, 'text/plain', 'ok') }
     if (p[1] === 'asked') return send(200, 'application/json', JSON.stringify([...asked]))
     if (down) return void r.destroy()
     if (slow) await new Promise((go) => { setTimeout(go, slow) })
     if (p[2] === 'changes') { const since = Number(url.searchParams.get('since')); return send(200, 'application/json', JSON.stringify({ now: changes, squares: [...better].filter(([, b]) => b[1] > since).map(([k, b]) => [...k.split('/').map(Number), b[0]]) })) }
     asked.set(url.pathname, (asked.get(url.pathname) ?? 0) + 1)
-    if (p[2] === 'square') { const [x, y] = [Number(p[4]), Number(p[5])], v = better.get(`${x}/${y}`)?.[0] ?? 1; if (url.searchParams.get('have') === String(v)) return send(204, 'text/plain'); return send(200, 'application/octet-stream', new Uint8Array(pretendPack(x, y, v, v > 1 ? 6 : 0, v > 1 ? 60 : 0))) }
+    if (p[2] === 'square') { const [x, y] = [Number(p[4]), Number(p[5])], v = better.get(`${x}/${y}`)?.[0] ?? 1; if (url.searchParams.get('have') === String(v)) return send(204, 'text/plain'); return send(200, 'application/octet-stream', new Uint8Array(pretendPack(x, y, v, 6 * (v - 1), v % 2 ? 0 : 60))) }
     if (p[2] === 'far') { const [z, x, y] = p.slice(4).map(Number), s = 2 ** (15 - z), at = (i: number) => (i + 0.5) / 256 * s; return send(200, 'image/png', png((i, j) => { const [u, v] = [x * s + at(i), y * s + at(j)]; if (p[3] === 'picture') return colour(u, v).map(dark); const h = Math.round((hill(u, v) + 32768) * 256); return [h >> 16, (h >> 8) & 255, h & 255] })) }
     send(404, 'application/json', '{"error":"There is nothing here."}')
   }).listen(port, '127.0.0.1')

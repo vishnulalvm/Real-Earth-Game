@@ -53,14 +53,15 @@ export function plantsOf(pack: Pack, side: number): PlantData {
     }
   })
   // too many: leave some out everywhere
-  const keep = Math.min(1, MOST / Math.max(1, px.length)) * 4294967296, who = px.flatMap((_, i) => (hash(tile, i, 8) < keep ? [i] : []))
+  const keep = Math.min(1, MOST / Math.max(1, px.length)) * 4294967296, all = px.flatMap((_, i) => (hash(tile, i, 8) < keep ? [i] : [])), small = (i: number) => LOW.has(FORMS[forms[i]].kind), who = [...all.filter((i) => !small(i)), ...all.filter(small)]
   const w = side / BLOCKS, blockAt = (x: number, z: number) => Math.min(BLOCKS - 1, (z / w) | 0) * BLOCKS + Math.min(BLOCKS - 1, (x / w) | 0), plants = rows(who.map((i) => blockAt(px[i], pz[i]))), form = new Uint8Array(who.length)
   who.forEach((i, k) => { const at = plants.at[k]; plants.place.set([px[i], py[i], pz[i], sizes[i]], at * 4); for (let q = 0; q < 4; q++) plants.more[at * 4 + q] = more[i * 4 + q]; form[at] = forms[i] })
+  const tall = new Uint32Array(BLOCKS * BLOCKS); who.forEach((i, k) => { if (!small(i)) { const b = blockAt(px[i], pz[i]); tall[b] = Math.max(tall[b], plants.at[k] - plants.starts[b] + 1) } })
   const trunks: number[] = [], trunkStarts = new Uint32Array(BLOCKS * BLOCKS + 1)
   for (let b = 0; b < BLOCKS * BLOCKS; b++) { for (let k = plants.starts[b]; k < plants.starts[b + 1]; k++) { const t = FORMS[form[k]].trunk; if (t) trunks.push(plants.place[k * 4], plants.place[k * 4 + 2], t * plants.place[k * 4 + 3]) } trunkStarts[b + 1] = trunks.length / 3 }
   const high = new Float32Array(BLOCKS * BLOCKS * 2), part = (n - 1) / BLOCKS
   for (let b = 0; b < BLOCKS * BLOCKS; b++) { let lo = 1e9, hi = -1e9; for (let j = 0; j <= part; j += 2) for (let i = 0; i <= part; i += 2) { const y = h[(Math.floor(b / BLOCKS) * part + j + 1) * (n + 2) + (b % BLOCKS) * part + i + 1]; if (y < lo) lo = y; if (y > hi) hi = y } high[b * 2] = lo; high[b * 2 + 1] = hi }
-  return { side, plants: { starts: plants.starts, place: plants.place, more: plants.more, form }, tea: teaOf(pack, side, mask, tile, region.name === 'hills'), fields: fields.carpets(mask), trunks: new Float32Array(trunks), trunkStarts, high }
+  return { side, plants: { starts: plants.starts, place: plants.place, more: plants.more, form }, tall, tea: teaOf(pack, side, mask, tile, region.name === 'hills'), fields: fields.carpets(mask), trunks: new Float32Array(trunks), trunkStarts, high }
 }
 
 /** Room for things that are sorted by block: `at` tells where each one goes. */

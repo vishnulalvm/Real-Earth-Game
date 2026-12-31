@@ -110,9 +110,9 @@ function start(): void {
   renderer.setAnimationLoop((t) => {
     const dt = Math.min(Math.max((t - last) / 1000, 0), 0.1); last = t; numbers.begin(); sizes.felt(dt)
     const now = visit ?? earth
-    if (now) { now.update(dt); live.heading(now.heading()); renderer.render(now.scene, now.camera) }
+    visit?.level(sizes.level()); if (now) { now.update(dt); live.heading(now.heading()); renderer.render(now.scene, now.camera) }
     // The veil closes while falling, and opens over the land.
-    open = visit ? Math.max(0, open - dt / 0.9) : open; const thick = visit ? open : (earth?.veil() ?? 0); veil.style.opacity = thick < 0.004 ? '0' : thick.toFixed(3)
+    open = visit ? Math.max(0, open - dt / 0.9) : open; const thick = visit ? Math.max(open, visit.veil()) : (earth?.veil() ?? 0); veil.style.opacity = thick < 0.004 ? '0' : thick.toFixed(3)
     numbers.end()
   })
   Object.assign(window, { page: { fly, back: act.earth, earth: () => earth, visit: () => visit, ui }, numbers: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }) })

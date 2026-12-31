@@ -55,7 +55,7 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
   const index = { near: new BufferAttribute(blockIndex(NEAR), 1), middle: new BufferAttribute(blockIndex(MIDDLE), 1) }, parts = farParts()
   const uv = { near: Array.from({ length: BLOCKS ** 2 }, (_, k) => new BufferAttribute(blockUv(NEAR, k % BLOCKS, Math.floor(k / BLOCKS), BLOCKS), 2)), middle: new BufferAttribute(blockUv(MIDDLE), 2), far: new BufferAttribute(farUv(), 2) }
   let work: { key: string; run: () => void }[] = [], next = 1, looked = -1, saved = 0, asking = 0, news = -1, seen = 0, seenBefore = 0, gone = false, why = '', now = performance.now()
-  const seams = new Set<string>(), holes = new Set<string>(), unasked = new Set<string>(), camera = new Vector3(), stop = new AbortController()
+  const seams = new Set<string>(), holes = new Set<string>(), unasked = new Set<string>(), camera = new Vector3(), view = new Vector3(), stop = new AbortController()
 
   // ---- putting land into the scene ----
   function geometry(shape: Shape, detail: Detail, k: number): BufferGeometry {
@@ -129,6 +129,8 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
       const draw = drawers[name]; if (!draw) continue
       try { const d = draw(data, look); const blocks = d.blocks.filter((b) => b !== null); d.born.value = before ? 1 : 0; s.drawn.push(d); if (before) s.group.add(...blocks); else s.waits.push(blocks) } catch (e) { console.error(`${name} on square ${s.x}/${s.y}:`, e) }
     }
+    // Now there are trunks: the physics looks again.
+    if (s.shown) for (const call of onPieces) call()
   }
 
   // ---- better land ----
@@ -211,7 +213,12 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
   function update(to: Walk, dt: number, eye: Vector3) {
     if (gone) return
     now = performance.now(); Object.assign(at, to); seenBefore = seen; seen = 0
-    if (Math.max(Math.abs(at.x), Math.abs(at.z)) > S.zero) shift()
+    view.copy(eye)
+    if (Math.max(Math.abs(at.x), Math.abs(at.z)) > S.zero) {
+      const { x, z } = at; shift()
+      // Whoever holds the camera may move it with the listeners or only later in this frame. Plants choose their detail by it, so it has to be right now, or they all change for one frame.
+      if (eye.x === view.x && eye.z === view.z) { view.x += at.x - x; view.z += at.z - z } else view.copy(eye)
+    }
     if (now - looked > 100) { looked = now; wanted() }
     // At most so many milliseconds, but always one thing, or a slow computer would never get on.
     while (work.length) { work.shift()!.run(); if (performance.now() - now > S.slice) break }
@@ -229,7 +236,7 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
     for (const s of spots.values()) {
       if (s.melt) melting(s, s.melt, dt)
       const w = s.waits[0], b = w?.shift(); if (b) s.group.add(b); else if (w) s.waits.shift()
-      if (s.drawn.length) { camera.set(eye.x - s.group.position.x, eye.y, eye.z - s.group.position.z); for (const d of s.drawn) { if (d.born.value < 1) d.born.value = Math.min(1, d.born.value + dt / S.grow); d.update?.(camera) } }
+      if (s.drawn.length) { camera.set(view.x - s.group.position.x, view.y, view.z - s.group.position.z); for (const d of s.drawn) { if (d.born.value < 1) d.born.value = Math.min(1, d.born.value + dt / S.grow); d.update?.(camera) } }
     }
     if (now - asking > S.news * 1000) void askNews()
     if (now - saved > 5000) { saved = now; void kept.save() }

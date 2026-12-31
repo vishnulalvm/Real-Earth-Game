@@ -11,6 +11,8 @@ export interface Own {
   /** Metres up to which plants are drawn with all leaves, and with fewer leaves. Beyond that stand their pictures. */
   uFine: { value: number }
   uNear: { value: number }
+  /** Far away, plants that look smaller than this (their half size by their distance) are left out. */
+  uSmall: { value: number }
 }
 /** Soft edges by the samples of a pixel. The canvas itself must stay opaque, or the page behind it would shine through at the edges of the leaves. */
 const SOFT = { alphaToCoverage: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: ZeroFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor } as const
@@ -87,7 +89,7 @@ const LEAVES = /* glsl */`
 
 /** `detail` 2: all leaves, 1: fewer, 0: only the body of a row of tea. `rows`: tea, which follows the slope. */
 export function plantMaterial(look: Look, own: Own, detail: 0 | 1 | 2, rows = false): MeshLambertMaterial {
-  const m = new MeshLambertMaterial({ map: leafPicture(), side: DoubleSide, alphaTest: 0.4, ...SOFT }), extra: Uniforms = { ...shared(look), ...own, uFar: { value: 480 } }
+  const m = new MeshLambertMaterial({ map: leafPicture(), side: DoubleSide, alphaTest: 0.4, ...SOFT }), extra: Uniforms = { ...shared(look), ...own, uFar: { value: 400 } }
   m.defines = { DETAIL: detail, ...(rows ? { ROWS: 1 } : {}) }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, extra)
@@ -99,7 +101,7 @@ export function plantMaterial(look: Look, own: Own, detail: 0 | 1 | 2, rows = fa
 }
 /** The shadow of a plant. */
 export function plantShadow(look: Look, own: Own, detail: 0 | 1 | 2, rows = false): MeshDepthMaterial {
-  const m = new MeshDepthMaterial({ map: leafPicture(), side: DoubleSide, alphaTest: 0.5 }), extra: Uniforms = { ...shared(look), ...own, uFar: { value: 480 } }
+  const m = new MeshDepthMaterial({ map: leafPicture(), side: DoubleSide, alphaTest: 0.5 }), extra: Uniforms = { ...shared(look), ...own, uFar: { value: 400 } }
   m.defines = { DETAIL: detail, CASTS: 1, ...(rows ? { ROWS: 1 } : {}) }
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, extra); s.vertexShader = change(s.vertexShader, { common: `#include <common>\nuniform float uFar;\n${PLANT}`, begin_vertex: PLANT_AT }) }
   m.customProgramCacheKey = () => `plant shadow ${detail} ${rows}`
@@ -115,7 +117,7 @@ export function farMaterial(look: Look, own: Own, picture: Texture, across: numb
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, extra)
     s.vertexShader = change(s.vertexShader, {
-      common: `#include <common>\nattribute vec4 aPlace, aMore; attribute float aForm; uniform vec4 uForms[${forms.length}];\nvarying vec3 vTint, vRight, vUp, vTo; varying vec2 vCut, vAt; varying vec4 vUvs; varying float vMix;\n${HEAD}`,
+      common: `#include <common>\nattribute vec4 aPlace, aMore; attribute float aForm; uniform float uSmall; uniform vec4 uForms[${forms.length}];\nvarying vec3 vTint, vRight, vUp, vTo; varying vec2 vCut, vAt; varying vec4 vUvs; varying float vMix;\n${HEAD}`,
       begin_vertex: /* glsl */`
         float own = fract(aMore.x * 7.31 + aMore.y * 3.77 + aMore.z * 5.13), grown = rise((modelMatrix * vec4(aPlace.xyz, 1.)).xz, own), away = distance(uEye, aPlace.xyz);
         vec4 form = uForms[int(aForm + .5)]; float size = aPlace.w * grown;
@@ -123,7 +125,7 @@ export function farMaterial(look: Look, own: Own, picture: Texture, across: numb
         float mirror = own > .5 ? 1. : -1., view = clamp(asin(clamp(to.y, 0., 1.)) / ${VIEW_STEP}, 0., ${VIEWS - 1}.), first = min(floor(view), ${VIEWS - 2}.); vMix = view - first;
         vec2 q = position.xy, cell = q * .47 + .5; cell.x = (cell.x - .5) * mirror + .5; float at = form.z + first;
         vUvs = vec4(mod(at, ${across}.) + cell.x, floor(at / ${across}.) + cell.y, mod(at + 1., ${across}.) + cell.x, floor((at + 1.) / ${across}.) + cell.y) / ${across}.;
-        vCut = vec2(1. - smoothstep(uNear - 12., uNear, away), 1.); vAt = q; vRight = right; vUp = up; vTo = to;
+        vCut = vec2(1. - smoothstep(uNear - 12., uNear, away), smoothstep(uSmall, uSmall * 1.35, form.y * size / away)); vAt = q; vRight = right; vUp = up; vTo = to;
         vTint = mix(vec3(.84, 1., .95), vec3(1.2, 1.03, .8), aMore.y) * mix(.76, 1.2, aMore.z);
         vec3 transformed = middle + (right * q.x * mix(.86, 1.16, aMore.w) + up * q.y) * form.y * size;
         if (vCut.x >= vCut.y || grown <= 0.) transformed = vec3(0., -1e4, 0.);`,
@@ -131,7 +133,7 @@ export function farMaterial(look: Look, own: Own, picture: Texture, across: numb
     s.fragmentShader = change(s.fragmentShader, {
       common: `#include <common>\nvarying vec3 vTint, vRight, vUp, vTo; varying vec2 vCut, vAt; varying vec4 vUvs; varying float vMix; uniform sampler2D uPicture;\n#define leafy 1.\n${FRAGMENT}`,
       map_fragment: /* glsl */`
-        { float g = grain(); if (g < vCut.x) discard; }
+        { float g = grain(); if (g < vCut.x || g >= vCut.y) discard; }
         vec4 seen = mix(texture2D(uPicture, vUvs.xy), texture2D(uPicture, vUvs.zw), vMix); vec2 px = vUvs.xy * 2048.; float level = max(0., .5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
         vec3 leaf = seen.rgb / max(seen.a, .05); diffuseColor.rgb *= leaf * leaf * vTint * .86; diffuseColor.a = min(1., seen.a * (1. + level * .22));`,
       normal_fragment_begin: NORMAL('mat3(viewMatrix) * (vRight * vAt.x + vUp * vAt.y + vTo * sqrt(max(.06, 1. - dot(vAt, vAt))) + vec3(0., .3, 0.))'),
@@ -178,10 +180,10 @@ export interface GrassOwn {
   /** How far zero has moved, so that the wind goes on without a jump. */
   uMoved: { value: number[] }
 }
-/** Blades around the person. Near each other they stand up, far away they sink into the ground, so nobody sees where they end. */
-export function grassMaterial(look: Look, own: GrassOwn, from: number, to: number, cell: number): MeshLambertMaterial {
+/** Blades around the person. `reach`: metres from where and up to where they stand. At the far end they sink into the ground, so nobody sees where they end. */
+export function grassMaterial(look: Look, own: GrassOwn, reach: { value: number[] }): MeshLambertMaterial {
   const m = new MeshLambertMaterial({ side: DoubleSide }); own.uFeet.value[3] ??= 0
-  const extra: Uniforms = { ...shared(look), ...own, uBorn: { value: 1 }, uFine: { value: 0 }, uNear: { value: 0 }, uEye: { value: [0, 0, 0] }, uReach: { value: [from, to] }, uCell: { value: cell } }
+  const extra: Uniforms = { ...shared(look), ...own, uBorn: { value: 1 }, uFine: { value: 0 }, uNear: { value: 0 }, uEye: { value: [0, 0, 0] }, uReach: reach }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, extra)
     s.vertexShader = change(s.vertexShader, {

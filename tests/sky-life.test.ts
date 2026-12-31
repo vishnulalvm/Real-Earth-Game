@@ -31,6 +31,10 @@ test('in half an hour of a fine day flocks of 5 to 12 come and go, with pauses, 
 test('when a storm comes they all leave within some seconds, and none comes back in it', () => {
   const w = world(); w.life.fly(); w.run(30, FINE, 0.6); expect(w.life.count.flock).toBeGreaterThan(4); w.run(8, STORM, 0.6); expect(w.life.count).toEqual({ flock: 0, kites: 0, flies: 0 }); expect(w.of('birds').visible).toBe(false); w.run(400, STORM, 0.6, () => expect(w.life.count.flock).toBe(0))
 })
+test('they fade in and out, and never just vanish', () => {
+  const w = world(), shown = () => ((w.of('birds').geometry.getAttribute('beat') as InstancedBufferAttribute).array as Float32Array)[2]!; w.life.fly(); let last = 0
+  const soft = () => { const now = w.life.count.flock ? shown() : 0; expect(Math.abs(now - last)).toBeLessThan(0.03); last = now } ; w.run(10, FINE, 0.6, soft); expect(last).toBe(1); w.run(10, FINE, -0.4, soft); expect(last).toBe(0)
+})
 test('calm: no flock at all', () => { const w = world({ calm: true }); w.run(900, FINE, 0.6, () => expect(w.life.count.flock).toBe(0)) })
 test('fireflies stay within 25 m of the person, low over the ground, also when the person walks on', () => {
   const w = world(), near = () => { const s = w.places('fireflies'); for (let i = 0; i < s.length; i += 4) { expect(Math.hypot(s[i]! - w.focus.x, s[i + 2]! - w.focus.z)).toBeLessThan(26.5); const up = s[i + 1]! - (100 + s[i]! * 0.01); expect(up).toBeGreaterThan(0.4); expect(up).toBeLessThan(1.7) } }

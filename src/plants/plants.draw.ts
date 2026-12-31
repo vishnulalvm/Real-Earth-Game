@@ -2,17 +2,18 @@
  * Puts the plants of one square into the scene. Every plant is drawn in one of three ways, by its distance: with all leaves, with fewer leaves, or as a
  * small picture that turns to the camera. The pictures of a block are one draw call and never change. The near ones are gathered anew when the camera has moved a few metres.
  */
-import { Box3, BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3, type Material } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, Frustum, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, Sphere, Vector3, type Camera, type Material } from 'three'
 import type { Drawn, Look } from '../world/parts'
 import { BLOCKS, type PlantData, type Rows } from './data'
 import { teaShape } from './shapes'
+import { plantAmount } from './amount'
 import { trunksNear, type Trunk } from './trunks'
 import { ACROSS, farPicture, formShape, geometryOf, SIZES, takePictures } from './far'
 import { farMaterial, fieldMaterial, plantMaterial, plantShadow, type Own } from './materials'
 
 /** Metres: all leaves up to FINE, fewer leaves up to NEAR (less where very many plants stand). Tea is low, so it changes earlier. */
 export const FINE = 44, NEAR = 110
-const TEA_FINE = 26, TEA_NEAR = 70, STEP = 4, MOST = 520
+const TEA_FINE = 26, TEA_NEAR = 70, STEP = 4, MOST = 400, SHADOW = 84, TEA_FAR = 400
 
 const QUAD = new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3), QUAD_INDEX = new BufferAttribute(new Uint16Array([0, 1, 2, 2, 1, 3]), 1), QUAD_NORMAL = new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3)
 let teas: BufferGeometry[] | null = null
@@ -29,9 +30,12 @@ function many(shape: BufferGeometry, place: Float32Array, more: Uint8Array): Ins
 /** The near plants of one form: the same two lists are filled again and again, and grow only when they are too short. */
 class Pool {
   mesh: Mesh<InstancedBufferGeometry>; count = 0; room = 24
+  /** Those that the camera sees stand first in the list. The others are only there for their shadows. */
+  seen = 0
   private place = new Float32Array(this.room * 4); private more = new Uint8Array(this.room * 4)
   constructor(private shape: BufferGeometry, material: Material, shadow: Material | null) {
-    this.mesh = new Mesh(many(shape, this.place, this.more), material); this.mesh.frustumCulled = false; this.mesh.castShadow = !!shadow; this.mesh.receiveShadow = true; if (shadow) this.mesh.customDepthMaterial = shadow
+    this.mesh = new Mesh(many(shape, this.place, this.more), material); this.mesh.frustumCulled = false; this.mesh.castShadow = !!shadow; this.mesh.receiveShadow = true; if (!shadow) return
+    this.mesh.customDepthMaterial = shadow; this.mesh.onBeforeShadow = () => { this.mesh.geometry.instanceCount = this.count }; this.mesh.onBeforeRender = this.mesh.onAfterShadow = () => { this.mesh.geometry.instanceCount = this.seen }
   }
   add(rows: Rows, i: number) {
     if (this.count === this.room) {
@@ -41,7 +45,7 @@ class Pool {
     const k = this.count++ * 4, a = i * 4; for (let q = 0; q < 4; q++) { this.place[k + q] = rows.place[a + q]; this.more[k + q] = rows.more[a + q] }
   }
   show() {
-    const g = this.mesh.geometry; g.instanceCount = this.count; this.mesh.visible = this.count > 0; if (!this.count) return
+    const g = this.mesh.geometry; g.instanceCount = this.seen; this.mesh.visible = this.count > 0; if (!this.count) return
     for (const name of ['aPlace', 'aMore']) { const a = g.getAttribute(name) as InstancedBufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, this.count * 4); a.needsUpdate = true }
   }
 }
@@ -50,26 +54,26 @@ class Pool {
 export interface PlantsDrawn extends Drawn { trunks: (x: number, z: number, r: number) => Trunk[] }
 
 export function draw(data: PlantData, look: Look): PlantsDrawn {
-  const born = { value: 1 }, eye = new Vector3(0, 1e6, 0), own: Own = { uEye: { value: eye }, uBorn: born, uFine: { value: FINE }, uNear: { value: NEAR } }, ownTea: Own = { ...own, uFine: { value: TEA_FINE }, uNear: { value: TEA_NEAR } }
+  const born = { value: 1 }, eye = new Vector3(0, 1e6, 0), own: Own = { uEye: { value: eye }, uBorn: born, uFine: { value: FINE }, uNear: { value: NEAR }, uSmall: { value: 0.0032 } }, ownTea: Own = { ...own, uFine: { value: TEA_FINE }, uNear: { value: TEA_NEAR } }
   const { plants, tea, fields, side } = data, w = side / BLOCKS, materials: Material[] = [], own_: BufferGeometry[] = [], keep = <M extends Material>(m: M): M => { materials.push(m); return m }
   const forms = new Set(plants.form), far = plants.form.length ? keep(farMaterial(look, own, farPicture().texture, ACROSS, SIZES)) : null, body = tea.more.length ? keep(plantMaterial(look, ownTea, 0, true)) : null, bodyShadow = body ? keep(plantShadow(look, ownTea, 0, true)) : null, field = fields.some(Boolean) ? keep(fieldMaterial(look, own)) : null
   let waiting = forms.size > 0
-  const low: (Object3DWithReach)[] = []
+  const low: Low[] = [], distant: { geometry: InstancedBufferGeometry; tall: number; all: number; x: number; y: number; z: number }[] = []
   const blocks = Array.from({ length: BLOCKS * BLOCKS }, (_, b): Group | null => {
     const group = new Group(), x = (b % BLOCKS) * w, z = Math.floor(b / BLOCKS) * w, [lo, hi] = [data.high[b * 2], data.high[b * 2 + 1]], bounds = (g: BufferGeometry, over: number) => { g.boundingBox = new Box3(new Vector3(x - 8, lo - 1, z - 8), new Vector3(x + w + 8, hi + over, z + w + 8)); g.boundingSphere = g.boundingBox.getBoundingSphere(new Sphere()) }
     const [a, e] = [plants.starts[b], plants.starts[b + 1]]
     if (e > a && far) {
       const g = new InstancedBufferGeometry(); g.setAttribute('position', QUAD); g.setAttribute('normal', QUAD_NORMAL); g.setIndex(QUAD_INDEX); g.instanceCount = e - a
       g.setAttribute('aPlace', new InstancedBufferAttribute(plants.place.subarray(a * 4, e * 4), 4)); g.setAttribute('aMore', new InstancedBufferAttribute(plants.more.subarray(a * 4, e * 4), 4, true)); g.setAttribute('aForm', new InstancedBufferAttribute(plants.form.subarray(a, e), 1)); bounds(g, 18)
-      const m = new Mesh(g, far); m.receiveShadow = true; own_.push(g); group.add(m)
-      m.onBeforeRender = (renderer) => { if (waiting) { waiting = false; takePictures(renderer, forms) } }
+      const m = new Mesh(g, far); m.receiveShadow = true; own_.push(g); group.add(m); distant.push({ geometry: g, tall: data.tall[b], all: e - a, x: x + w / 2, y: (lo + hi) / 2, z: z + w / 2 })
+      m.onBeforeRender = (renderer, _scene, camera) => { if ('isPerspectiveCamera' in camera) view = camera; if (waiting) { waiting = false; takePictures(renderer, forms) } }
     }
     const [c, d] = [tea.starts[b], tea.starts[b + 1]]
-    if (d > c && body) { const g = many(teaForms()[0], tea.place.subarray(c * 4, d * 4), tea.more.subarray(c * 4, d * 4)); bounds(g, 2); const m = new Mesh(g, body); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = bodyShadow!; own_.push(g); group.add(m); low.push({ mesh: m, x: x + w / 2, z: z + w / 2, y: (lo + hi) / 2 }) }
+    if (d > c && body) { const g = many(teaForms()[0], tea.place.subarray(c * 4, d * 4), tea.more.subarray(c * 4, d * 4)); bounds(g, 2); const m = new Mesh(g, body); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = bodyShadow!; own_.push(g); group.add(m); low.push({ mesh: m, tea: true, x: x + w / 2, z: z + w / 2, y: (lo + hi) / 2 }) }
     const f = fields[b]
     if (f && field) {
       const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(f.position, 3)); g.setAttribute('normal', new BufferAttribute(f.normal, 4, true)); g.setAttribute('aField', new BufferAttribute(f.field, 4, true)); g.setAttribute('aLift', new BufferAttribute(f.lift, 4, true)); g.setIndex(new BufferAttribute(f.index, 1)); bounds(g, 2)
-      const m = new Mesh(g, field); m.receiveShadow = true; own_.push(g); group.add(m); low.push({ mesh: m, x: x + w / 2, z: z + w / 2, y: (lo + hi) / 2 })
+      const m = new Mesh(g, field); m.receiveShadow = true; own_.push(g); group.add(m); low.push({ mesh: m, tea: false, x: x + w / 2, z: z + w / 2, y: (lo + hi) / 2 })
     }
     return group.children.length ? group : null
   })
@@ -94,26 +98,42 @@ export function draw(data: PlantData, look: Look): PlantsDrawn {
       const d = Math.hypot(rows.place[k * 4] - eye.x, rows.place[k * 4 + 1] - eye.y, rows.place[k * 4 + 2] - eye.z); if (d < to) each(k, d)
     }
   }
+  // what is behind the camera is left out, with a wide border, so that the lists last for a small turn
+  const sight = new Frustum(), turned = new Matrix4(), ball = new Sphere(), ahead = new Vector3(0, 0, 1), before = new Vector3()
+  const sees = (rows: Rows, i: number, d: number, middle: number, r: number) => { if (!view) return true; const k = i * 4, size = rows.place[k + 3]; ball.center.set(rows.place[k], rows.place[k + 1] + middle * size, rows.place[k + 2]); ball.radius = r * size + d * 0.14 + STEP; return sight.intersectsSphere(ball) }
   const gather = () => {
-    for (const p of pools.values()) p.count = 0
-    let count = 0
-    reach(plants, NEAR + STEP, (i, d) => { const f = plants.form[i]; if (d < FINE + STEP) pool(f, true).add(plants, i); pool(f, false).add(plants, i); count++ })
-    reach(tea, TEA_NEAR + STEP, (i, d) => { if (d < TEA_FINE + STEP) pool('tea', true).add(tea, i); if (d > TEA_FINE - 7 - STEP) pool('tea', false).add(tea, i) })
+    if (view) { turned.copy(view.matrixWorld).setPosition(eye).invert().premultiply(view.projectionMatrix); sight.setFromProjectionMatrix(turned) }
+    for (const p of pools.values()) p.count = p.seen = 0
+    let count = 0; const fine = own.uFine.value + STEP, to = Math.max(want, own.uNear.value) + STEP, shades: number[] = []
+    reach(plants, NEAR + STEP, (i, d) => {
+      count++; if (d > to) return
+      const f = plants.form[i], s = SIZES[f]
+      if (sees(plants, i, d, s.x || 6, s.y || 9)) { if (d < fine) pool(f, true).add(plants, i); pool(f, false).add(plants, i) } else if (d < SHADOW * crowd) shades.push(i)
+    })
+    reach(tea, ownTea.uNear.value + STEP, (i, d) => { if (!sees(tea, i, d, 0.5, 3.4)) return; if (d < ownTea.uFine.value + STEP) pool('tea', true).add(tea, i); if (d > ownTea.uFine.value - 7 - STEP) pool('tea', false).add(tea, i) })
+    for (const p of pools.values()) p.seen = p.count
+    for (const i of shades) pool(plants.form[i], false).add(plants, i)
     for (const p of pools.values()) p.show()
     // in a thick forest the pictures begin nearer: there one never sees far anyway
-    want = count > MOST ? Math.max(62, NEAR * Math.sqrt(MOST / count)) : NEAR
+    crowd = count > MOST ? Math.max(0.56, Math.sqrt(MOST / count)) : 1
     const at = Math.min(BLOCKS - 1, Math.max(0, Math.floor(eye.z / w))) * BLOCKS + Math.min(BLOCKS - 1, Math.max(0, Math.floor(eye.x / w))), home = blocks[at] ?? blocks.find(Boolean); if (home && near.parent !== home) home.add(near)
   }
-  let want = NEAR
+  let view: Camera | null = null, gathered = 0, crowd = 1, want = NEAR, amount = -1
   return {
     blocks, born, trunks: (x, z, r) => trunksNear(data, x, z, r),
     update: (camera) => {
       eye.copy(camera)
-      if (eye.distanceToSquared(last) > STEP * STEP) { last.copy(eye); gather() }
+      // the borders between the forms move slowly, so that a change of the amount or of the crowd is not seen
+      if (amount < 0) amount = plantAmount.value
+      amount += Math.min(0.01, Math.max(-0.01, plantAmount.value - amount)); const less = 0.42 + 0.58 * amount; want = Math.max(40, NEAR * crowd * less)
+      own.uFine.value = FINE * less * Math.min(1, crowd * 1.15); own.uSmall.value = 0.0062 - 0.003 * amount; ownTea.uFine.value = TEA_FINE * less; ownTea.uNear.value = TEA_NEAR * less
+      if (view) ahead.setFromMatrixColumn(view.matrixWorld, 2)
+      if (eye.distanceToSquared(last) > STEP * STEP || ahead.dot(before) < 0.9976 || Math.abs(own.uNear.value - gathered) > STEP) { last.copy(eye); before.copy(ahead); gathered = own.uNear.value; gather() }
       own.uNear.value += (want - own.uNear.value) * 0.06
-      for (const l of low) l.mesh.visible = Math.hypot(l.x - eye.x, l.z - eye.z, l.y - eye.y) < 480 + w * 0.72
+      for (const f of distant) { const d = Math.max(0, Math.hypot(f.x - eye.x, f.z - eye.z, f.y - eye.y) - w * 0.72); f.geometry.instanceCount = 2.2 / Math.max(d, 1) < own.uSmall.value ? f.tall : f.all }
+      for (const l of low) l.mesh.visible = Math.hypot(l.x - eye.x, l.z - eye.z, l.y - eye.y) < (l.tea ? TEA_FAR : 480) + w * 0.72
     },
     dispose: () => { for (const g of own_) g.dispose(); for (const p of pools.values()) p.mesh.geometry.dispose(); for (const m of materials) m.dispose(); for (const b of blocks) b?.removeFromParent() },
   }
 }
-interface Object3DWithReach { mesh: Mesh; x: number; y: number; z: number }
+interface Low { mesh: Mesh; tea: boolean; x: number; y: number; z: number }

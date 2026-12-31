@@ -1,8 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { PerspectiveCamera, Scene, Vector3, type InstancedBufferGeometry, type Mesh } from 'three'
 import { describe, expect, it } from 'vitest'
 import { COVER, readPack, type Pack } from '../src/data/pack'
 import { tileOf } from '../src/world/geo'
+import { makeLook } from '../src/world/look'
+import type { Ground } from '../src/world/parts'
+import { createGrass } from '../src/plants/grass'
+import { hash } from '../src/plants/random'
 import { build } from '../src/plants/plants.build'
 import { MOST } from '../src/plants/where'
 import { regionOf } from '../src/plants/regions'
@@ -47,6 +52,9 @@ function wrong(pack: Pack, side: number, place: Float32Array): { road: number; h
   return out
 }
 
+/** A piece of calculation that takes about 20 ms on a quiet M2. What a square costs is told by this measure, since other programs slow both down alike. */
+function measure(): number { const t = performance.now(); let s = 0; const m = new Map<number, number>(), f = new Float32Array(4096); for (let i = 0; i < 1_500_000; i++) { const h = hash(i, 7, i >> 3); f[h & 4095] += Math.sqrt(h & 1023); if (!(i & 15)) m.set(h & 65535, i) } for (const v of f) s += v; return s + m.size > 0 ? performance.now() - t : 0 }
+
 describe('shapes', () => {
   it('have sound numbers and few enough triangles', () => {
     for (const f of FORMS) {
@@ -79,12 +87,13 @@ describe('what grows where', () => {
   })
   it('leaves roads, houses and water free', () => { const p = madeUp(10.77, 76.74, COVER.palms), d = build(p, 1200).data; expect(wrong(p, 1200, d.plants.place)).toEqual({ road: 0, house: 0, water: 0 }) })
   it.skipIf(nine.length < 9)('leaves roads, houses and water free in nine true squares, and is quick', () => {
-    const side = nine[4].side, times: number[] = []; let plants = 0, beyond = 0
-    const all = nine.map((p) => { p.roads(); p.houses(); p.waters(); const t = performance.now(), d = build(p, side).data; times.push(performance.now() - t); plants += d.plants.form.length; expect(wrong(p, side, d.plants.place)).toEqual({ road: 0, house: 0, water: 0 }); return d })
+    const side = nine[4].side, times: number[] = [], units: number[] = []; let plants = 0, beyond = 0
+    const all = nine.map((p) => { p.roads(); p.houses(); p.waters(); let d = build(p, side).data; const own: number[] = [], unit: number[] = []; for (let k = 0; k < 4; k++) { unit.push(measure()); const t = performance.now(); d = build(p, side).data; own.push(performance.now() - t) } times.push(Math.min(...own)); units.push(Math.min(...unit)); plants += d.plants.form.length; expect(wrong(p, side, d.plants.place)).toEqual({ road: 0, house: 0, water: 0 }); return d })
     // a house belongs to one square only and can reach into the next
     nine.forEach((p, i) => nine.forEach((q, k) => { if (i === k) return; const place = all[k].plants.place.slice(); for (let j = 0; j < place.length; j += 4) { place[j] += (q.x - p.x) * side; place[j + 2] += (q.y - p.y) * side } beyond += wrong({ ...p, roads: () => [], waters: () => [] }, side, place.filter((_, j) => { const o = j - (j % 4); return Math.abs(place[o] - side / 2) < side / 2 + 60 && Math.abs(place[o + 2] - side / 2) < side / 2 + 60 })).house }))
-    console.info(`${plants} plants, ${Math.round(times.toSorted((a, b) => a - b)[4])} ms for a square (longest ${Math.round(Math.max(...times))}), ${beyond} in a house of the next square`)
-    expect(beyond).toBeLessThan(plants / 2000); expect(times.toSorted((a, b) => a - b)[4]).toBeLessThan(80)
+    const mean = (l: number[]) => l.reduce((a, b) => a + b) / l.length
+    console.info(`${plants} plants, ${mean(times).toFixed(0)} ms for a square (longest ${Math.max(...times).toFixed(0)}), the measure took ${mean(units).toFixed(0)} ms, ${beyond} in a house of the next square`)
+    expect(beyond).toBeLessThan(plants / 2000); expect(mean(times) / mean(units)).toBeLessThan(4)
   }, 60_000)
 })
 
@@ -92,4 +101,19 @@ it('finds the trunks near a point', () => {
   const d = build(madeUp(10.77, 76.74, COVER.palms), 1200).data, all = Array.from({ length: d.trunks.length / 3 }, (_, k) => ({ x: d.trunks[k * 3], z: d.trunks[k * 3 + 1], radius: d.trunks[k * 3 + 2] }))
   const [x, z] = [299, 604], near = trunksNear(d, x, z, 25), key = (t: { x: number; z: number }) => `${t.x} ${t.z}`
   expect(near.length).toBeGreaterThan(3); expect(near.map(key).toSorted()).toEqual(all.filter((t) => Math.hypot(t.x - x, t.z - z) <= 25 + t.radius).map(key).toSorted())
+})
+
+it('has the same blades of grass at the same place after a long walk with zero moved', () => {
+  const p = madeUp(10.77, 76.74, COVER.grass), side = 1200, piece = (x: number) => ({ tile: { x: p.x, y: p.y }, version: 1, pack: p, x, z: 0 }), frame = { zero: { x: p.x, y: p.y }, side }, look = makeLook(), scene = new Scene(), camera = new PerspectiveCamera(170, 1, 0.1, 500)
+  let pieces = [piece(0)], shifted: (x: number, z: number) => void = () => {}
+  const ground: Ground = { frame, pieces: () => pieces, onPieces: () => () => {}, onShift: (f) => { shifted = f; return () => {} }, height: () => 50 }, grass = createGrass({ scene, look, ground })
+  const stand = (x: number, z: number) => { camera.position.set(x, 90, z); camera.lookAt(x, 0, z + 0.01); const person = new Vector3(x, 50, z); for (let i = 0; i < 40; i++) grass.update(camera, person, 0.016) }
+  // each tuft by its cell, with its place and its height
+  const blades = (from: number) => new Map(scene.children.flatMap((m, ring) => { const g = (m as Mesh<InstancedBufferGeometry>).geometry, a = g.getAttribute('aSpot').array, cell = side / Math.round(side / [0.27, 0.62][ring]); return Array.from({ length: g.instanceCount }, (_, i) => { const [x, z] = [a[i * 4] - from, a[i * 4 + 2]]; return [`${ring} ${Math.floor(x / cell)} ${Math.floor(z / cell)}`, [x, z, a[i * 4 + 3]]] as const }) }))
+  stand(600, 300); const first = blades(0); expect(first.size).toBeGreaterThan(5000)
+  stand(900, 700)
+  // zero goes one square to the west: every place gets 1200 m more
+  frame.zero = { x: p.x - 1, y: p.y }; pieces = [piece(side)]; shifted(side, 0); stand(1800, 300)
+  const again = blades(side); let off = 0, lost = 0; for (const [k, v] of first) { const w = again.get(k); if (!w) lost++; else off = Math.max(off, ...v.map((n, i) => Math.abs(n - w[i]))) }
+  expect({ size: again.size, lost, still: off < 0.002 }).toEqual({ size: first.size, lost: 0, still: true }); grass.dispose(); expect(scene.children).toHaveLength(0)
 })

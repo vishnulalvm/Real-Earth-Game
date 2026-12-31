@@ -51,7 +51,7 @@ export function buildRoads(pack: Pack, side: number): { data: RoadData; transfer
     const row = (c: Cut) => {
       of = OF.surface; down = 0; const [mx, my, mz] = [nx, ny, nz]; inn = c.inL; open = c.openL; const a = put(c.e[0], c.l, c.e[1], c.aL, c.along); inn = c.inR; open = c.openR; put(c.e[2], c.r, c.e[3], c.aR, c.along)
       if (!path) for (const g of [1, -1]) {
-        const deep = r.bridge ? 0.7 : 0.5; of = r.bridge ? OF.slab : OF.bank; nx = c.sx * g; ny = 0.3; nz = c.sz * g; const m = Math.hypot(nx, ny, nz); nx /= m; ny /= m; nz /= m
+        const deep = r.bridge ? 0.7 : 0.5; of = r.bridge ? OF.slab : OF.bank; nx = c.sx * g; ny = r.bridge ? 0.3 : 1.2; nz = c.sz * g; const m = Math.hypot(nx, ny, nz); nx /= m; ny /= m; nz /= m
         const x = c.e[g > 0 ? 0 : 2], z = c.e[g > 0 ? 1 : 3], y = g > 0 ? c.l : c.r; inn = g > 0 ? c.inL : c.inR; open = g > 0 ? c.openL : c.openR
         down = 0; put(x, y, z, edge * g, c.along); down = deep; put(x, y - deep, z, edge * g, c.along)
       }

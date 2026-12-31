@@ -3,8 +3,9 @@
  * wraps around: a cell that falls out behind is filled again in front, so nothing new is made while walking, and no blade ever swims over the ground.
  */
 import { Box3, BufferAttribute, Frustum, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, type Camera, type Object3D, type Vector3 } from 'three'
-import { COVER } from '../data/pack'
+import { COVER, type Pack } from '../data/pack'
 import type { Ground, Look, Piece } from '../world/parts'
+import { plantAmount } from './amount'
 import { coverAt, Fields } from './fields'
 import { Mask, NOTHING } from './mask'
 import { grassMaterial, type GrassOwn } from './materials'
@@ -21,26 +22,26 @@ const GROUP = 16
 const EACH = 2600
 
 /** What is known about a square while the person is near it. The mask is painted in parts of about 100 m, when they are needed. */
-interface Known { piece: Piece; region: Region; much: Float32Array; fields: Fields; masks: Map<number, Mask> }
+interface Known { pack: Pack; region: Region; much: Float32Array; fields: Fields; masks: Map<number, Mask> }
 const PARTS = 12
 
 export interface Grass { update: (camera: Camera, person: Vector3, dt: number) => void; dispose: () => void }
 
 export function createGrass({ scene, look, ground }: { scene: Object3D; look: Look; ground: Ground }): Grass {
-  const side = ground.frame.side, own: GrassOwn = { uFeet: { value: [0, 0, 0] }, uMoved: { value: [0, 0] } }, known = new Map<Piece, Known>()
+  const side = ground.frame.side, own: GrassOwn = { uFeet: { value: [0, 0, 0] }, uMoved: { value: [0, 0] } }, known = new Map<Pack, Known>()
   const about = (p: Piece): Known => {
-    let k = known.get(p); if (!k) { const region = regionOf(p.pack); known.set(p, (k = { piece: p, region, much: byNumber(region.grass.much), fields: new Fields(p.pack, side, region.rice), masks: new Map() })) }
+    let k = known.get(p.pack); if (!k) { const region = regionOf(p.pack); known.set(p.pack, (k = { pack: p.pack, region, much: byNumber(region.grass.much), fields: new Fields(p.pack, side, region.rice), masks: new Map() })) }
     return k
   }
   const maskAt = (k: Known, x: number, z: number): Mask => {
     const w = side / PARTS, i = Math.min(PARTS - 1, (x / w) | 0), j = Math.min(PARTS - 1, (z / w) | 0), key = j * PARTS + i; let m = k.masks.get(key)
-    if (!m) k.masks.set(key, (m = new Mask(k.piece.pack, side, i * w, j * w, w, 0.5)))
+    if (!m) k.masks.set(key, (m = new Mask(k.pack, side, i * w, j * w, w, 0.5)))
     return m
   }
   const rings = RINGS.map((r) => ring(r, side, look, own)); for (const r of rings) scene.add(r.mesh)
   let pieces = ground.pieces(), before: { x: number; z: number } | null = null, press = 0
   const stops = [
-    ground.onPieces(() => { pieces = ground.pieces(); for (const p of known.keys()) if (!pieces.includes(p)) known.delete(p); for (const r of rings) r.forget() }),
+    ground.onPieces(() => { pieces = ground.pieces(); for (const p of known.keys()) if (!pieces.some((q) => q.pack === p)) known.delete(p); for (const r of rings) r.forget() }),
     ground.onShift((x, z) => { for (const r of rings) r.shift(x, z); own.uMoved.value[0] -= x; own.uMoved.value[1] -= z; if (before) { before.x += x; before.z += z } }),
   ]
 
@@ -67,6 +68,8 @@ export function createGrass({ scene, look, ground }: { scene: Object3D; look: Lo
     update(camera, person, dt) {
       // someone who walks presses the grass down, and it stands up again a moment later
       if (before) { const v = Math.hypot(person.x - before.x, person.z - before.z) / Math.max(dt, 1e-3); press += ((v > 0.2 ? 1 : 0.75) - press) * Math.min(1, dt * 4) }
+      // asked in every frame, since their places change when zero moves
+      pieces = ground.pieces()
       before = { x: person.x, z: person.z }; own.uFeet.value = [person.x, person.y, person.z]; own.uFeet.value[3] = press
       camera.updateMatrixWorld(); seen.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
       // from high above nobody sees blades
@@ -85,7 +88,9 @@ function ring(r: Ring, side: number, look: Look, own: GrassOwn) {
   const place = new Float32Array(n * n * 4), tone = new Uint8Array(n * n * 4), home = new Int32Array(groups * groups * 2).fill(1 << 30), row = new Int32Array(groups * groups).fill(GROUP), lows = new Float32Array(groups * groups * 2), box = new Box3()
   const g = new InstancedBufferGeometry(), shape = tuft(r), shown = new InstancedBufferAttribute(new Float32Array(n * n * 4), 4), tones = new InstancedBufferAttribute(new Uint8Array(n * n * 4), 4, true)
   g.setAttribute('position', new BufferAttribute(shape.position, 3)); g.setAttribute('normal', new BufferAttribute(shape.position.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('aBlade', new BufferAttribute(shape.blade, 4)); g.setIndex(new BufferAttribute(shape.index, 1)); g.setAttribute('aSpot', shown); g.setAttribute('aLeaf', tones); g.instanceCount = 0
-  const mesh = new Mesh(g, grassMaterial(look, own, r.from, r.to, cell)); mesh.frustumCulled = false; mesh.receiveShadow = true
+  const reach = { value: [r.from, r.to] }, mesh = new Mesh(g, grassMaterial(look, own, reach)); mesh.frustumCulled = false; mesh.receiveShadow = true
+  // a share of the tufts is left out when the computer is weak: always the same ones, spread evenly
+  const last = new Uint8Array(each).map((_, k) => hash(k, 9) & 255); let amount = -1
   return {
     mesh,
     /** The land changed: ask again for every tuft, a few in each frame. */
@@ -93,9 +98,11 @@ function ring(r: Ring, side: number, look: Look, own: GrassOwn) {
     shift(x: number, z: number) { for (let i = 0; i < place.length; i += 4) { place[i] += x; place[i + 2] += z } },
     update(x: number, z: number, left: number, seen: Frustum, plant: Plant, zero: { x: number; y: number }): number {
       const w = cell * GROUP, ox = zero.x * per, oz = zero.y * per, gx = Math.floor((x / cell + ox) / GROUP), gz = Math.floor((z / cell + oz) / GROUP), half = groups >> 1; let count = 0
+      if (amount < 0) amount = plantAmount.value
+      amount += Math.min(0.01, Math.max(-0.01, plantAmount.value - amount)); const far = r.from ? r.from + (r.to - r.from) * (0.3 + 0.7 * amount) : r.to, thin = 256 * (0.4 + 0.6 * amount); reach.value[1] = far
       // groups by their distance: the nearest are filled first
       const order: [number, number, number][] = []
-      for (let b = -half; b < groups - half; b++) for (let a = -half; a < groups - half; a++) { const cx = ((gx + a + 0.5) * GROUP - ox) * cell - x, cz = ((gz + b + 0.5) * GROUP - oz) * cell - z, d = Math.hypot(cx, cz); if (d < r.to + w * 0.71) order.push([d, gx + a, gz + b]) }
+      for (let b = -half; b < groups - half; b++) for (let a = -half; a < groups - half; a++) { const cx = ((gx + a + 0.5) * GROUP - ox) * cell - x, cz = ((gz + b + 0.5) * GROUP - oz) * cell - z, d = Math.hypot(cx, cz); if (d < far + w * 0.71) order.push([d, gx + a, gz + b]) }
       order.sort((p, q) => p[0] - q[0])
       for (const [d, i, j] of order) {
         const slot = (((j % groups) + groups) % groups) * groups + (((i % groups) + groups) % groups), at = slot * each
@@ -112,7 +119,7 @@ function ring(r: Ring, side: number, look: Look, own: GrassOwn) {
         if (d < r.from - w * 0.71 - 2 || lows[slot * 2] > lows[slot * 2 + 1]) continue
         box.min.set((i * GROUP - ox) * cell - 1, lows[slot * 2], (j * GROUP - oz) * cell - 1); box.max.set(((i + 1) * GROUP - ox) * cell + 1, lows[slot * 2 + 1] + 1.2, ((j + 1) * GROUP - oz) * cell + 1); if (!seen.intersectsBox(box)) continue
         const [sa, ta] = [shown.array as Float32Array, tones.array as Uint8Array]
-        for (let k = at * 4; k < (at + each) * 4; k += 4) if (place[k + 3]) { const o = count++ * 4; sa[o] = place[k]; sa[o + 1] = place[k + 1]; sa[o + 2] = place[k + 2]; sa[o + 3] = place[k + 3]; ta[o] = tone[k]; ta[o + 1] = tone[k + 1]; ta[o + 2] = tone[k + 2]; ta[o + 3] = tone[k + 3] }
+        for (let k = at * 4; k < (at + each) * 4; k += 4) if (place[k + 3] && last[k / 4 - at] < thin) { const o = count++ * 4; sa[o] = place[k]; sa[o + 1] = place[k + 1]; sa[o + 2] = place[k + 2]; sa[o + 3] = place[k + 3]; ta[o] = tone[k]; ta[o + 1] = tone[k + 1]; ta[o + 2] = tone[k + 2]; ta[o + 3] = tone[k + 3] }
       }
       for (const a of [shown, tones]) { a.clearUpdateRanges(); if (count) { a.addUpdateRange(0, count * 4); a.needsUpdate = true } }
       g.instanceCount = count; mesh.visible = count > 0

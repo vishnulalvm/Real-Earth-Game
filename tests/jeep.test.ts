@@ -1,7 +1,7 @@
 // The jeep on pretend hills with a winding road. On real land: jeep-real.test.ts.
 import { PerspectiveCamera, Scene, Vector3 } from 'three'
 import { expect, test } from 'vitest'
-import { SURFACE, type Pack, type Road } from '../src/data/pack'
+import { COVER, SURFACE, type Pack, type Road } from '../src/data/pack'
 import { cornerOf, frameAt, type Tile } from '../src/world/geo'
 import type { Piece } from '../src/world/parts'
 import { makeLook } from '../src/world/look'
@@ -10,14 +10,14 @@ import { createPhysics, STEP } from '../src/person/physics'
 import { follow, gas, landOf, none, run, start, up, type Land } from './jeep.help'
 
 /** Land from a formula, `across` squares wide and one high, with a road of so many points: x, z in metres. */
-function pretend(height: (x: number, z: number) => number, line: [number, number][], { across = 3, surface = SURFACE.tar as number, width = 6, house = null as [number, number, number, number] | null } = {}): Land {
+function pretend(height: (x: number, z: number) => number, line: [number, number][], { across = 3, surface = SURFACE.tar as number, width = 6, house = null as [number, number, number, number] | null, cover = -1 } = {}): Land {
   const frame = frameAt({ lat: 10.77, lon: 76.74 }), side = frame.side, n = 257, cell = side / (n - 1)
   const pieces = Array.from({ length: across * 2 }, (_, k): Piece => {
     const tile: Tile = { x: frame.zero.x + (k % across), y: frame.zero.y + Math.floor(k / across) }, at = cornerOf(frame, tile), h = new Float32Array((n + 2) ** 2)
     for (let j = 0; j < n + 2; j++) for (let i = 0; i < n + 2; i++) h[j * (n + 2) + i] = height(at.x + (i - 1) * cell, at.z + (j - 1) * cell)
     const inside = line.filter(([x, z], i) => [line[i - 1], [x, z], line[i + 1]].some((p) => p && p[0] >= at.x - 1 && p[0] <= at.x + side + 1 && p[1] >= at.z && p[1] < at.z + side))
     const roads: Road[] = inside.length > 1 ? [{ kind: 3, surface, bridge: false, width, name: 'Pretend Road', points: Float32Array.from(inside.flatMap(([x, z]) => [(x - at.x) / side, height(x, z), (z - at.z) / side])) }] : []
-    return { tile, version: 1, ...at, pack: { side, n, heights: () => h, roads: () => roads, houses: () => (house && house[0] >= at.x && house[0] < at.x + side && house[1] >= at.z && house[1] < at.z + side ? [{ kind: 0, floors: 1, roof: 0, colour: 0, floor: height(house[0], house[1]), height: 4, seed: 1, rings: [Float32Array.from([[0, 0], [1, 0], [1, 1], [0, 1]].flatMap(([a, b]) => [(house[0] + a * house[2] - at.x) / side, (house[1] + b * house[3] - at.z) / side]))] }] : []), waters: () => [], cover: () => null } as unknown as Pack }
+    return { tile, version: 1, ...at, pack: { side, n, heights: () => h, roads: () => roads, houses: () => (house && house[0] >= at.x && house[0] < at.x + side && house[1] >= at.z && house[1] < at.z + side ? [{ kind: 0, floors: 1, roof: 0, colour: 0, floor: height(house[0], house[1]), height: 4, seed: 1, rings: [Float32Array.from([[0, 0], [1, 0], [1, 1], [0, 1]].flatMap(([a, b]) => [(house[0] + a * house[2] - at.x) / side, (house[1] + b * house[3] - at.z) / side]))] }] : []), waters: () => [], cover: () => (cover < 0 ? null : { n: 1, cells: Uint8Array.of(cover) }) } as unknown as Pack }
   })
   return landOf(pieces, frame)
 }
@@ -53,13 +53,19 @@ test('stops softly before land that is not there yet', async () => {
   run(physics, jeep, gas, 90, () => { hard = Math.max(hard, (last - jeep.speed) / STEP); last = jeep.speed }); console.log('stands', (land.frame.side - jeep.at.x).toFixed(1), 'm before the end, braking', hard.toFixed(1)); expect(jeep.at.x).toBeLessThan(land.frame.side - 2); expect(land.frame.side - jeep.at.x).toBeLessThan(40); expect(hard).toBeLessThan(6)
 })
 
-test('tar is quick, earth slower, a field slow; right is right; it leans out and dips; it brakes and turns over again', async () => {
+test('tar is quick, earth slower, a field slow; right is right; it leans out and dips; it brakes', async () => {
   const line = straight(40, 3500), fast: number[] = []
   for (const [surface, z] of [[SURFACE.tar, 600], [SURFACE.earth, 600], [SURFACE.tar, 640]]) { const { physics, jeep } = await start(pretend(() => 50, line, { surface }), 60, z, Math.PI / 2); run(physics, jeep, gas, 25); fast.push(jeep.speed * 3.6) }
   console.log('top speeds tar, earth, field', fast.map((f) => f.toFixed(0)).join(', ')); expect(fast[0]).toBeGreaterThan(80); expect(fast[0]).toBeLessThan(91); expect(fast[1]).toBeLessThan(60); expect(fast[2]).toBeLessThan(36)
   const { physics, jeep } = await start(pretend(() => 50, line, { width: 400 }), 60, 600, Math.PI / 2), roll = () => 2 * (jeep.q.x * jeep.q.y + jeep.q.w * jeep.q.z), nose = () => 2 * (jeep.q.y * jeep.q.z - jeep.q.w * jeep.q.x)
   run(physics, jeep, gas, 6); const before = jeep.heading(); run(physics, jeep, { gas: 0.5, steer: 1, brake: false }, 1.5); console.log('turned right by', (((jeep.heading() - before + 7) % 6.283 - 0.717) * 57.3).toFixed(0), 'degrees, leans', (Math.asin(roll()) * 57.3).toFixed(1)); expect(Math.sin(jeep.heading() - before)).toBeGreaterThan(0.2); expect(roll()).toBeGreaterThan(0.02)
   run(physics, jeep, gas, 5); let dip = 0; const v = jeep.speed, x = jeep.at.clone(); let t = 0; run(physics, jeep, { gas: -1, steer: 0, brake: false }, 5, () => { if (jeep.speed > 0.3) t += STEP; dip = Math.max(dip, nose()) }); console.log(`from ${(v * 3.6).toFixed(0)} km/h it stands after ${t.toFixed(1)} s and ${jeep.at.distanceTo(x).toFixed(0)} m, dips ${(dip * 57.3).toFixed(1)} degrees`); expect(dip).toBeGreaterThan(0.01); expect(jeep.speed).toBeLessThan(0)
+})
+
+test('a rice field holds it, and from its roof it comes back on its wheels', async () => {
+  const { physics, jeep } = await start(pretend(() => 50, straight(40, 1190), { cover: COVER.rice }), 300, 700, 0); run(physics, jeep, gas, 8); console.log('rice field', (jeep.speed * 3.6).toFixed(1), 'km/h'); expect(jeep.speed).toBeGreaterThan(1); expect(jeep.speed * 3.6).toBeLessThan(12)
+  physics.world.forEachRigidBody((b) => { b.setRotation({ x: 0, y: 0, z: 1, w: 0 }, true); b.setTranslation({ x: 300, y: 52.2, z: 640 }, true) }); run(physics, jeep, none, 5); expect(up(jeep)).toBeLessThan(0.5); const y = jeep.at.y
+  jeep.upright(); run(physics, jeep, none, 3); console.log('upside down at', y.toFixed(2), 'then', jeep.at.y.toFixed(2), 'up', up(jeep).toFixed(3)); expect(up(jeep)).toBeGreaterThan(0.99); expect(Math.abs(jeep.at.y - 50)).toBeLessThan(0.05)
 })
 
 test('the whole jeep: getting in, keys, camera, horn, lamps, and out again where there is room', async () => {

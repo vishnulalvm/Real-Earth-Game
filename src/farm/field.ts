@@ -11,7 +11,7 @@ import { sacks, type Season, type Work } from './season'
 import { VALUES as V } from './values'
 
 /** Triangles of a hill times this is most of what the field costs. */
-const MOST_HILLS = 1480
+const MOST_HILLS = 2080
 /** Beyond this nobody sees the field, or the market. */
 const SEEN = 1100, SEEN_MARKET = 420
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
@@ -122,7 +122,7 @@ export function createField({ scene, look, ground, found, calm }: { scene: Objec
       own.uFront.value = front
       const s = season, inYard = s.stage === 'yard', full = Math.min(1, Math.sqrt(s.kilos / V.best)), open = s.gate !== 'closed'
       to('level', s.water / 1000, slow); to('gate', open ? 1 : 0); to('flow', s.gate === 'in' && s.water < V.water.level ? 1 : s.gate === 'out' && s.water > 0.5 ? -1 : 0)
-      to('grain', inYard ? 0.35 + 0.65 * full : 0, slow); to('damp', clamp((s.grain - V.grain.good) / (V.grain.field - V.grain.good))); to('sheet', inYard && rain > 0.1 ? 1 : 0); to('floor', rain > 0.1 ? 1 : 0, first ? 1 : 1 - Math.exp(-dt * 0.4))
+      to('grain', inYard ? 0.35 + 0.65 * full : -0.08, slow); to('damp', clamp((s.grain - V.grain.good) / (V.grain.field - V.grain.good))); to('sheet', inYard && rain > 0.1 ? 1 : 0); to('floor', rain > 0.1 ? 1 : 0, first ? 1 : 1 - Math.exp(-dt * 0.4))
       const here = s.stage === 'sacks' || (going > 0 && going < 1) ? Math.min(20, sacks(s)) : 0; now.sacks = first ? here : now.sacks < here ? Math.min(here, now.sacks + dt * 7) : going > 0 && going < 1 ? now.sacks : here
       if (going > 0 && going < 1) going = Math.min(1, going + dt / 2.6); own.uGo.value = going > 0 && going < 1 ? going : 0
       own.uLevel.value = now.level; own.uGate.value = now.gate; own.uFlow.value = now.flow; own.uSacks.value = now.sacks; own.uRain.value = calm ? 0 : rain; (own.uYard.value as Vector4).set(now.grain, now.damp, now.sheet, now.floor)

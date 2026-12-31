@@ -150,7 +150,8 @@ export function createRules(ground: Ground, physics: Physics): Rules {
       }
 
       // The weight goes to the outside in a curve and to the front when braking. The wheels of Rapier give only a little of that.
-      v.y -= G * STEP; const ax = clamp(speed * spin, -7, 7), was = fast
+      // In the air it falls a little faster than nature has it: sharp crests in coarse heights must not make a flying car of it.
+      v.y -= G * STEP * (on ? 1 : 1.6); const ax = clamp(speed * spin, -7, 7), was = fast
       if (on > 2) { const roll = ax * BODY.lean * 0.9, dip = rules.braking ? (BODY.dip - 1) * Math.sign(speed) * STOP.foot * Math.min(fast, 1) : push * (1 - BODY.dip), j = m * BODY.middle * STEP; shaken += STEP * (3 + was * 2.2); const shake = rough * BODY.shake * Math.min(fast / 4, 1) * G * j
         body.applyTorqueImpulse({ x: fwd.x * roll * j - right.x * dip * j + (fwd.x * Math.sin(shaken * 1.7) + right.x * Math.sin(shaken * 2.3)) * shake * 8, y: fwd.y * roll * j - right.y * dip * j, z: fwd.z * roll * j - right.z * dip * j + (fwd.z * Math.sin(shaken * 1.7) + right.z * Math.sin(shaken * 2.3)) * shake * 8 }, true) }
       body.setLinvel(v, true)

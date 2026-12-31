@@ -35,7 +35,7 @@ const SHAPE = (() => {
   for (const s of [-1, 1]) { const a = [0.05 * s, 0, -0.28], b = [0.05 * s, 0, 0.12], c = [0.5 * s, 0, -0.34], d = [0.5 * s, 0, 0.05], e = [0.82 * s, 0, 0.06], f = [s, 0, -0.08]; out.push(a, b, c, c, b, d, c, d, e, c, e, f) }
   return new Float32Array(out.flat())
 })()
-const BIRD_VERTEX = /* glsl */ `attribute vec4 place, way; attribute vec2 beat; varying vec3 vPlace; varying float vTone, vShow;
+const BIRD_VERTEX = /* glsl */ `attribute vec4 place, way; attribute vec3 beat; varying vec3 vPlace; varying float vTone, vShow;
 void main(){
   float side = sign(position.x), out1 = min(abs(position.x), .5), out2 = max(abs(position.x) - .5, 0.), a = beat.y * sin(beat.x) + .1, b = a + beat.y * .8 * sin(beat.x - .9) - .04;
   vec3 p = vec3(side * (cos(a) * out1 + cos(b) * out2), position.y + sin(a) * out1 + sin(b) * out2 - beat.y * .12 * sin(beat.x), position.z * (way.w > .3 && way.w < .7 ? 1.2 : 1.));
@@ -43,7 +43,7 @@ void main(){
   // never smaller than an eye would still know as a bird: far away they are drawn a little larger than they are
   p *= abs(place.w) * max(1., distance(cameraPosition, place.xyz) * .005 / max(abs(place.w), .3));
   vec3 at = place.xyz + vec3(-way.y, 0., way.x) * p.x + vec3(0., p.y, 0.) - vec3(way.x, 0., way.y) * p.z; vec4 v = viewMatrix * vec4(at, 1.);
-  vPlace = at; vTone = way.w; vShow = smoothstep(${FAR.toFixed(1)}, ${(FAR * 0.7).toFixed(1)}, -v.z); gl_Position = projectionMatrix * v; }`
+  vPlace = at; vTone = way.w; vShow = smoothstep(${FAR.toFixed(1)}, ${(FAR * 0.7).toFixed(1)}, -v.z) * beat.z; gl_Position = projectionMatrix * v; }`
 const BIRD_FRAGMENT = /* glsl */ `varying vec3 vPlace; varying float vTone, vShow; uniform vec3 uHaze, uSun; uniform float uHazeFrom, uHazeTo;
 void main(){
   vec3 toEye = cameraPosition - vPlace, n = normalize(cross(dFdx(vPlace), dFdy(vPlace))); if (dot(n, toEye) < 0.) n = -n;
@@ -77,7 +77,7 @@ export function createLife({ scene, look, calm = false, height, region, random =
   height: (x: number, z: number) => number | null; region: () => Region; random?: () => number
 }): Life {
   const changing = (g: InstancedBufferGeometry, name: string, each: number, count: number) => { const a = new InstancedBufferAttribute(new Float32Array(each * count), each); a.setUsage(DynamicDrawUsage); g.setAttribute(name, a); return a }
-  const bird = new InstancedBufferGeometry(); bird.setAttribute('position', new BufferAttribute(SHAPE, 3)); const place = changing(bird, 'place', 4, BIRDS), way = changing(bird, 'way', 4, BIRDS), beat = changing(bird, 'beat', 2, BIRDS)
+  const bird = new InstancedBufferGeometry(); bird.setAttribute('position', new BufferAttribute(SHAPE, 3)); const place = changing(bird, 'place', 4, BIRDS), way = changing(bird, 'way', 4, BIRDS), beat = changing(bird, 'beat', 3, BIRDS)
   const birds = new Mesh(bird, new ShaderMaterial({ uniforms: { uHaze: look.haze, uSun: look.sun, uHazeFrom: look.hazeFrom, uHazeTo: look.hazeTo }, vertexShader: BIRD_VERTEX, fragmentShader: BIRD_FRAGMENT, side: DoubleSide, transparent: true, depthWrite: false, fog: false }))
   const fly = new InstancedBufferGeometry(); fly.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3)); fly.setIndex([0, 1, 2, 2, 1, 3]); const spot = changing(fly, 'place', 4, FLIES), own = changing(fly, 'own', 4, FLIES)
   const u = { uTime: { value: 0 }, uShown: { value: 0 }, uCalm: { value: calm ? 1 : 0 }, uAround: { value: new Vector3() } }
@@ -122,7 +122,7 @@ export function createLife({ scene, look, calm = false, height, region, random =
         p[k] = flock.x - flock.dx * back - flock.dz * aside; p[k + 1] = flock.y + (e - 0.5) * 6 + 0.9 * Math.sin(time * 0.42 + e * 30); p[k + 2] = flock.z - flock.dz * back + flock.dx * aside; p[k + 3] = Math.abs(p[k + 3]!)
         q[k] = flock.dx; q[k + 1] = flock.dz; q[k + 2] = sway * 0.12; q[k + 3] = flock.tone
         // some strokes, then a short glide
-        b[i * 2] = time * (flock.tone > 0.5 ? 15 : 24) * (0.92 + 0.16 * a) + a * 6; b[i * 2 + 1] = 0.62 * (0.25 + 0.75 * ramp(-0.75, -0.2, Math.sin(time * 0.7 + c * 30)))
+        b[i * 3] = time * (flock.tone > 0.5 ? 15 : 24) * (0.92 + 0.16 * a) + a * 6; b[i * 3 + 1] = 0.62 * (0.25 + 0.75 * ramp(-0.75, -0.2, Math.sin(time * 0.7 + c * 30))); b[i * 3 + 2] = flock.shown
       }
 
       /* kites: wide circles on still wings, in air that drifts with the wind */
@@ -131,8 +131,8 @@ export function createLife({ scene, look, calm = false, height, region, random =
         const k = kites[i]!, n = FLOCK + i, o = n * 4, x = k.x - focus.x, z = k.z - focus.z, wanted = warm > 0.3 && k.set && k.left > 0 && x * x + z * z < 340 * 340
         if (k.shown <= 0 && !wanted) { p[o + 1] = -1e5; k.set = false; if (warm > 0.3 && (k.rest -= dt) <= 0) { settle(k, focus); k.rest = 40 + 120 * random() } continue }
         k.shown = Math.min(1, Math.max(0, k.shown + (wanted ? dt : -dt) / 4)); k.left -= dt; k.turn += (k.side * 8.5 * dt) / k.wide; k.x += look.wind.value.x * 0.15 * dt; k.z += look.wind.value.y * 0.15 * dt
-        const cos = Math.cos(k.turn), sin = Math.sin(k.turn), still = Math.max(0, Math.sin(time * 0.29 + i * 2.6)); p[o] = k.x + cos * k.wide; p[o + 1] = k.y + 5 * Math.sin(time * 0.05 + i * 3); p[o + 2] = k.z + sin * k.wide; p[o + 3] = 0.74 * ramp(0, 1, k.shown)
-        q[o] = -sin * k.side; q[o + 1] = cos * k.side; q[o + 2] = 0.38 * k.side; q[o + 3] = 0.5; b[n * 2] = time * 11; b[n * 2 + 1] = 0.05 + 0.4 * still ** 40; if (k.shown > 0) count.kites++
+        const cos = Math.cos(k.turn), sin = Math.sin(k.turn), still = Math.max(0, Math.sin(time * 0.29 + i * 2.6)); p[o] = k.x + cos * k.wide; p[o + 1] = k.y + 5 * Math.sin(time * 0.05 + i * 3); p[o + 2] = k.z + sin * k.wide; p[o + 3] = 0.74
+        q[o] = -sin * k.side; q[o + 1] = cos * k.side; q[o + 2] = 0.38 * k.side; q[o + 3] = 0.5; b[n * 3] = time * 11; b[n * 3 + 1] = 0.05 + 0.4 * still ** 40; b[n * 3 + 2] = ramp(0, 1, k.shown); if (k.shown > 0) count.kites++
       }
       count.flock = flock.there ? flock.n : 0; birds.visible = count.flock + count.kites > 0; if (birds.visible) place.needsUpdate = way.needsUpdate = beat.needsUpdate = true
 

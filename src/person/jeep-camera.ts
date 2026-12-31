@@ -36,7 +36,7 @@ export function createJeepCamera(camera: PerspectiveCamera, ground: Ground, phys
         aim.setFromEuler(e.set(-Math.asin(clamp((goal.y - at.y) / Math.max(goal.distanceTo(at), 0.5), -1, 1)), -a, 0))
       } else {
         // The head does not nod as much as the jeep does.
-        e.setFromQuaternion(q, 'YXZ'); nod += (e.x - nod) * ease(10); bank += (e.z - bank) * ease(8); goal.set(EYES.x, EYES.y, EYES.z).applyQuaternion(q).add(place); aim.setFromEuler(e.set(nod * 0.75 - tip - 0.09, -(heading + side + clamp(turn(heading - yaw), -0.5, 0.5) * 0.25), bank * 0.5))
+        e.setFromQuaternion(q, 'YXZ'); nod += (e.x - nod) * ease(10); bank += (e.z - bank) * ease(8); goal.set(EYES.x, EYES.y, EYES.z).applyQuaternion(q).add(place); aim.setFromEuler(e.set(nod * 0.75 - tip - 0.12, -(heading + side + clamp(turn(heading - yaw), -0.5, 0.5) * 0.25), bank * 0.5))
       }
       if (t < 1) { t = Math.min(t + dt / long, 1); const k = glide(t); goal.lerpVectors(from, goal, k); aim.copy(first.clone().slerp(aim, k)) }
       camera.position.copy(goal); camera.quaternion.copy(aim); return view === 'behind' || t < 0.6

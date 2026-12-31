@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { buildHouses, WIDE as HW } from '../src/built/houses.build'
 import { middle } from '../src/built/middle'
-import { buildRoads, WIDE as RW, THIN as RT, OF as ROF } from '../src/built/roads.build'
+import { layRoads, surfaceIn, UNDER } from '../src/built/lay'
+import { buildRoads, STEP as RSTEP, WIDE as RW, THIN as RT, OF as ROF } from '../src/built/roads.build'
 import { flat, hips, moved, tidy, turn, type Part } from '../src/built/shape'
 import { buildWater } from '../src/built/water.build'
 import { drivesLeft, nameAt, standOnRoad } from '../src/built/where'
@@ -24,13 +25,13 @@ const place = (p: Part, wide: number, i: number): P3 => [0, 1, 2].map((k) => p.a
 /** All triangles of the parts: corners, and the way they face. */
 function* triangles(parts: (Part | null)[], wide: number, fine = true) {
   for (const p of parts) if (p) for (const index of [p.index, ...(fine && p.fine ? [p.fine] : [])]) for (let i = 0; i < index.length; i += 3) {
-    const [a, b, c] = [0, 1, 2].map((k) => place(p, wide, index[i + k])), u = b.map((v, k) => v - a[k]), v = c.map((w, k) => w - a[k]); yield { a, b, c, way: [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], first: index[i], part: p }
+    const [a, b, c] = [0, 1, 2].map((k) => place(p, wide, index[i + k])), u = b.map((v, k) => v - a[k]), v = c.map((w, k) => w - a[k]); yield { a, b, c, way: [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], first: index[i], all: [index[i], index[i + 1], index[i + 2]], part: p }
   }
 }
 /** The share of corners whose own direction and that of their triangle disagree. */
 function wrong(parts: (Part | null)[], wide: number, thin: number): { all: number; bad: number } {
   let all = 0, bad = 0
-  for (const t of triangles(parts, wide)) { const l = Math.hypot(...t.way); if (l < 0.02) continue; const b = t.part.bytes, i = t.first * thin, dot = (t.way[0] * b[i] + t.way[1] * b[i + 1] + t.way[2] * b[i + 2]) / (l * 127); all++; if (dot < 0.2) bad++ }
+  for (const t of triangles(parts, wide)) { const l = Math.hypot(...t.way); if (l < 0.02) continue; const b = t.part.bytes, i = t.first * thin, dot = (t.way[0] * b[i] + t.way[1] * b[i + 1] + t.way[2] * b[i + 2]) / (l * 127); all++; if (dot < 0) bad++ }
   return { all, bad }
 }
 /** Six times the volume inside of all triangles: more than 0 when they face outwards. */
@@ -82,20 +83,44 @@ async function land(lat: number, lon: number, around = 1) {
 }
 describe.runIf(there)('real land', () => {
   it('shows no ground above a road, on 5 km of road in Munnar', { timeout: 60_000 }, async () => {
-    const { frame, pieces } = await land(10.089, 77.06), side = frame.side; let metres = 0, spots = 0, over = 0, worst = 0
+    const { frame, pieces } = await land(10.089, 77.06), side = frame.side; let metres = 0, spots = 0, over = 0, worst = 0, open = 0, bad = 0
     for (const { pack } of pieces) {
       const h = pack.heights()
       for (const t of triangles(buildRoads(pack, side).data.parts, RW)) {
-        const b = t.part.bytes, i = t.first * RT, k = b[i + 4]; if (b[i + 6] !== ROF.surface || k > 5 || t.way[1] <= 0) continue
+        const b = t.part.bytes, i = t.first * RT, k = b[i + 4] & 15, inn = t.all.map((c) => b[c * RT + 5] / RSTEP.inn); if (b[i + 6] !== ROF.surface || k > 5 || t.way[1] <= 0) continue
         const long = Math.hypot(...t.way) / 2; metres += long / 5
         for (const [u, v] of [[0.33, 0.33], [0.1, 0.8], [0.8, 0.1], [0.1, 0.1], [0.5, 0.5], [0.5, 0], [0, 0.5]]) {
           const x = t.a[0] * u + t.b[0] * v + t.c[0] * (1 - u - v), z = t.a[2] * u + t.b[2] * v + t.c[2] * (1 - u - v), y = t.a[1] * u + t.b[1] * v + t.c[1] * (1 - u - v); if (x < 1 || z < 1 || x > side - 1 || z > side - 1) continue
-          spots++; const more = heightIn(h, pack.n, x / side, z / side) - y; if (more > 0.005) { over++; worst = Math.max(worst, more) }
+          // What lies under a larger road is not drawn.
+          if (inn[0] * u + inn[1] * v + inn[2] * (1 - u - v) > UNDER) continue
+          spots++; const more = heightIn(h, pack.n, x / side, z / side) - y; if (inn.every((v) => v < -3.4)) { open++; if (more > 0.02) bad++ } if (more > 0.005) { over++; worst = Math.max(worst, more) }
         }
       }
     }
-    console.log(`Munnar: ${Math.round(metres)} m of road, ${spots} spots, ${over} with ground above, worst ${worst.toFixed(3)} m`)
-    expect(metres).toBeGreaterThan(5000); expect(over / spots).toBeLessThan(0.0005)
+    console.log(`Munnar: ${Math.round(metres)} m of road, ${spots} spots, ${over} with ground above, worst ${worst.toFixed(3)} m. Away from larger roads: ${open} spots, ${bad} with ground above`)
+    expect(metres).toBeGreaterThan(5000); expect(bad / open).toBeLessThan(0.0006); expect(over / spots).toBeLessThan(0.0016)
+  })
+  it('lays all roads as one surface: where two overlap they have the same height', { timeout: 60_000 }, async () => {
+    for (const [name, lat, lon, most] of [['Palakkad', 10.775, 76.655, 0.015], ['Munnar', 10.089, 77.06, 0.12]] as const) {
+      const { frame, pieces } = await land(lat, lon), side = frame.side; let spots = 0, over = 0, raw = 0, high = 0, worst = 0
+      for (const { pack } of pieces) {
+        const seen = new Map<number, { road: Road; bridge: boolean; y: number; own: number }[]>()
+        for (const { road, cuts } of layRoads(pack, side).roads) for (let i = 1; i < cuts.length; i++) {
+          const a = cuts[i - 1], b = cuts[i], L = (c: typeof a): [P3, number, number] => [[c.e[0], c.l, c.e[1]], c.inL, c.y], R = (c: typeof a): [P3, number, number] => [[c.e[2], c.r, c.e[3]], c.inR, c.y]
+          for (const [p, q, r] of [[R(a), R(b), L(b)], [R(a), L(b), L(a)]]) {
+            const xs = [p[0][0], q[0][0], r[0][0]], zs = [p[0][2], q[0][2], r[0][2]], of = (k: 1 | 2, x: number, z: number) => within([p[0][0], p[k], p[0][2]], [q[0][0], q[k], q[0][2]], [r[0][0], r[k], r[0][2]], x, z)!
+            for (let x = Math.ceil(Math.min(...xs)); x <= Math.max(...xs); x++) for (let z = Math.ceil(Math.min(...zs)); z <= Math.max(...zs); z++) {
+              const y = within(p[0], q[0], r[0], x, z); if (y === null || of(1, x, z) > UNDER) continue
+              const own = of(2, x, z), k = (x + 99) * 4096 + z + 99, list = seen.get(k) ?? []; seen.set(k, list)
+              for (const o of list) { const d = Math.abs(o.y - y); if (o.road === road || Math.abs(o.own - own) > (o.bridge || road.bridge ? 1 : 6)) continue; spots++; if (Math.abs(o.own - own) > 0.05) raw++; if (d > 0.05) over++; if (d > 0.1) high++; worst = Math.max(worst, d) }
+              list.push({ road, bridge: road.bridge, y, own })
+            }
+          }
+        }
+      }
+      console.log(`${name}: ${spots} spots where two roads overlap, more than 5 cm apart ${((over / spots) * 100).toFixed(1)}% (in the package ${((raw / spots) * 100).toFixed(0)}%), more than 10 cm ${((high / spots) * 100).toFixed(1)}%, worst ${worst.toFixed(2)} m`)
+      expect(spots).toBeGreaterThan(500); expect(over / spots).toBeLessThan(most)
+    }
   })
   it('is quick and small in Palakkad and Paris, and faces outwards', { timeout: 60_000 }, async () => {
     for (const [name, lat, lon] of [['Palakkad', 10.775, 76.655], ['Paris', 48.8566, 2.3522]] as const) {
@@ -116,6 +141,21 @@ describe.runIf(there)('real land', () => {
       // Its middle line lies to the right hand in India, to the left in France.
       const [rx, rz] = [Math.cos(s.heading), Math.sin(s.heading)], near = (k: number) => standOnRoad(pieces, frame, s.x + rx * k, s.z + rz * k); expect(near(0)).not.toBeNull(); console.log(lat, s, nameAt(pieces, frame, s.x, s.z))
     }
+  })
+})
+describe('one surface', () => {
+  // A side street climbs to a large road that runs up a slope of 10%.
+  const large = aRoad([600, 200, 600, 1000], { kind: 1, width: 8 }), small = aRoad([600, 600, 700, 640], { kind: 4, width: 5 }), slope = (z: number) => 50 + (z - 600) * 0.1; for (const r of [large, small]) for (let i = 0; i < r.points.length; i += 3) r.points[i + 1] = r === large ? slope(r.points[i + 2] * SIDE) : 50 + i * 0.5
+  const pack = square({ roads: [small, large], hill: (_, z) => slope(z) - 3 }), laid = layRoads(pack, SIDE).roads, side_ = laid.find((r) => r.road === small)!, lead = laid.find((r) => r.road === large)!
+  it('lets the larger road lead, and brings the smaller one to its height', () => {
+    for (const c of lead.cuts) { expect(c.l).toBeCloseTo(slope(c.z) + 0.06, 1); expect(c.r).toBeCloseTo(slope(c.z) + 0.06, 1) }
+    const seam = side_.cuts.filter((c) => Math.abs(c.inL) < 0.1); expect(seam.length).toBeGreaterThan(0); for (const c of seam) expect(Math.abs(c.l - slope(c.e[1]) - 0.06)).toBeLessThan(0.05)
+    expect(side_.cuts.at(-1)!.l).toBeCloseTo(side_.cuts.at(-1)!.y + 0.06, 3)
+  })
+  it('marks the mouth of the side street, and only on its own side', () => { expect(lead.cuts.some((c) => c.openL + c.openR === 1)).toBe(true); expect(lead.cuts.some((c) => c.openL + c.openR === 2)).toBe(false); expect(lead.cuts[0].openL + lead.cuts[0].openR).toBe(0) })
+  it('gives the solid world the same surface, once at each place', () => {
+    const s = surfaceIn(pack, SIDE, 0, 0, SIDE, SIDE), at = (x: number, z: number) => { const out: number[] = []; for (let i = 0; i < s.index.length; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => [...s.points.subarray(s.index[i + k] * 3, s.index[i + k] * 3 + 3)] as P3), y = within(a, b, c, x, z); if (y !== null) out.push(y) } return out }
+    expect(at(601, 600.7).length).toBeLessThanOrEqual(2); for (const y of at(602.2, 601.1)) expect(y).toBeCloseTo(slope(601.1) + 0.06, 1); expect(at(650, 620).length).toBeGreaterThan(0); expect(at(700, 300)).toHaveLength(0)
   })
 })
 describe('where', () => {

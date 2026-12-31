@@ -11,6 +11,8 @@ export interface Rows {
 export interface PlantData {
   side: number
   plants: Rows & { /** Number in FORMS. */ form: Uint8Array }
+  /** How many plants of each block are taller than a bush: they stand first in the block, so far away the others can be left out. */
+  tall: Uint32Array
   tea: Rows
   /** Plots of rice with their earth walls, one carpet for each block. `field`: red, green, blue, water. `lift`: how high the plants stand there, in metres * 127. Both and `normal` have four numbers a point, for the graphics card. */
   fields: ({ position: Float32Array; normal: Int8Array; field: Uint8Array; lift: Uint8Array; index: Uint32Array } | null)[]

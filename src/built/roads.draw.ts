@@ -32,7 +32,8 @@ vec4 road() {
   /* inside of a road that leads this one, only that one is seen; no side hangs down in it */
   if (vDown.y > (of > .5 ? -.15 : ${UNDER.toFixed(2)})) discard;
   float open_ = vDown.z;
-  if (of > .5) return vec4(dust * .8, smoothstep(.07, .12, vDown.x) * (1. - smoothstep(.2, .5, open_)));
+  if (of > .5 && !gl_FrontFacing) discard;
+  if (of > .5) return vec4(mix(dust, vec3(.115, .115, .05), .5 * some), smoothstep(.10, .17, vDown.x) * (1. - smoothstep(.2, .5, open_)));
   float edge = half_ + .22 - abs(x), a = 1.; vec3 c;
   /* where streets open into each other there is no edge */
   float mouth = smoothstep(.45, .9, open_), bare = max(mouth, smoothstep(-.9, -.1, vDown.y)); if (kind < 7.5) edge = mix(edge, max(edge, 1.2), bare * step(0., edge));
@@ -46,7 +47,7 @@ vec4 road() {
   if (s < .5) {
     /* tar: grey, not black; paler where wheels run, patched, with small cracks */
     float wheels = path ? 0. : in1(abs(abs(x) - half_ * .5) , half_ * .16, .5), patch_ = step(.86, soft(floor(m * vec2(.55, .22)) * 1.7 + kind)) * mid_, crack = (1. - smoothstep(.0, .022, abs(.6 * soft(m * vec2(2.3, 1.7) + 60.) + .4 * soft(m * vec2(7., 6.) + 9.) - .5))) * near;
-    c = vec3(.118, .116, .114) * (.84 + .28 * big) * (.72 + .56 * fine) * (1. + .16 * wheels); c *= 1. - .14 * patch_; c *= 1. - .30 * crack * smoothstep(.55, .8, big);
+    c = vec3(.118, .116, .114) * (.84 + .28 * big) * (.72 + .56 * fine) * (1. + .16 * wheels); c *= 1. - .05 * patch_; c *= 1. - .30 * crack * smoothstep(.55, .8, big);
     c = mix(c, dust, smoothstep(.75, .0, edge + rough * 1.6) * (kind > 2.5 ? .75 : .4) + smoothstep(.55, .95, big) * (kind > 3.5 ? .16 : .05));
   } else if (s < 1.5) { c = vec3(.36, .345, .315) * (.8 + .25 * big) * (.86 + .28 * fine); c *= 1. - .4 * (1. - smoothstep(.0, .03, abs(fract(y / 4.) - .5) * 4. )) * mid_; c = mix(c, dust, smoothstep(.4, 0., edge + rough) * .6); rough *= .5; }
   else if (s < 2.5) {

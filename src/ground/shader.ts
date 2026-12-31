@@ -91,7 +91,8 @@ if (away < 330.) {
   /* earth beside green must not turn purple */
   diffuseColor.b = mix(min(diffuseColor.b, .62 * diffuseColor.g), diffuseColor.b, c.y);
   gHigh = (mix(crumb * .022 + crack * c.y * .22, .01 + blade * .007 * c.x, on) + ripple * .012) * here;
-  gPool = uWet * smoothstep(.02, .1, (gWide.r - .5) + (few.r - .5) * .5 - .2 + .14 * uWet) * smoothstep(.985, .996, vUp.y) * (1. - .7 * on) * (1. - sand) * (1. - smoothstep(120., 300., away));
+  /* water stands only where it is really flat */
+  gPool = uWet * smoothstep(.0, .06, (gWide.r - .5) * .55 + (few.r - .5) * .85 - .24 + .1 * uWet) * smoothstep(.9965, .9993, vUp.y) * (1. - .7 * on) * (1. - sand) * (1. - smoothstep(60., 200., away));
   gHigh *= 1. - gPool; diffuseColor.rgb *= 1. - .55 * gPool;
 }`
 
@@ -102,7 +103,7 @@ gBig = chance(uMany.x, vec2(1., 0.)); gWide = chance(uMany.y, vec2(2., 1.));
 vec2 rim = min(vPart, 1. - vPart) * uSide, stray = (vec2(gWide.r, gBig.r * .5 + gWide.a * .5) - .5) * smoothstep(1., 26., min(rim.x, rim.y));
 ${close ? 'vec4 few = chance(uMany.z, vec2(1., -2.)), fine = chance(uMany.w, vec2(3., 2.));' : ''}
 vec3 seen = uHas.x > .5 ? sunny(${soft ? 'pictureAt(' : 'texture2D(uPicture, '}vPart + stray * 15. / uSide)${soft ? '' : '.rgb'}) : uPlain;
-int is = uHas.y > .5 ? kindAt(ivec2(floor(vPart * vec2(textureSize(uCover, 0)) + stray * 1.5${close ? ' + (few.rg - .5) * vec2(1.3, .8) * smoothstep(1., 26., min(rim.x, rim.y))' : ''}))) : 0;
+int is = uHas.y > .5 ? kindAt(ivec2(floor(vPart * vec2(textureSize(uCover, 0)) + stray * 1.5${close ? ' + (vec2(few.r, fine.r) - .5) * vec2(1.3, .8) * smoothstep(1., 26., min(rim.x, rim.y))' : ''}))) : 0;
 vec4 what = uHas.y > .5 ? uKindC[is] : vec4(0.);
 /* from above: strokes like bushes and tufts, fields with a tone of their own, crowns of trees */
 float grain = 1. + (gBig.r - .5) * .25 + (gWide.r - .5) * .5 + (gWide.g - .5) * .3 + (gBig.g - .5) * .3;

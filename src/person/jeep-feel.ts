@@ -64,7 +64,7 @@ export const BODY = {
 /** Measures, which the drawn shape and the wheels share: from the middle to the axles, to the wheels, and the size of a wheel. */
 export const SIZE = { axle: 1.15, track: 0.66, wheel: 0.365, long: 3.8, wide: 1.6 }
 /** Where the driver sits (the hips), has the eyes, and holds the wheel: right, for in India one drives on the left. x right, y up, z back. `tilt`: how far the wheel lies back. */
-export const SEAT = { x: 0.35, y: 0.92, z: 0.36 }, EYES = { x: 0.35, y: 1.62, z: 0.24 }, HANDS = { x: 0.35, y: 1.15, z: -0.03, round: 0.185, tilt: 0.94 }
+export const SEAT = { x: 0.35, y: 0.92, z: 0.36 }, EYES = { x: 0.35, y: 1.56, z: 0.44 }, HANDS = { x: 0.35, y: 1.15, z: -0.03, round: 0.185, tilt: 0.94 }
 export const EYE = {
   /** Behind the jeep: distance, height of what one looks at, how steeply one looks down. */
   far: 6.4, high: 1.35, down: 0.21,

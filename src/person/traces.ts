@@ -19,7 +19,7 @@ export function createTraces(scene: Scene, look: Look) {
     fragmentShader: `uniform float night; varying vec2 at; varying float age, what, some;
       float blot(vec2 p) { return sin(p.x * 3.1 + some * 9.) * sin(p.y * 3.7 + some * 5.) * .5 + sin(p.x * 7.3 - p.y * 5.1 + some * 3.) * .25; }
       void main() { float r = length(at), a; vec3 c;
-        if (what > .5) { float w = mix(.22, .07, age); a = (1. - smoothstep(0., w, abs(r - 1. + w))) * (1. - age) * .5; c = vec3(.85, .93, .95); }
+        if (what > .5) { float w = mix(.22, .07, age); a = (1. - smoothstep(0., w, abs(r - 1. + w))) * (1. - age) * .32; c = vec3(.85, .93, .95); }
         else { a = (1. - smoothstep(.1, 1., r + blot(at) * .35)) * (1. - age) * smoothstep(0., .12, age) * .13; c = vec3(.72, .60, .46); }
         if (a < .004) discard; gl_FragColor = vec4(c * mix(1., .12, night), a);
         #include <colorspace_fragment>

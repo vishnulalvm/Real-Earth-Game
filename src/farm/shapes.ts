@@ -98,14 +98,15 @@ export function hillsOf(f: Found, height: Height): Hills {
   }
   return { hill: new Float32Array(hill), more: new Uint8Array(more), cells: new Float32Array(cells) }
 }
-/** One hill: leaves of two pieces, and stalks with an ear of three. */
-export const LEAVES = 5, EARS = 3
+/** One hill: leaves of two pieces, stalks with an ear of three, and behind them two small sheets on which more leaves are drawn. */
+export const LEAVES = 3, EARS = 2, SHEETS = 2
+/** position: side of the leaf, then what it is: 0 leaf, 1 stalk with an ear, 2 sheet. blade: where it leans to, how far along it, its number. */
 export function hillShape(): { position: Float32Array; blade: Float32Array; index: Uint16Array } {
-  const p: number[] = [], b: number[] = [], index: number[] = []
-  for (let k = 0; k < LEAVES + EARS; k++) {
-    const a = k * 2.39996 + 0.3, ear = k >= LEAVES, ts = ear ? [0, 0.5, 0.78, 1] : [0, 0.52, 1], start = p.length / 3
-    ts.forEach((t, i) => { for (const e of i === ts.length - 1 ? [0] : [-1, 1]) { p.push(e, ear ? 1 : 0, 0); b.push(Math.cos(a), Math.sin(a), t, k / 8) } })
-    for (let i = 0; i < ts.length - 1; i++) { const o = start + i * 2; if (i === ts.length - 2) index.push(o, o + 1, o + 2); else index.push(o, o + 1, o + 2, o + 2, o + 1, o + 3) }
+  const p: number[] = [], b: number[] = [], index: number[] = [], n = LEAVES + EARS + SHEETS
+  for (let k = 0; k < n; k++) {
+    const kind = k < LEAVES ? 0 : k < LEAVES + EARS ? 1 : 2, a = kind === 2 ? (k - LEAVES - EARS) * 1.5 + 0.4 : k * 2.39996 + 0.3, ts = [[0, 0.52, 1], [0, 0.5, 0.78, 1], [0, 1]][kind], start = p.length / 3
+    ts.forEach((t, i) => { for (const e of i === ts.length - 1 && kind !== 2 ? [0] : [-1, 1]) { p.push(e, kind, 0); b.push(Math.cos(a), Math.sin(a), t, k / n) } })
+    for (let i = 0; i < ts.length - 1; i++) { const o = start + i * 2; if (i === ts.length - 2 && kind !== 2) index.push(o, o + 1, o + 2); else index.push(o, o + 1, o + 2, o + 2, o + 1, o + 3) }
   }
   return { position: new Float32Array(p), blade: new Float32Array(b), index: new Uint16Array(index) }
 }
@@ -113,7 +114,7 @@ export function hillShape(): { position: Float32Array; blade: Float32Array; inde
 /* ---------- gate, board, sacks ---------- */
 
 type RGB = [number, number, number]
-const WOOD: RGB = [0.21, 0.135, 0.075], OLD: RGB = [0.27, 0.2, 0.13], STONE: RGB = [0.3, 0.27, 0.225], JUTE: RGB = [0.45, 0.33, 0.185]
+const WOOD: RGB = [0.21, 0.135, 0.075], OLD: RGB = [0.27, 0.2, 0.13], STONE: RGB = [0.3, 0.27, 0.225], JUTE: RGB = [0.5, 0.385, 0.225]
 /** Things made of boxes and sacks, all in one list. The white corner of the picture is at uv 0.99, 0.99. */
 class Things {
   p: number[] = []; n: number[] = []; uv: number[] = []; c: number[] = []; part: number[] = []; i: number[] = []
@@ -131,15 +132,17 @@ class Things {
       if (dir > 0) this.i.push(start, start + 1, start + 2, start, start + 2, start + 3); else this.i.push(start, start + 2, start + 1, start, start + 3, start + 2)
     }
   }
-  /** A filled sack that lies: a soft cushion with two corners tied. */
+  /** A filled sack: full in the middle, a seam at one end, and tied at the other, where the cloth opens again. It lies, or `stands` on its seam. */
   sack(at: [number, number, number], turn: number, part: number, r: () => number, stands = false) {
-    const nu = 8, nv = 7, start = this.p.length / 3, co = Math.cos(turn), si = Math.sin(turn), [L, H, W] = stands ? [0.25, 0.42, 0.22] : [0.44, 0.16, 0.27], tone = 0.86 + r() * 0.28, sag = r() * 6
-    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-      const a = (i / nu) * Math.PI * 2, b = (j / nv - 0.5) * Math.PI, pw = (v: number, e: number) => Math.sign(v) * Math.abs(v) ** e, x = pw(Math.cos(b), 0.55) * pw(Math.cos(a), 0.6), z = pw(Math.cos(b), 0.55) * pw(Math.sin(a), 0.6), y = pw(Math.sin(b), 0.75), fold = 1 + 0.05 * Math.sin(a * 3 + sag + y * 3), top = stands ? 1 - 0.45 * ramp(0.55, 1, y) : 1
-      const px = x * L * fold * top, py = y * H * (stands ? 1 : 1 - 0.12 * (x * x)), pz = z * W * fold * top, nx = Math.cos(b) * Math.cos(a), nz = Math.cos(b) * Math.sin(a), ny = Math.sin(b), l = Math.hypot(nx, ny, nz) || 1, light = 0.8 + 0.2 * (y * 0.5 + 0.5)
-      this.p.push(at[0] + px * co + pz * si, at[1] + py, at[2] - px * si + pz * co); this.n.push((nx * co + nz * si) / l, ny / l, (-nx * si + nz * co) / l); this.uv.push(0.992, 0.992); this.c.push(...JUTE.map((v) => v * tone * light)); this.part.push(...at, part)
-      if (i < nu && j < nv) { const k = start + j * (nu + 1) + i; this.i.push(k, k + nu + 1, k + 1, k + 1, k + nu + 1, k + nu + 2) }
-    }
+    const rings: [number, number][] = [[-1, 0.12], [-0.97, 0.62], [-0.78, 0.94], [-0.3, 1.02], [0.25, 1], [0.6, 0.86], [0.76, 0.34], [0.92, 0.56], [0.9, 0.05]], around = 8, start = this.p.length / 3, co = Math.cos(turn), si = Math.sin(turn), [L, H, W] = stands ? [0.46, 0.21, 0.23] : [0.47, 0.155, 0.27], tone = 0.84 + r() * 0.3, sag = r() * 6, pw = (v: number, e: number) => Math.sign(v) * Math.abs(v) ** e
+    rings.forEach(([x, wide], j) => { for (let i = 0; i <= around; i++) {
+      const a = (i / around) * Math.PI * 2, cy = Math.sin(a), cz = Math.cos(a), fold = 1 + 0.045 * Math.sin(a * 3 + sag + x * 4), before = rings[Math.max(0, j - 1)], after = rings[Math.min(rings.length - 1, j + 1)], lean = j < 7 ? -(after[1] - before[1]) / Math.max(0.1, after[0] - before[0]) * 0.45 : 0.6
+      let y = pw(cy, 0.72) * H * wide * fold; if (!stands && y < 0) y *= 0.94; const z = pw(cz, 0.72) * W * (wide * 0.94 + 0.06) * fold, l = Math.hypot(lean, 1), n = [lean / l, (cy * W) / Math.hypot(cy * W, cz * H) / l, (cz * H) / Math.hypot(cy * W, cz * H) / l]
+      // Standing: what was along is now up.
+      const [px, py, pz, nx, ny, nz] = stands ? [-y, x * L, z, -n[1], n[0], n[2]] : [x * L, y - 0.03 * x * x, z, n[0], n[1], n[2]], light = (j === 6 ? 0.55 : 0.82) + 0.18 * (ny * 0.5 + 0.5)
+      this.p.push(at[0] + px * co + pz * si, at[1] + py, at[2] - px * si + pz * co); this.n.push(nx * co + nz * si, ny, -nx * si + nz * co); this.uv.push(0.992, 0.992); this.c.push(...JUTE.map((v) => v * tone * light)); this.part.push(...at, part)
+      if (i < around && j < rings.length - 1) { const k = start + j * (around + 1) + i, q = k + around + 1; this.i.push(k, q, k + 1, k + 1, q, q + 1) }
+    } })
   }
   done(): Mesh3 { return { position: new Float32Array(this.p), normal: new Float32Array(this.n), index: new Uint32Array(this.i), more: { uv: [new Float32Array(this.uv), 2], color: [new Float32Array(this.c), 3], aPart: [new Float32Array(this.part), 4] } } }
 }

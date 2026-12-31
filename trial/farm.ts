@@ -15,7 +15,7 @@ import { newSeason, type Season } from '../src/farm/season'
 
 const hash = decodeURI(location.hash), word = (key: string) => new RegExp(`[#&]${key}=([^&]+)`).exec(hash)?.[1], three = (key: string, or: number[]) => (word(key)?.split(',').map(Number) ?? or) as [number, number, number]
 const t = await openTrial(), side = t.ground.frame.side, begin = performance.now(), found = findFarm(t.pieces, side, t.start.x, t.start.z); if (!found) throw Error('There is no land for a farm here.')
-const took = performance.now() - begin, bare = (x: number, z: number, more: number) => within(found.field, x, z, more) || within(found.yard, x, z, more)
+const took = performance.now() - begin, bare = (x: number, z: number, more: number) => within(found.field, x, z, more + 0.2) || within(found.yard, x, z, more + 1.5)
 
 // The wild plants stay out of the field here by taking them out of what the worker made. On the page they are kept out while drawing.
 function keepOut(data: PlantData, px: number, pz: number): void {
@@ -36,9 +36,17 @@ const base: Season = { ...newSeason(), stage: 'growing', health: 1 }, STAGES: Re
 const words = ['rain, strong wind', 'dry'], show = (name: string, more: Partial<Season> = {}, rain = 0) => field.show({ ...base, ...STAGES[name], ...more }, { rain, words })
 show(word('stage') ?? 'green', JSON.parse(word('with') ?? '{}'), Number(word('rain') ?? 0))
 t.look.wet.value = Number(word('damp') ?? 0); const wind = Number(word('wind') ?? 4); t.look.wind.value.set(wind, wind * 0.3)
+// #sheet=stage/cam/to/{"more":1}/rain;...: several pictures in one, so that the browser starts only once.
+const jobs = word('sheet')?.split(';').map((j) => j.split('/')), shots: HTMLImageElement[] = []; let job = 0, shown = 0, view = { cam: three('cam', [-30, 1.7, 26]), to: three('to', [0, 0.2, 0]) }
+const next = () => { const j = jobs![job]; show(j[0], JSON.parse(j[3] || '{}'), Number(j[4] || 0)); t.look.wet.value = Number(j[4]) > 0 ? 1 : 0; const n = (w: string) => w.split(',').map(Number) as [number, number, number]; view = { cam: n(j[1]), to: n(j[2]) } }
+if (jobs) next()
 let cost = 0, frames = 0; const person = new THREE.Vector3(), foot = word('at') ? world(three('at', [0, 0, 0])) : null
 t.run((dt) => {
-  t.camera.position.copy(world(three('cam', [-30, 1.7, 26]))); t.camera.lookAt(world(three('to', [0, 0.2, 0]))); t.camera.updateMatrixWorld()
+  if (jobs && ++shown % 110 === 0) {
+    const img = new Image(); t.renderer.render(t.scene, t.camera); img.src = t.renderer.domElement.toDataURL('image/jpeg', 0.9); shots.push(img)
+    if (++job < jobs.length) next(); else { t.renderer.setAnimationLoop(null); t.renderer.domElement.remove(); const cols = Math.ceil(Math.sqrt(shots.length)); document.body.style.cssText = `margin:0;display:grid;overflow:visible;grid-template-columns:repeat(${cols},1fr)`; document.querySelector('#ui')?.remove(); for (const i of shots) { i.style.width = '100%'; document.body.append(i) } document.documentElement.dataset.done = '1'; return }
+  }
+  t.camera.position.copy(world(view.cam)); t.camera.lookAt(world(view.to)); t.camera.updateMatrixWorld()
   for (const { p, d } of all) d.update?.(eye.set(t.camera.position.x - p.x, t.camera.position.y, t.camera.position.z - p.z))
   person.copy(foot ?? new THREE.Vector3(1e5, 0, 0)); grass?.update(t.camera, t.camera.position, dt); const a = performance.now(); field.update(dt, person); cost += performance.now() - a; frames++
 })
