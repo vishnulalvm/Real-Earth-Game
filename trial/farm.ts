@@ -28,7 +28,8 @@ const grass = hash.includes('alone') ? null : createGrass({ scene: t.scene, look
 t.renderer.shadowMap.type = THREE.PCFShadowMap
 
 const field = createField({ scene: t.scene, look: t.look, ground: t.ground, found, calm: false }), c = Math.cos(found.field.turn), s = Math.sin(found.field.turn)
-const world = ([u, y, v]: [number, number, number]) => new THREE.Vector3(found.field.x + u * c - v * s, found.field.y + y, found.field.z + u * s + v * c)
+// &market=1: the metres are from the stall at the market, x along its road and v towards it.
+const m = found.market, my = t.ground.height(m.x, m.z) ?? 0, world = ([u, y, v]: [number, number, number]) => word('market') ? new THREE.Vector3(m.x - m.out.z * u - m.out.x * v, my + y, m.z + m.out.x * u - m.out.z * v) : new THREE.Vector3(found.field.x + u * c - v * s, found.field.y + y, found.field.z + u * s + v * c)
 const base: Season = { ...newSeason(), stage: 'growing', health: 1 }, STAGES: Record<string, Partial<Season>> = {
   bare: { stage: 'bare' }, puddles: { stage: 'bare', water: 14 }, wet: { stage: 'prepared', water: 22 }, seedling: { growth: 0.07, water: 40 }, young: { growth: 0.25, water: 45 }, green: { growth: 0.55, water: 40 }, weedy: { growth: 0.42, water: 30, weeds: 0.6 }, ill: { growth: 0.5, water: 0, health: 0.4 },
   golden: { growth: 0.97, water: 6 }, flat: { growth: 0.97, water: 12, flat: 0.75 }, cut: { stage: 'sold', growth: 1, water: 0 }, yard: { stage: 'yard', growth: 1, kilos: 900, grain: 0.19 }, sacks: { stage: 'sacks', growth: 1, kilos: 940, grain: 0.14 },

@@ -9,15 +9,15 @@ import { createField, type Field } from './field'
 import { findFarm, type Found } from './find'
 import { createPlay, type Offer, type Play, type Say, type Shown, type Spot, type Weather, type Where } from './play'
 import { kept, type Shelf } from './save'
-import { can, newSeason, over } from './season'
+import { can, over, sacks } from './season'
 import { within } from './shapes'
 
 export { FarmPanel } from './Panel'
 export type { Offer, Shown, Spot, Weather }
 export interface FarmOptions {
   scene: Object3D; ground: Ground; look: Look; /** Where to look for a field. */ place: Place; say: Say; calm: boolean
-  /** Where the jeep stands, or null. When it is given, the sacks are loaded and sold only with the jeep beside. */
-  jeep?: () => Spot | null
+  /** Where the jeep stands, or null. When it is given, the sacks are loaded and sold only with the jeep beside, and they lie on its `bed`. */
+  jeep?: () => (Spot & { driving: boolean; bed: Object3D }) | null
   server?: string
 }
 export interface Farm {
@@ -91,15 +91,17 @@ export function createFarm({ scene, ground, look, place, say, calm, jeep, server
     const p = toMetres(ground.frame, place); found = findFarm(ground.pieces(), ground.frame.side, p.x, p.z); if (!found) return false
     field = createField({ scene, look, ground, found, calm }); lying = heights(); return true
   }
-  const old = kept(shelf)
+  const old = kept(shelf); let year = old?.year ?? YEAR
+  /** Each season has the weather of another year, back to 2021, and then from the front. */
+  const before = () => YEAR - ((YEAR - year + 1) % 5)
   function begin(): Promise<boolean> {
     return new Promise((done) => {
       const lands = found ? Promise.resolve(true) : land(), ask = () => {
         waiting = NOTHING; changed()
-        Promise.all([lands, weatherFor(old?.year ?? YEAR)]).then(([there, w]) => {
+        Promise.all([lands, weatherFor(year)]).then(([there, w]) => {
           if (gone) return done(false)
           if (!there || !field) { trouble('There is no flat field here for a farm.'); return done(false) }
-          play = createPlay({ hours: w.hours, year: w.year, sold: old?.sold, season: old?.season, shelf, say, at, jeep, begins: (what, seconds) => field?.work(what, seconds) }); play.on(changed); show(); changed(); done(true)
+          year = w.year; play = createPlay({ hours: w.hours, year, sold: old?.sold, season: old?.season, shelf, say, at, jeep, begins: (what, seconds) => field?.work(what, seconds) }); play.on(changed); show(); changed(); done(true)
         }, () => { if (gone) return done(false); trouble('The weather of the season could not be loaded.', ask) })
       }
       ask()
@@ -123,10 +125,12 @@ export function createFarm({ scene, ground, look, place, say, calm, jeep, server
       return out
     },
     near: (x, z) => play?.offer(x, z) ?? null, act: () => { const did = play?.act() ?? false; if (did) show(); return did }, skipNight: () => play?.skipNight(),
-    again() { if (!play || !over(play.season)) return; const p = play; void weatherFor(YEAR - (((YEAR - (old?.year ?? YEAR)) + 1 + turns++) % 5)).then((w) => { if (!gone) { p.again(w.hours, w.year); show() } }, () => { if (!gone) say('The weather of the season could not be loaded.', { action: { label: 'Try again', run: () => { say(null); farm.again() } } }) }) },
+    again() { if (!play || !over(play.season)) return; const p = play; void weatherFor(before()).then((w) => { if (!gone) { year = w.year; p.again(w.hours, year); show() } }, () => { if (!gone) say('The weather of the season could not be loaded.', { action: { label: 'Try again', run: () => { say(null); farm.again() } } }) }) },
     update(dt, person) {
       if (relay > 0 && (relay -= dt) <= 0 && found && field) { const now = heights(); if (now.some((h, i) => Math.abs(h - lying[i]) > 0.03)) { found.field.y += now[0] - lying[0]; lying = now; field.lay() } }
       if (play) { play.update(dt, person); if (seen !== play.season) { seen = play.season; show() } }
+      // They are on the jeep when the loading is nearly done.
+      if (field && play) field.cargo(play.season.stage === 'loaded' && !(play.doing?.work === 'load' && play.doing.part < 0.75) ? jeep?.()?.bed ?? null : null, sacks(play.season))
       field?.update(dt, person)
     },
     weather: () => play?.weather() ?? null,
@@ -135,11 +139,9 @@ export function createFarm({ scene, ground, look, place, say, calm, jeep, server
     on: (l) => { listeners.add(l); return () => { listeners.delete(l) } },
     bare: (x, z, more = 0) => !!found && (within(found.field, x, z, more + 0.2) || within(found.yard, x, z, more + 1.5)),
     get rectangles() { return found ? [found.field, found.yard].flatMap((p) => [p.x, p.z, Math.cos(p.turn), Math.sin(p.turn)]).concat(found.field.long / 2 + 0.2, found.field.wide / 2 + 0.2, found.yard.long / 2 + 1.5, found.yard.wide / 2 + 1.5) : Array(12).fill(0) as number[] },
-    leave() { if (play && over(play.season)) play.again([play.weather()], YEAR); else play?.save() },
-    numbers: () => (field ? { 'farm triangles': field.numbers().triangles, 'farm hills': field.numbers().hills } : {}),
+    leave() { if (play && over(play.season)) play.again([play.weather()], before()); else play?.save() },
+    numbers: (): Record<string, number> => { const n = field?.numbers(); return n ? { 'farm triangles': n.triangles, 'farm hills': n.hills } : {} },
     dispose() { gone = true; stop.abort(); for (const e of ends) e(); field?.dispose(); field = null; listeners.clear() },
   }
   return farm
 }
-let turns = 0
-void newSeason

@@ -2,7 +2,7 @@
 import { DoubleSide, MeshLambertMaterial } from 'three'
 import { HOUSE, ROOF, type Pack } from '../data/pack'
 import type { Drawn, Look } from '../world/parts'
-import { REGIONS, regionOf } from './regions'
+import { isTower, REGIONS, regionOf } from './regions'
 import { blockOf, colours, dress, shapeOf } from './shade'
 import { chance, EMPTY, room, Sheet, transfer, type Part } from './shape'
 
@@ -17,7 +17,7 @@ function build(pack: Pack, side: number): { data: MiddleData; transfer: Transfer
   for (const r of roads) for (let i = 1; i < r.points.length; i += 3) { low[1] = Math.min(low[1], r.points[i] - 1); high[1] = Math.max(high[1], r.points[i] + 4) }
   if (low[1] > high[1]) return { data: { parts, region }, transfer: [] }
   const { at, scale } = room(low, high), s = new Sheet(at, scale, WIDE, THIN)
-  const put = (x: number, y: number, z: number, wall: number, top: number) => { const c = s.corner(x, y, z); s.b[c * THIN] = wall; s.b[c * THIN + 1] = top; return c }
+  let glass = 0; const put = (x: number, y: number, z: number, wall: number, top: number) => { const c = s.corner(x, y, z); s.b[c * THIN] = wall; s.b[c * THIN + 1] = top; s.b[c * THIN + 2] = glass; return c }
   for (const r of roads) {
     const p = r.points, w = r.width / 2 + 0.4
     let last = -1
@@ -32,7 +32,8 @@ function build(pack: Pack, side: number): { data: MiddleData; transfer: Transfer
     let dx = 1, dz = 0, best = 0; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n, x = r[j] - r[i], z = r[j + 1] - r[i + 1], l = Math.hypot(x, z); if (l > best) { best = l; dx = x / l; dz = z / l } }
     let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (let i = 0; i < n; i += 2) { const a = (r[i] * dx + r[i + 1] * dz) * side, b = (r[i + 1] * dx - r[i] * dz) * side; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b) }
     if ((a1 - a0) * (b1 - b0) < LEAST) continue
-    const sloped = h.roof !== ROOF.flat && h.rings.length === 1 && h.kind !== HOUSE.industry, wall = h.colour & 15, top = (h.roof === ROOF.tiles ? 16 : h.roof === ROOF.metal ? 32 : 48) + Math.floor(chance(h.seed, 0) * 4), y0 = h.floor - DEEP, y1 = h.floor + h.height, half = (b1 - b0) / 2, over = sloped ? 0.4 : 0
+    glass = isTower(h, region) ? 1 : 0
+    const sloped = h.roof !== ROOF.flat && h.rings.length === 1 && h.kind !== HOUSE.industry && !glass, wall = h.colour & 15, top = (h.roof === ROOF.tiles ? 16 : h.roof === ROOF.metal ? 32 : 48) + Math.floor(chance(h.seed, 0) * 4), y0 = h.floor - DEEP, y1 = h.floor + h.height, half = (b1 - b0) / 2, over = sloped ? 0.4 : 0
     const c = (a: number, b: number, y: number) => put(a * dx - b * dz, y, a * dz + b * dx, wall, top), k = c(a0 - over, b0 - over, y0); c(a1 + over, b0 - over, y0); c(a1 + over, b1 + over, y0); c(a0 - over, b1 + over, y0); c(a0 - over, b0 - over, y1); c(a1 + over, b0 - over, y1); c(a1 + over, b1 + over, y1); c(a0 - over, b1 + over, y1)
     for (let e = 0; e < 4; e++) { const f = (e + 1) % 4; s.tri(k + f, k + e, k + 4 + e); s.tri(k + f, k + 4 + e, k + 4 + f) }
     if (sloped) {
@@ -48,15 +49,16 @@ function draw(data: MiddleData, look: Look): Drawn {
   const all = [...r.walls, ...r.tiles, ...r.tiles, ...r.tiles, ...r.tiles].slice(0, 32); r.metal.forEach((c) => all.push(c)); while (all.length < 48) all.push(r.metal[0]); for (let i = 0; i < 4; i++) all.push(r.flat)
   dress(material, 'middle', look, 'houses', born, { uAll: { value: colours(all) } }, {
     head: `attribute vec4 aLook; flat varying vec2 vLook; varying float vTall;`,
-    place: `vLook = aLook.xy; vTall = 0.; { vec2 at = (modelMatrix * vec4(position, 1.)).xz; float k = min(uBorn, front(at)); transformed.y -= (1. - k) * (1. - k) * 1200.; }`,
+    place: `vLook = aLook.xy; vTall = aLook.z; { vec2 at = (modelMatrix * vec4(position, 1.)).xz; float k = min(uBorn, front(at)); transformed.y -= (1. - k) * (1. - k) * 1200.; }`,
     after: `mvPosition.xyz *= .998; gl_Position = projectionMatrix * mvPosition;`,
     inside: `flat varying vec2 vLook; varying float vTall; uniform vec3 uAll[52];`,
     // Which way a face looks is known from the screen alone: level ones are roofs.
     colour: `vec3 across_ = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); float up_ = abs(dot(across_, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz)));
-if (vLook.y > 99.) diffuseColor.rgb = vLook.y > 101.5 && vLook.y < 102.5 ? vec3(.26, .17, .11) : vec3(.15, .148, .145); else diffuseColor.rgb = up_ > .3 ? uAll[int(vLook.y + .5)] * .85 : uAll[int(vLook.x + .5)] * .72;`,
+if (vLook.y > 99.) diffuseColor.rgb = vLook.y > 101.5 && vLook.y < 102.5 ? vec3(.26, .17, .11) : vec3(.15, .148, .145); else diffuseColor.rgb = up_ > .3 ? uAll[int(vLook.y + .5)] * .85 : mix(uAll[int(vLook.x + .5)] * .72, vec3(.20, .23, .25), vTall * .6);`,
     glow: `if (vLook.y < 99. && up_ < .3) totalEmissiveRadiance += smoothstep(.3, .9, uNight) * vec3(1., .62, .28) * .10;`,
   })
   const blocks = data.parts.map((p) => { if (!p) return null; const shape = shapeOf(p, WIDE, THIN, [['position', 'shorts', 0, 3], ['aLook', 'bytes', 0, 4]]); free.push(() => shape.main.dispose()); return blockOf(p, shape, material, () => {}).block })
   return { blocks, born, dispose: () => { for (const f of free) f() } }
 }
 export const middle = { build, draw }
+export { build as buildMiddle, draw as drawMiddle }

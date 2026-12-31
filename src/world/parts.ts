@@ -2,6 +2,7 @@
 import type { Object3D, Color, Vector2, Vector3 } from 'three'
 import type { Pack } from '../data/pack'
 import type { Frame, Tile } from './geo'
+import type { RoadSurface } from '../person/surface'
 
 /** Numbers that all materials of the land share. Each is a uniform: put the very same object into the material, and it changes everywhere at once. */
 export interface Look {
@@ -62,6 +63,8 @@ export interface Ground {
   onPieces: (call: () => void) => () => void
   /** The trunks of the trees within `r` metres, in metres near zero. Not there on grounds without trees. */
   trunks?: (x: number, z: number, r: number) => Trunk[]
+  /** The finished surface of the roads of a near square, for the physics. Null as long as it is not made. */
+  roads?: (piece: Piece) => RoadSurface | null
   /** Called when the zero point moved: add these metres to every place you keep. */
   onShift: (call: (x: number, z: number) => void) => () => void
 }

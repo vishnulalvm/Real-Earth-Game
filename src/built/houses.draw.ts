@@ -22,7 +22,7 @@ const AFTER = `if (up <= 0.) gl_Position = vec4(2., 2., 2., 1.);`
 const INSIDE = /* glsl */ `
 varying vec2 vWall; flat varying vec4 vIs; flat varying vec4 vHow; varying float vBase;
 uniform vec3 uWalls[16], uTiles[4], uMetal[4], uFlat, uFoot, uFrame, uWood; uniform vec4 uWays;
-float gGlass = 0., gLit = 0., gShine = 0.;
+float gGlass = 0., gLit = 0., gShine = 0., gSky = 0.;
 /* how much of a point lies within half a width: soft over one point of the screen */
 float in1(float x, float half_, float w) { return clamp((half_ - abs(x)) / max(w, 1e-4) + .5, 0., 1.); }
 float in2(vec2 p, vec2 half_, vec2 w) { return in1(p.x, half_.x, w.x) * in1(p.y, half_.y, w.y); }
@@ -78,6 +78,34 @@ vec3 wall() {
   if (balcony) { float rail = in2(p - vec2(0., .52), vec2(half_.x + .3, .5), w), rod = max(in1(fract(p.x * 8.) - .5, .11, w.x * 8.), max(in1(p.y - .98, .03, w.y), in1(p.y - .06, .05, w.y))); rod = mix(rod, .35, smoothstep(.03, .12, w.x)); c = mix(c, tall ? vec3(.025) : vec3(.6, .58, .53), rail * rod); gGlass *= 1. - rail * rod; }
   return c;
 }
+/* like in1 for something that comes again after so many metres: from afar its mean, so that nothing flickers */
+float again(float x, float half_, float every, float w) { return mix(in1(x, half_, w), min(1., 2. * half_ / every), smoothstep(.3, .8, w / every)); }
+/* Towers: glass on every floor. Five ways of building them, and five tints of glass. */
+vec3 tower() {
+  float seed = vIs.z, wide = max(vHow.x, .1), high = vHow.y, many = vHow.z * 2.; vec2 cell = vec2(vWall.x / ${STEP.bay}., vWall.y / 128.), m = cell * vec2(wide, high), w = max(fwidth(m), vec2(1e-4));
+  float bay = floor(cell.x), level_ = floor(cell.y), way = floor(fract(seed * .3819) * 5.), near = 1. - smoothstep(.12, .5, max(w.x / wide, w.y / high)); vec2 p = vec2((fract(cell.x) - .5) * wide, fract(cell.y) * high);
+  vec3 paint = mix(wallColour(seed), vec3(.56, .57, .58), .25 + .4 * fract(seed * .217)), c = paint * (.95 + .08 * soft(m * vec2(.3, .12) + seed));
+  if (m.y < 0.) return mix(uFoot, paint * .7, .5);
+  /* the wall around the roof, and a floor for machines below it */
+  if (level_ >= many) return c;
+  if (level_ > many - 1.5 && way != 2.) return c * mix(.62, .55 + .3 * step(.5, fract(p.y * 4.)), near);
+  bool lobby = level_ < .5, home = way == 3. && !lobby;
+  float base = lobby ? .12 : way == 0. ? .95 : way == 1. ? .5 : way == 2. ? .0 : way == 3. ? .08 : .6, top = lobby ? high - .6 : way == 0. ? high - .4 : way == 1. ? high - .3 : way == 2. ? high : way == 3. ? high - .34 : high - .2;
+  float every = way == 4. ? wide * .5 : wide, pier = min(lobby ? .2 : way == 1. ? .3 : way == 4. ? .2 : 0., every * .16), side_ = (.5 - abs(fract(cell.x * wide / every) - .5)) * every;
+  float g = again(p.y - (base + top) * .5, (top - base) * .5, high, w.y); if (pier > 0.) g *= 1. - again(side_, pier, every, w.x);
+  if (home) g *= mix(step(.5, mod(bay + floor(seed), 3.)), .67, 1. - near);
+  /* glass: the lower floors show the town, the upper ones the sky; panes differ a little, some have a blind */
+  float pick = floor(fract(seed * .7071) * 5.), luck = dice(vec2(bay + 3., level_ * 7. + seed)), rise = clamp(m.y / max(many * high, 1.), 0., 1.);
+  vec3 tint = pick < 1. ? vec3(.095, .15, .19) : pick < 2. ? vec3(.085, .14, .135) : pick < 3. ? vec3(.15, .125, .095) : pick < 4. ? vec3(.115, .125, .135) : vec3(.055, .095, .155);
+  vec3 glass = tint * (.65 + .75 * rise) * mix(1., .82 + .36 * luck, near); glass = mix(glass, vec3(.27, .26, .24), near * step(.8, dice(vec2(bay * 5. + 11., level_ + seed * 1.7))) * .45 * step(high * .5, p.y));
+  if (way == 2. && !lobby) glass *= 1. - .42 * again(p.y - .35, .35, high, w.y);
+  float bar = (1. - smoothstep(.05, .2, w.x)) * in1((.5 - abs(fract(cell.x * 2.) - .5)) * wide * .5, .03, w.x); if (way == 2.) bar = max(bar, (1. - smoothstep(.05, .2, w.y)) * max(in1(p.y - .7, .03, w.y), in1(min(p.y, high - p.y), .03, w.y)));
+  if (home) { /* balconies: a pale edge of the floor, a rail of glass, shade below the next one */
+    glass *= 1. - .4 * again(p.y - top, .5, high, w.y); glass = mix(glass, vec3(.30, .34, .35), .5 * again(p.y - .55, .48, high, w.y)); }
+  c = mix(c, mix(glass, way == 2. ? vec3(.2) : paint * .5, bar), g); gGlass = g * (1. - bar); gSky = home ? .1 : .35;
+  float lit = mix(step(.56, dice(vec2(floor(bay / (home ? 1. : 2.)) + seed, level_ * 3.))), .42, 1. - near); gLit += g * (1. - bar) * (lobby ? .9 : lit * (.55 + .4 * luck));
+  return c;
+}
 vec3 tiles(vec3 base, vec2 m, vec2 size, float round_) {
   vec2 w = max(fwidth(m), vec2(1e-4)), t = m / size; float row = floor(t.y); t.x += mod(row, 2.) * .5; vec2 f = fract(t); float near = 1. - smoothstep(.12, .6, max(w.x / size.x, w.y / size.y));
   float one = dice(vec2(floor(t.x), row) + vIs.z), old = soft(m * vec2(.5, .35) + vIs.z * 3.1), moss = soft(m * vec2(1.7, .8) + vIs.z);
@@ -87,6 +115,7 @@ vec3 tiles(vec3 base, vec2 m, vec2 size, float round_) {
 vec3 material_() {
   float of = vIs.x, seed = vIs.z; vec2 m = vWall / 100.; vec3 paint = wallColour(seed);
   if (of < .5) return wall();
+  if (of > 9.5) return tower();
   if (of < 1.5) return paint * (.98 - .12 * soft(m * 1.3 + seed));
   if (of < 2.5) return gl_FrontFacing ? tiles(uTiles[int(mod(seed, 4.))], m, vec2(.24, .31), 1.) : uWood * (.6 + .5 * step(.2, fract(m.x * 1.7)));
   if (of < 3.5) { float a = soft(m * .8 + seed), b = soft(m * 3.1 - seed); return uFlat * (.72 + .3 * a + .1 * b) * mix(vec3(1.), vec3(.55, .56, .52), smoothstep(.55, .8, soft(m * .33 + seed * 2.)) * .6); }
@@ -106,7 +135,7 @@ const WORDS: Words = {
   colour: `diffuseColor.rgb = material_(); diffuseColor.rgb *= 1. - .22 * uWet * (1. - gGlass);`,
   glow: /* glsl */ `totalEmissiveRadiance += gLit * smoothstep(.25, .8, uNight) * mix(vec3(1., .62, .28), vec3(.85, .88, .8), step(.8, fract(vIs.z * .77))) * .9;`,
   // Glass and wet metal show the sky, more so at a flat angle.
-  end: /* glsl */ `{ float s = max(gGlass * .55, max(gShine, uWet * .25) * .5); if (s > .01) { vec3 to = normalize(vViewPosition), up = (viewMatrix * vec4(0., 1., 0., 0.)).xyz; float f = pow(1. - clamp(abs(dot(to, normal)), 0., 1.), 3.); vec3 r = reflect(-to, normal); outgoingLight = mix(outgoingLight, uHaze * (.55 + .45 * clamp(dot(r, up) + .3, 0., 1.)), s * (.22 + .78 * f)); } }`,
+  end: /* glsl */ `{ float s = max(gGlass * (.55 + gSky), max(gShine, uWet * .25) * .5); if (s > .01) { vec3 to = normalize(vViewPosition), up = (viewMatrix * vec4(0., 1., 0., 0.)).xyz; float f = pow(1. - clamp(abs(dot(to, normal)), 0., 1.), 3.); vec3 r = reflect(-to, normal); outgoingLight = mix(outgoingLight, uHaze * (.55 + .45 * clamp(dot(r, up) + .3, 0., 1.)), s * (.22 + gSky * .5 + (.78 - gSky * .5) * f)); } }`,
 }
 
 export function drawHouses(data: HouseData, look: Look): Drawn {

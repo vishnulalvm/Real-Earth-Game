@@ -1,10 +1,10 @@
 /** Roads, houses and water as triangles, and where one stands. With real squares from the land server when it runs, and with small ones made here. */
 import { describe, expect, it } from 'vitest'
-import { buildHouses, WIDE as HW } from '../src/built/houses.build'
+import { buildHouses, OF as HOF, WIDE as HW } from '../src/built/houses.build'
 import { middle } from '../src/built/middle'
 import { layRoads, surfaceIn, UNDER } from '../src/built/lay'
 import { buildRoads, STEP as RSTEP, WIDE as RW, THIN as RT, OF as ROF } from '../src/built/roads.build'
-import { flat, hips, moved, tidy, turn, type Part } from '../src/built/shape'
+import { flat, hips, inside, moved, tidy, turn, type Part } from '../src/built/shape'
 import { buildWater } from '../src/built/water.build'
 import { drivesLeft, nameAt, standOnRoad } from '../src/built/where'
 import { heightIn, readPack, type House, type Pack, type Road, type Water } from '../src/data/pack'
@@ -37,6 +37,39 @@ function wrong(parts: (Part | null)[], wide: number, thin: number): { all: numbe
 /** Six times the volume inside of all triangles: more than 0 when they face outwards. */
 const volume = (parts: (Part | null)[], wide: number) => { let v = 0; for (const { a, way } of triangles(parts, wide, false)) v += a[0] * way[0] + a[1] * way[1] + a[2] * way[2]; return v }
 
+/** Upright walls as they are drawn: which house, its three corners, and the way it faces. */
+interface Wall { of: string; p: P3[]; nx: number; nz: number }
+function walls(parts: (Part | null)[]): Wall[] {
+  const out: Wall[] = []
+  for (const t of triangles(parts, HW, false)) {
+    const of = t.part.bytes[t.first * 8 + 3], i = t.first * HW, s = t.part.shorts, l = Math.hypot(t.way[0], t.way[2]); if ((of !== HOF.wall && of !== HOF.tower) || l < 0.02) continue
+    out.push({ of: [s[i + 3], ...[0, 2, 1].map((k, n) => Math.round((s[i + 4 + n] * t.part.scale + t.part.at[k]) * 20))].join(), p: [t.a, t.b, t.c], nx: t.way[0] / l, nz: t.way[2] / l })
+  }
+  return out
+}
+/** Puts things on a grid of 8 m on the map. */
+function onGrid<T>(all: T[], box: (t: T) => [number, number, number, number]): Map<number, T[]> { const m = new Map<number, T[]>(); for (const t of all) { const [x0, x1, z0, z1] = box(t).map((v) => Math.floor(v / 8)); for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const k = (x + 99) * 4096 + z + 99, l = m.get(k); if (l) l.push(t); else m.set(k, [t]) } } return m }
+const wallGrid = (all: Wall[]) => onGrid(all, ({ p }) => { const x = p.map((q) => q[0]), z = p.map((q) => q[2]); return [Math.min(...x) - 0.2, Math.max(...x) + 0.2, Math.min(...z) - 0.2, Math.max(...z) + 0.2] })
+/** Walls of two houses that lie in one plane (within 2 cm), face the same way and cover each other on more than 4 cm: these flicker. */
+function doubled(parts: (Part | null)[]): { pairs: number; metres: number } {
+  const seen = new Set<string>(), numbers = new Map<Wall, number>(), pairs = new Set<string>(), all = walls(parts); let metres = 0; all.forEach((w, i) => numbers.set(w, i))
+  for (const l of wallGrid(all).values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+    const a = l[i], b = l[j]; if (a.of === b.of || a.nx * b.nx + a.nz * b.nz < 0.99) continue
+    const key = `${numbers.get(a)},${numbers.get(b)}`; if (seen.has(key)) continue; seen.add(key)
+    // Along the wall, up, and out of it, all from the first corner of a. Then b is cut by the three sides of a.
+    const on = (q: P3): P3 => [(q[0] - a.p[0][0]) * a.nz - (q[2] - a.p[0][2]) * a.nx, q[1] - a.p[0][1], (q[0] - a.p[0][0]) * a.nx + (q[2] - a.p[0][2]) * a.nz], A = a.p.map(on), way = Math.sign((A[1][0] - A[0][0]) * (A[2][1] - A[0][1]) - (A[1][1] - A[0][1]) * (A[2][0] - A[0][0])); let P = b.p.map(on)
+    for (let s = 0; s < 3 && P.length; s++) { const [p, q] = [A[s], A[(s + 1) % 3]], left = (v: P3) => way * ((q[0] - p[0]) * (v[1] - p[1]) - (q[1] - p[1]) * (v[0] - p[0])); P = P.flatMap((v, k) => { const w = P[(k + 1) % P.length], d = left(v), e = left(w), out: P3[] = d >= 0 ? [v] : []; if (d * e < 0) out.push(v.map((c, n) => c + ((w[n] - c) * d) / (d - e)) as P3); return out }) }
+    if (P.length < 3) continue
+    let area = 0, off = 0, long = 0; P.forEach((v, k) => { const w = P[(k + 1) % P.length]; area += Math.abs(v[0] * w[1] - w[0] * v[1]) * Math.sign(v[0] * w[1] - w[0] * v[1]) / 2; off += v[2] / P.length; for (const u of P) long = Math.max(long, Math.hypot(u[0] - v[0], u[1] - v[1])) })
+    area = Math.abs(area); if (Math.abs(off) > 0.02 || area < 0.02 || area / long < 0.04) continue
+    pairs.add([a.of, b.of].sort().join('|')); metres += area
+  }
+  return { pairs: pairs.size, metres }
+}
+const mean = (l: number[]) => l.reduce((a, b) => a + b) / l.length
+/** A calculation that is always the same. Other programs slow it down as much as ours, so times are told by this measure. */
+function measure(): number { const t = performance.now(), m = new Map<number, number>(), f = new Float32Array(4096); let s = 0; for (let i = 0; i < 6_000_000; i++) { const h = (Math.imul(i ^ (i >>> 3), 0x9e3779b1) ^ (i << 7)) >>> 0; f[h & 4095] += Math.sqrt(h & 1023); if (!(i & 15)) m.set(h & 65535, i) } for (const v of f) s += v; return s + m.size > 0 ? performance.now() - t : 0 }
+
 describe('outlines', () => {
   it('gives a hip roof to a rectangle, an L and a T, as large as the outline', () => {
     for (const r of [box(0, 0, 12, 8), box(0, 0, 8, 8), [0, 0, 20, 0, 20, 8, 8, 8, 8, 20, 0, 20], [0, 0, 20, 0, 20, 6, 13, 6, 13, 16, 7, 16, 7, 6, 0, 6], [0, 0, 9, 1, 14, 8, 6, 13, -2, 7]]) {
@@ -58,6 +91,26 @@ describe('houses', () => {
   })
   it('makes nothing out of an empty square', () => { for (const b of [buildHouses, buildRoads, buildWater]) { const { data, transfer } = b(square(), SIDE); expect(data.parts.every((p) => p === null)).toBe(true); expect(data.parts).toHaveLength(16); expect(transfer).toHaveLength(0) } expect(middle.build(square(), SIDE).data.parts[0]).toBeNull() })
   it('leaves out damaged outlines', () => { const { data } = buildHouses(square({ houses: [aHouse([[1, 1, 2, 2]]), aHouse([]), aHouse([[5, 5, 5, 5, 5, 5, 5, 5]]), aHouse([[0, 0, 10, 0, 20, 0]])] }), SIDE); expect(data.count).toBe(0) })
+})
+
+describe('houses that touch', () => {
+  const flatHouse = (r: number[][], height: number, more: Partial<House> = {}) => aHouse(r, { roof: 0, height, floors: 2, seed: Math.round(height * 100), ...more }), made = (houses: House[]) => buildHouses(square({ houses }), SIDE).data.parts
+  /** Metres of wall, seen from the front, that are drawn in the plane z = 100 and face to it. */
+  const front = (parts: (Part | null)[], y: number, x: number) => walls(parts).filter((w) => w.nz < -0.9 && w.p.every((q) => Math.abs(q[2] - 100) < 0.15)).filter(({ p: [a, b, c] }) => within([a[0], a[2], a[1]], [b[0], b[2], b[1]], [c[0], c[2], c[1]], x, y) !== null).length
+  it('have one wall at each place where they share a plane', () => {
+    // The low one covers 8 m of the high one, and stands 6 m on its own.
+    const parts = made([flatHouse([box(100, 100, 20, 10)], 12), flatHouse([box(112, 100, 14, 12)], 6)]); expect(doubled(parts).pairs).toBe(0)
+    for (const [x, y] of [[104.1, 3.2], [115.3, 3.2], [115.3, 9.1], [123.7, 3.2]]) expect(front(parts, y, x)).toBe(1)
+    expect(front(parts, 9.1, 123.7)).toBe(0)
+  })
+  it('keep a wall also when three of them stand a little before each other', () => { const parts = made([flatHouse([box(100, 100, 20, 10)], 12), flatHouse([box(100, 99.98, 20, 12)], 9), flatHouse([box(100, 99.96, 20, 14)], 6)]); expect(doubled(parts).pairs).toBe(0); for (const y of [2.1, 7.6, 10.7]) expect(front(parts, y, 109.3)).toBeGreaterThan(0) })
+  it('leave out what stands unseen in another house, but not in its yard', () => {
+    const big = flatHouse([box(100, 100, 30, 30), other(box(110, 110, 10, 10))], 9), count = (h: House[]) => new Set(walls(made(h)).map((w) => w.of)).size
+    expect(count([big, flatHouse([box(102, 102, 5, 5)], 6)])).toBe(1); expect(count([big, flatHouse([box(112, 112, 5, 5)], 6)])).toBe(2); expect(count([big, flatHouse([box(102, 102, 5, 5)], 15)])).toBe(2); expect(count([big, { ...big }])).toBe(1)
+  })
+  it('stand as towers with whole storeys, also at 800 m', () => {
+    for (const [height, floors] of [[40, 12], [828, 163]]) { const [p] = made([aHouse([box(100, 100, 40, 40)], { height, floors, kind: 1 })]).filter((q) => q !== null), v: number[] = []; for (let i = 0; i < p.shorts.length / HW; i++) if (p.bytes[i * 8 + 3] === HOF.tower) { const y = place(p, HW, i)[1]; v.push(p.shorts[i * HW + 8]); if (y > 1) expect(p.shorts[i * HW + 8] / 128).toBeGreaterThan(p.bytes[i * 8 + 6] * 2 - 0.1) } expect(v.length).toBe(16); expect(Math.max(...v) / 128).toBeGreaterThan(floors * 0.75) }
+  })
 })
 
 describe('roads', () => {
@@ -122,17 +175,36 @@ describe.runIf(there)('real land', () => {
       expect(spots).toBeGreaterThan(500); expect(over / spots).toBeLessThan(most)
     }
   })
+  it('has no two walls in one plane in Paris, and no hole where one was left out', { timeout: 60_000 }, async () => {
+    for (const [name, lat, lon] of [['Paris', 48.8556, 2.3492], ['Paris, Eiffel Tower', 48.8584, 2.2945]] as const) {
+      const { frame, pieces } = await land(lat, lon), side = frame.side; let pairs = 0, metres = 0, spots = 0, holes = 0
+      for (const { pack } of pieces) {
+        const { parts } = buildHouses(pack, side).data, d = doubled(parts), grid = wallGrid(walls(parts)); pairs += d.pairs; metres += d.metres
+        const all = pack.houses().map((h) => ({ h, r: tidy(h.rings[0], side) })).filter(({ h, r }) => r.length && turn(r) >= 4 && h.height > 0.5), towns = onGrid(all, ({ r }) => { const x = r.filter((_, i) => !(i & 1)), z = r.filter((_, i) => i & 1); return [Math.min(...x), Math.max(...x), Math.min(...z), Math.max(...z)] })
+        for (const own of all) for (let i = 0; i < own.r.length; i += 2) for (const up of [0.4, 0.9]) {
+          // In the middle of every wall of the package there is a wall, or it lies inside of another house.
+          const { h, r } = own, j = (i + 2) % r.length, x = (r[i] + r[j]) / 2, z = (r[i + 1] + r[j + 1]) / 2, y = h.floor + h.height * up, l = Math.hypot(r[j] - r[i], r[j + 1] - r[i + 1]), dx = (r[j] - r[i]) / l, dz = (r[j + 1] - r[i + 1]) / l, k = (Math.floor(x / 8) + 99) * 4096 + Math.floor(z / 8) + 99; spots++
+          const wall = grid.get(k)?.some((w) => { if (Math.abs((x - w.p[0][0]) * w.nx + (z - w.p[0][2]) * w.nz) > 0.2) return false; const on = (q: P3): P3 => [(q[0] - x) * dx + (q[2] - z) * dz, 0, q[1]], [a, b, c] = w.p.map(on); return within(a, b, c, 0, y) !== null })
+          if (!wall && !towns.get(k)?.some((o) => o !== own && o.h.floor + o.h.height > y - 0.1 && inside(o.r, x - dz * 0.12, z + dx * 0.12))) holes++
+        }
+      }
+      console.log(`${name}: ${pairs} pairs of walls in one plane (${metres.toFixed(1)} m2), ${holes} holes at ${spots} spots`)
+      expect(pairs).toBe(0); expect(holes / spots).toBeLessThan(0.0005)
+    }
+  })
   it('is quick and small in Palakkad and Paris, and faces outwards', { timeout: 60_000 }, async () => {
-    for (const [name, lat, lon] of [['Palakkad', 10.775, 76.655], ['Paris', 48.8566, 2.3522]] as const) {
-      const { frame, pieces } = await land(lat, lon), sum = { calls: 0, triangles: 0, fine: 0, bytes: 0 }, times: number[] = [], each = { roads: 0, houses: 0, water: 0 }
-      for (let k = 0; k < 2; k++) for (const { pack } of pieces) {
-        pack.roads(); pack.houses(); pack.waters(); const t = performance.now(), r = buildRoads(pack, frame.side).data.parts, h = buildHouses(pack, frame.side).data.parts, w = buildWater(pack, frame.side).data.parts; if (!k) continue
-        times.push(performance.now() - t)
+    // The measure takes 18 ms on a quiet M2: Palakkad stays under 60 ms, Paris with three times as many roads and paths under 100 ms.
+    for (const [name, lat, lon, most] of [['Palakkad', 10.775, 76.655, 3.3], ['Paris', 48.8566, 2.3522, 5.5]] as const) {
+      const { frame, pieces } = await land(lat, lon), sum = { calls: 0, triangles: 0, fine: 0, bytes: 0 }, times: number[] = [], units: number[] = [], each = { roads: 0, houses: 0, water: 0 }
+      for (const { pack } of pieces) {
+        // The best of four: what the others took longer, other programs took. The roads are kept for each pack, so a new one is made each time.
+        const own: number[] = [], unit: number[] = [], make = () => { const p = readPack(pack.bytes); p.roads(); p.houses(); p.waters(); unit.push(measure()); const t = performance.now(), out = [buildRoads(p, frame.side).data.parts, buildHouses(p, frame.side).data.parts, buildWater(p, frame.side).data.parts]; own.push(performance.now() - t); return out }
+        make(); make(); make(); const [r, h, w] = make(); times.push(Math.min(...own)); units.push(Math.min(...unit))
         for (const [is, l] of [['roads', r], ['houses', h], ['water', w]] as const) for (const p of l) if (p) { sum.calls += 1; sum.triangles += p.index.length / 3; each[is] += p.index.length / 3; sum.fine += (p.fine?.length ?? 0) / 3; sum.bytes += p.shorts.byteLength + p.bytes.byteLength + p.index.byteLength + (p.fine?.byteLength ?? 0) }
         const a = wrong(r, RW, RT), b = wrong(h, HW, 8); expect(a.bad / a.all).toBeLessThan(0.004); expect(b.bad / b.all).toBeLessThan(0.002)
       }
-      console.log(`${name}: ${JSON.stringify({ ...sum, ...each })}, ms a square ${times.map((v) => v.toFixed(0)).join(' ')}`)
-      expect(sum.calls).toBeLessThan(250); expect(times.toSorted((a, b) => a - b)[4]).toBeLessThan(60)
+      console.log(`${name}: ${JSON.stringify({ ...sum, ...each })}, ms a square ${times.map((v) => v.toFixed(0)).join(' ')} (mean ${mean(times).toFixed(1)}), the measure took ${mean(units).toFixed(1)} ms`)
+      expect(sum.calls).toBeLessThan(250); expect(mean(times) / mean(units)).toBeLessThan(most)
     }
   })
   it('stands at the side of a street', { timeout: 60_000 }, async () => {

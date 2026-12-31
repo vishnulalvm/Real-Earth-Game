@@ -118,7 +118,7 @@ const WOOD: RGB = [0.21, 0.135, 0.075], OLD: RGB = [0.27, 0.2, 0.13], STONE: RGB
 /** Things made of boxes and sacks, all in one list. The white corner of the picture is at uv 0.99, 0.99. */
 class Things {
   p: number[] = []; n: number[] = []; uv: number[] = []; c: number[] = []; part: number[] = []; i: number[] = []
-  /** A box around a middle, turned by `turn`, with the writing on its front (+z) and back when `sign`. */
+  /** A box around a middle, turned by `turn`, with the writing on its front (+z) when `sign`. */
   box(at: [number, number, number], size: [number, number, number], turn: number, colour: RGB, part = 0, sign = false, lean = 0) {
     const co = Math.cos(turn), si = Math.sin(turn), cl = Math.cos(lean), sl = Math.sin(lean)
     for (const [axis, dir] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) {
@@ -126,8 +126,8 @@ class Things {
       for (const [q, w] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         const v = [0, 0, 0], n = [0, 0, 0]; v[axis] = (dir * size[axis]) / 2; v[a] = (q * size[a]) / 2; v[b] = (w * size[b]) / 2; n[axis] = dir
         const y = v[1] * cl - v[2] * sl, z = v[1] * sl + v[2] * cl, ny = n[1] * cl - n[2] * sl, nz = n[1] * sl + n[2] * cl
-        this.p.push(at[0] + v[0] * co + z * si, at[1] + y, at[2] - v[0] * si + z * co); this.n.push(n[0] * co + nz * si, ny, -n[0] * si + nz * co); this.c.push(...(sign && axis === 2 ? [1, 1, 1] : colour)); this.part.push(...at, part)
-        if (sign && axis === 2) this.uv.push(0.004 + ((v[0] * dir) / size[0] + 0.5) * 0.96, 0.004 + (v[1] / size[1] + 0.5) * 0.96); else this.uv.push(0.992, 0.992)
+        this.p.push(at[0] + v[0] * co + z * si, at[1] + y, at[2] - v[0] * si + z * co); this.n.push(n[0] * co + nz * si, ny, -n[0] * si + nz * co); this.c.push(...(sign && axis === 2 && dir > 0 ? [1, 1, 1] : colour)); this.part.push(...at, part)
+        if (sign && axis === 2 && dir > 0) this.uv.push(0.004 + (v[0] / size[0] + 0.5) * 0.96, 0.004 + (v[1] / size[1] + 0.5) * 0.93); else this.uv.push(0.992, 0.992)
       }
       if (dir > 0) this.i.push(start, start + 1, start + 2, start, start + 2, start + 3); else this.i.push(start, start + 2, start + 1, start, start + 3, start + 2)
     }
@@ -154,10 +154,17 @@ export function thingsShape(f: Found, height: Height): Mesh3 {
     for (const k of [-0.37, 0.37]) t.box(at(k, 0.24), [0.17, 0.72, 0.3], a, STONE)
     t.box(at(0, -0.02), [0.6, 0.12, 0.3], a, STONE); t.box(at(0, 0.63), [0.98, 0.09, 0.13], a, WOOD); t.box(at(0, 0.2), [0.6, 0.38, 0.045], a, OLD, 1); t.box(at(0, 0.58), [0.055, 0.5, 0.05], a, OLD, 1) }
   // The board with the weather of the next days.
-  { const { u, v } = m.board, [x, z] = m.out(u, v), h = y(u, v), a = Math.atan2(f.board.to.x, f.board.to.z), c = Math.cos(a), s = Math.sin(a); for (const k of [-0.52, 0.52]) t.box([x + k * c, h + 0.68, z - k * s], [0.075, 1.5, 0.075], a, WOOD); t.box([x + s * 0.02, h + 1.12, z + c * 0.02], [1.24, 0.66, 0.035], a, WOOD, 0, true); t.box([x, h + 1.48, z], [1.36, 0.05, 0.16], a, WOOD) }
+  { const { u, v } = m.board, [x, z] = m.out(u, v), h = y(u, v), a = Math.atan2(f.board.to.x, f.board.to.z), c = Math.cos(a), s = Math.sin(a); for (const k of [-0.52, 0.52]) t.box([x + k * c - s * 0.05, h + 0.68, z - k * s - c * 0.05], [0.075, 1.5, 0.075], a, WOOD); t.box([x + s * 0.01, h + 1.12, z + c * 0.01], [1.24, 0.66, 0.035], a, WOOD, 0, true); t.box([x, h + 1.48, z], [1.36, 0.05, 0.16], a, WOOD) }
   // Sacks at the side of the yard, laid one on another like bricks: ten below, eight on them, two on top.
   { const h = m.yardHalf, away = Math.abs(m.yard.v) > m.hv ? { u: 0, v: Math.sign(m.yard.v) } : { u: Math.sign(m.yard.u), v: 0 }, spots: [number, number, number][] = []; for (const [level, cols, rows] of [[0, 5, 2], [1, 4, 2], [2, 2, 1]]) for (let b = 0; b < rows; b++) for (let a = 0; a < cols; a++) spots.push([(a - (cols - 1) / 2) * 0.93, level, (b - (rows - 1) / 2) * 0.58])
     spots.slice(0, MOST_SACKS).forEach(([a, level, b], k) => { const over = h - 0.75, u = m.yard.u + (away.u ? away.u * over + b : a), v = m.yard.v + (away.v ? away.v * over + b : a), [x, z] = m.out(u + (r() - 0.5) * 0.05, v + (r() - 0.5) * 0.05); t.sack([x, y(u, v) + 0.24 + level * 0.285, z], turn + (away.u ? Math.PI / 2 : 0) + (r() - 0.5) * 0.16, 2 + k, r) }) }
+  return t.done()
+}
+/** Sacks on the open back of the jeep: metres from its middle, on its floor. */
+export function cargoShape(count: number): Mesh3 {
+  const t = new Things(), r = seeded(23)
+  // Across the floor between the boxes of the wheels, two and two; from the third row on they lean a little more.
+  for (let k = 0; k < Math.max(1, Math.min(7, Math.ceil(count / 2.4))); k++) { const level = k >> 1; t.sack([(r() - 0.5) * (0.03 + level * 0.03), 0.15 + level * 0.268, k === 6 ? 0.1 : ((k & 1) - 0.5) * 0.53 + (r() - 0.5) * 0.03], (r() - 0.5) * (0.06 + level * 0.06) + (r() < 0.5 ? 0 : Math.PI), 0, r) }
   return t.done()
 }
 /** The market: a roof of cloth on four posts at the side of the road, a table with scales, and sacks of others. Metres from its middle; it looks towards the road. */

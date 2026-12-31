@@ -6,7 +6,7 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, Frustum, Group, Instanc
 import type { Ground, Look } from '../world/parts'
 import type { Found } from './find'
 import { riceMaterial, soilMaterial, thingsMaterial, thingsShadow, waterMaterial, type Uniforms } from './shaders'
-import { EACH, hillShape, hillsOf, soilShape, stallShape, thingsShape, waterShape, type Hills, type Mesh3 } from './shapes'
+import { cargoShape, EACH, hillShape, hillsOf, soilShape, stallShape, thingsShape, waterShape, type Hills, type Mesh3 } from './shapes'
 import { sacks, type Season, type Work } from './season'
 import { VALUES as V } from './values'
 
@@ -42,6 +42,8 @@ export interface Field {
   /** The new state comes over the field from one end to the other in so many seconds. Call it before `show`. */
   work: (what: Work, seconds: number) => void
   update: (dt: number, person: { x: number; z: number }) => void
+  /** Puts sacks on the back of the jeep, or takes them away (null). */
+  cargo: (bed: Object3D | null, count: number) => void
   /** Lays it on the ground again, when the land got better. */
   lay: () => void
   shift: (x: number, z: number) => void
@@ -61,7 +63,7 @@ export function createField({ scene, look, ground, found, calm }: { scene: Objec
     const now = words.join('|'); if (now === written) return; written = now; const c = board.getContext('2d')!
     c.fillStyle = '#4b3826'; c.fillRect(0, 0, 512, 272); for (let k = 0; k < 60; k++) { c.fillStyle = `rgba(${k % 2 ? '30,20,10' : '120,95,65'},.10)`; c.fillRect(0, (k * 47) % 272, 512, 1 + (k % 4)) }
     c.fillStyle = '#efe6d2'; c.textBaseline = 'middle'; const lines: [string, string][] = [['Tomorrow', words[0] ?? ''], ['The day after', words[1] ?? '']]
-    lines.forEach(([a, b], i) => { const y = 38 + i * 122; c.globalAlpha = 0.72; c.font = '26px system-ui, sans-serif'; c.fillText(a, 34, y); c.globalAlpha = 0.95; let size = 46; c.font = `600 ${size}px system-ui, sans-serif`; while (c.measureText(b).width > 440 && size > 24) c.font = `600 ${--size}px system-ui, sans-serif`; c.fillText(b, 34, y + 46) })
+    lines.forEach(([a, b], i) => { const y = 36 + i * 128; c.globalAlpha = 0.74; c.font = '32px system-ui, sans-serif'; c.fillText(a, 30, y); c.globalAlpha = 0.96; let size = 62; c.font = `600 ${size}px system-ui, sans-serif`; while (c.measureText(b).width > 450 && size > 24) c.font = `600 ${--size}px system-ui, sans-serif`; c.fillText(b, 30, y + 56) })
     c.globalAlpha = 1; c.fillStyle = '#ffffff'; c.fillRect(496, 0, 16, 16); map.needsUpdate = true
   }
   write(['', ''])
@@ -99,7 +101,7 @@ export function createField({ scene, look, ground, found, calm }: { scene: Objec
   }
 
   // ---- what changes ----
-  let goal: Shown | null = null, front = 1, speed = 0, first = true, season: Season | null = null, rain = 0, going = 0
+  let cargo: Mesh<BufferGeometry> | null = null, goal: Shown | null = null, front = 1, speed = 0, first = true, season: Season | null = null, rain = 0, going = 0
   const now = { level: 0, gate: 0, flow: 0, grain: 0, damp: 0, sheet: 0, sacks: 0, floor: 0 }
   const place = () => { group.position.set(found.field.x, found.field.y, found.field.z); market.position.set(m.x + m.out.x * 2.4, ground.height(m.x + m.out.x * 2.4, m.z + m.out.z * 2.4) ?? found.yard.y, m.z + m.out.z * 2.4) }
   place()
@@ -131,12 +133,13 @@ export function createField({ scene, look, ground, found, calm }: { scene: Objec
       const d = camera ? Math.hypot(camera.position.x - group.position.x, camera.position.z - group.position.z) : 0; group.visible = d < SEEN; market.visible = !camera || Math.hypot(camera.position.x - market.position.x, camera.position.z - market.position.z) < SEEN_MARKET
       if (group.visible) gather(dt)
     },
+    cargo(bed, count) { if (bed === (cargo?.parent ?? null)) return; cargo?.removeFromParent(); cargo?.geometry.dispose(); cargo = null; if (bed) { cargo = new Mesh(geometry(cargoShape(count)), things); cargo.receiveShadow = true; bed.add(cargo) } },
     lay() {
       for (const [mesh, make] of [[soil, soilShape], [water, waterShape], [tools, thingsShape]] as const) { mesh.geometry.dispose(); mesh.geometry = geometry(make(found, height)) }
       hills = hillsOf(found, height); last.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); stall.geometry.dispose(); stall.geometry = geometry(stallShape(Math.atan2(-m.out.x, -m.out.z), fallAt)); place()
     },
     shift() { place(); last.identity() },
     numbers: () => ({ hills: count, triangles: count * triangles + [soil, water, tools].reduce((n, o) => n + o.geometry.index!.count / 3, 0) + tools.geometry.index!.count / 3, reach }),
-    dispose() { group.removeFromParent(); market.removeFromParent(); for (const o of [soil, water, plants, tools, stall]) o.geometry.dispose(); for (const o of [soil, water, plants]) o.material.dispose(); things.dispose(); tools.customDepthMaterial?.dispose(); map.dispose() },
+    dispose() { cargo?.removeFromParent(); cargo?.geometry.dispose(); group.removeFromParent(); market.removeFromParent(); for (const o of [soil, water, plants, tools, stall]) o.geometry.dispose(); for (const o of [soil, water, plants]) o.material.dispose(); things.dispose(); tools.customDepthMaterial?.dispose(); map.dispose() },
   }
 }

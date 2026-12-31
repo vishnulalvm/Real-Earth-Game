@@ -1,6 +1,6 @@
 /** One season being played: the clock, the weather, what E does where, the hints, and saving. No pictures here, so that a test can play it. */
 import { can, day, forecast, newSeason, over, pass, summary, work, type Gate, type Hour, type Season, type Work } from './season'
-import { keep, kept, type Shelf } from './save'
+import { keep, type Shelf } from './save'
 import { VALUES as V } from './values'
 
 /** An hour as the server gives it, with all that the sky wants to know. */
@@ -32,8 +32,8 @@ export interface PlayOptions {
   hours: Weather[]; year: number; sold?: number; season?: Season; shelf: Shelf | null; say: Say; lon?: number
   /** Where a place is within reach of this point. */
   at: (where: Where, x: number, z: number) => boolean
-  /** Where the jeep stands: then loading and selling need it. Without it nobody asks for one. */
-  jeep?: () => Spot | null
+  /** Where the jeep stands: then loading and selling need it. Without it nobody asks for one. Who sits in it can only load and sell. */
+  jeep?: () => (Spot & { driving?: boolean }) | null
   /** Before the new state is shown: the world can begin its movement. */
   begins?: (what: Work, seconds: number) => void
 }
@@ -69,6 +69,7 @@ export function createPlay(o: PlayOptions): Play {
   function offer(x: number, z: number): Offer | null {
     if (doing || over(season)) return null
     const s = season, make = (w: Work, where: Where, note: string | null = null): Offer => { const cost = COST[w], pays = !cost || w === 'harvest' || s.money >= cost; return { work: w, where, words: DOES[w][0], note: !pays ? `You need ${rupees(cost)}` : note ?? (cost ? rupees(cost) : null), can: pays && can(s, w) } }
+    if (o.jeep?.()?.driving && s.stage !== 'sacks' && s.stage !== 'loaded') return null
     if (o.at('gate', x, z) && (s.stage === 'prepared' || s.stage === 'growing')) return make(s.gate !== 'closed' ? 'closed' : s.water >= V.water.level - 2 ? 'out' : 'in', 'gate')
     if (s.stage === 'loaded' && o.at('market', x, z)) return near('market') ? make('sell', 'market') : { ...make('sell', 'market', 'The sacks are on the jeep'), words: 'Bring the jeep here', can: false }
     if (o.at('yard', x, z)) {

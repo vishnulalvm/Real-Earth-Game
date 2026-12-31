@@ -125,7 +125,7 @@ function walls(house: House, side: number): { points: Float32Array; index: Uint3
   return { points, index: new Uint32Array(index) }
 }
 
-interface Block { piece: Piece; i: number; j: number; ground: Rapier.Collider[]; walls: Rapier.Collider[]; left: House[] | null }
+interface Block { piece: Piece; i: number; j: number; ground: Rapier.Collider[]; walls: Rapier.Collider[]; left: House[] | null; /** Laid before the finished surface of the roads was there. */ rough: boolean }
 
 export async function createPhysics(ground: Ground): Promise<Physics> {
   const R = await import('@dimforge/rapier3d-compat'); await R.init()
@@ -139,6 +139,11 @@ export async function createPhysics(ground: Ground): Promise<Physics> {
     const { pack } = b.piece, wide = (CELLS / (pack.n - 1)) * side(), k = b.j * BLOCKS + b.i
     const land = R.ColliderDesc.heightfield(CELLS, CELLS, blockHeights(pack.heights(), pack.n, b.i * CELLS, b.j * CELLS), { x: wide, y: 1, z: wide }, R.HeightFieldFlags.FIX_INTERNAL_EDGES)
     b.ground.push(put(land.setTranslation((b.i + 0.5) * wide, 0, (b.j + 0.5) * wide), b.piece, TOUCH.GROUND))
+    const made = ground.roads?.(b.piece); b.rough = !made
+    if (made) {
+      for (const [s, hardly] of [[made[k].hard, true], [made[k].earth, false]] as const) if (s.index.length) { const c = put(R.ColliderDesc.trimesh(s.points, s.index), b.piece, TOUCH.ROAD); b.ground.push(c); if (hardly) hard.add(c.handle) }
+      return
+    }
     const parts = indexOf(pack).roads[k]
     for (const earth of [false, true]) {
       const some = parts.filter((p) => (p.road.surface === SURFACE.earth) === earth); if (!some.length) continue
@@ -157,7 +162,7 @@ export async function createPhysics(ground: Ground): Promise<Physics> {
     }
     for (const piece of pieces) for (let j = 0; j < BLOCKS; j++) for (let i = 0; i < BLOCKS; i++) {
       const key = `${piece.tile.x}/${piece.tile.y}/${i}/${j}`, d = away({ piece, i, j }); if (d > near) continue
-      let b = blocks.get(key); if (!b) { b = { piece, i, j, ground: [], walls: [], left: null }; blocks.set(key, b); lay(b) }
+      let b = blocks.get(key); if (!b) { b = { piece, i, j, ground: [], walls: [], left: null, rough: true }; blocks.set(key, b); lay(b) } else if (b.rough && ground.roads?.(piece)) { drop(b.ground); lay(b) }
       if (d < WALLS && !b.left) b.left = [...indexOf(piece.pack).houses[j * BLOCKS + i]]
     }
   }

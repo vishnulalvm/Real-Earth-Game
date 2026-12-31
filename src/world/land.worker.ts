@@ -2,7 +2,7 @@
 import { farPicture, heightTiles, heightsAround } from '../data/far'
 import { WATER } from '../data/pack'
 import { browserStore, gate, getSquare, Trouble } from '../data/squares'
-import { builders } from './builders'
+import { builders, farther } from './builders'
 import { farShape, levelsOf, middleShape, nearShapes, FAR_CELLS, type Levels, type Shape } from './shapes'
 import { FAR, type Failure } from './stream'
 
@@ -30,18 +30,24 @@ async function square(o: Order, signal: AbortSignal) {
   const counts: Counts = {}, common = { id: o.id, is: 'ground' as const, levels: square, faults, version: pack.version, size: pack.bytes.byteLength, asked, silent, counts }
   if (!o.near) {
     const sea = safe('waters', undefined, () => pack.waters().find((w) => w.kind === WATER.sea)), shapes = [middleShape(h, pack.n, o.side, sea?.level)]
-    return post({ ...common, shapes, cover: cover && { n: cover.n, cells: cover.cells.slice() } }, buffers(shapes, square))
+    post({ ...common, shapes, cover: cover && { n: cover.n, cells: cover.cells.slice() } }, buffers(shapes, square))
+    return stand(farther)
   }
   counts.roads = safe('roads', 0, () => pack.roads().length); counts.houses = safe('houses', 0, () => pack.houses().length); counts.waters = safe('waters', 0, () => pack.waters().length)
   const shapes = nearShapes(h, pack.n, o.side)
   post({ ...common, shapes, cover: cover && { n: cover.n, cells: cover.cells.slice() }, bytes: pack.bytes, heights: h }, buffers(shapes, square))
-  const things: Record<string, unknown> = {}, more: Counts = {}, transfer: Transferable[] = []
-  for (const [name, build] of Object.entries(builders)) {
-    // A pause before each, so that the ground of other squares does not wait for the houses of this one.
-    await new Promise((go) => { setTimeout(go) }); signal.throwIfAborted()
-    safe(name, null, () => { const b = build(pack, o.side); things[name] = b.data; transfer.push(...b.transfer); if (b.count !== undefined) more[name] = b.count; return null })
+  await stand(builders)
+
+  /** Builds what stands on the square, one kind after the other. */
+  async function stand(list: typeof builders): Promise<void> {
+    const told = faults.length, things: Record<string, unknown> = {}, more: Counts = {}, transfer: Transferable[] = []
+    for (const [name, build] of Object.entries(list)) {
+      // A pause before each, so that the ground of other squares does not wait for the houses of this one.
+      await new Promise((go) => { setTimeout(go) }); signal.throwIfAborted()
+      safe(name, null, () => { const b = build(pack, o.side); things[name] = b.data; transfer.push(...b.transfer); if (b.count !== undefined) more[name] = b.count; return null })
+    }
+    post({ id: o.id, is: 'things', things, counts: more, faults: faults.slice(told) }, [...new Set(transfer)])
   }
-  post({ id: o.id, is: 'things', things, counts: more, faults }, [...new Set(transfer)])
 }
 
 async function far(o: Order, signal: AbortSignal) {

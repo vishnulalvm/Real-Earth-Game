@@ -5,6 +5,7 @@ import { browserStore, Kept } from '../data/squares'
 import { groundMaterial } from '../ground/material'
 import { SETTINGS } from '../settings'
 import { drawers } from './drawers'
+import type { RoadSurface } from '../person/surface'
 import { cornerOf, frameAt, toMetres, type Place } from './geo'
 import type { Counts, FromWorker, GroundDone, ThingsDone, ToWorker } from './land.worker'
 import { MADE, type Drawn, type Ground, type Look, type Piece, type Trunk } from './parts'
@@ -127,10 +128,10 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
     s.drawn = []; s.waits = []; s.things = r.things; Object.assign(s.counts, r.counts)
     for (const [name, data] of Object.entries(r.things)) {
       const draw = drawers[name]; if (!draw) continue
-      try { const d = draw(data, look); const blocks = d.blocks.filter((b) => b !== null); d.born.value = before ? 1 : 0; s.drawn.push(d); if (before) s.group.add(...blocks); else s.waits.push(blocks) } catch (e) { console.error(`${name} on square ${s.x}/${s.y}:`, e) }
+      try { const d = draw(data, s.piece ? look : veil); const blocks = d.blocks.filter((b) => b !== null); d.born.value = before ? 1 : 0; s.drawn.push(d); if (before) s.group.add(...blocks); else s.waits.push(blocks) } catch (e) { console.error(`${name} on square ${s.x}/${s.y}:`, e) }
     }
     // Now there are trunks: the physics looks again.
-    if (s.shown) for (const call of onPieces) call()
+    if (s.shown && s.piece) for (const call of onPieces) call()
   }
 
   // ---- better land ----
@@ -163,7 +164,7 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
     if (r.is === 'things') { jobs.delete(r.id); if (r.faults.length) console.warn(`Square ${job.x}/${job.y}: ${r.faults.join('; ')}`); work.push({ key: job.key, run: () => { const s = job.done; if (s && (spots.get(s.key) === s || coming.get(s.key) === s)) dress(s, r) } }); return }
     if (byKey.get(job.key) === r.id) byKey.delete(job.key)
     if (r.is === 'failed') { jobs.delete(r.id); why = r.why; stream.failed(job.key, r.how, performance.now(), r.pause); return }
-    if (job.detail !== 'near') jobs.delete(r.id)
+    if (job.far) jobs.delete(r.id)
     if (r.faults.length) console.warn(`Square ${job.x}/${job.y}: ${r.faults.join('; ')}`)
     if (!job.far) { const k = `${job.x}/${job.y}`; kept.used(name(job.x, job.y), r.size, Date.now()); if (r.asked) { sure.set(k, r.version); heard() } else { if (r.silent) stream.silence(performance.now()); if (!sure.has(k)) unasked.add(job.key) } }
     work.push({ key: job.key, run: () => {
@@ -280,6 +281,7 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
       }
       return out
     },
+    roads: (p) => (spots.get(squareKey(p.tile.x, p.tile.y))?.things?.surface as RoadSurface | undefined) ?? null,
     data: (t, name) => spots.get(squareKey(t.x, t.y))?.things?.[name],
     dispose() {
       if (gone) return
