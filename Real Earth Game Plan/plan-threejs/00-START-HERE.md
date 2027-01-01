@@ -59,6 +59,8 @@ Do the steps in this order. Each one needs the one before it.
 
 Steps 1 to 9 were built on 31 December 2026. Of step 10, parts 1 and 2 (phones and speed) were built on 1 January 2027 and tried on one real Android phone, a moto g85: only sideways, a joystick, a name before the first flight, 30 steady pictures a second. An iPhone, a phone with little memory and a real voice were not tried. Part 3, getting ready to publish, is open, and nothing is published.
 
+Besides the steps, built on 1 January 2027 by the wish of the owner: a better body with clothes, signs and a natural walk; avatars; things, shops with an inside and billboards that stand at a real place for good and that everybody sees; and 15 tools with which one's own AI makes all of that and improves the land. The forms are in `contract.txt` under AI, THINGS IN THE WORLD, SHOPS AND BILLBOARDS and AVATARS. Ordering and paying in the game is only an idea so far: `../FUTURE-SHOPS-AND-ORDERS.md`.
+
 To open the page, double-click `Start Real Earth.command` in the project folder. Your own check lists at the end of each step are still open: only you can tick them.
 
 ## What is there already, and what we write
@@ -142,6 +144,6 @@ The world, the data, the server, the rules and the steps are the same. These are
 
 ## For later, not in this plan
 
-Playing together is there since 1 January 2027: whoever lands sees everybody who is near, and with the microphone button on, what one says stands as text over the head. A link brings friends to the same place, up to eight (menu, "People near you"). For people on other computers the page has to be online first, see step 10. Not there yet: sitting in one jeep, seeing each other's own photos, and a way to hide or report somebody.
+Playing together is there since 1 January 2027: whoever lands sees everybody who is near, and with the microphone button on, what one says stands in a small chat bubble over the head, with the name in it. Who stands beside somebody in a jeep or on a bike can ride along: four people in the jeep, two on a motorbike or a bicycle. Only the driver drives. A link brings friends to the same place, up to eight (menu, "People near you"). For people on other computers the page has to be online first, see step 10. Not there yet: seeing each other's own photos, and a way to hide or report somebody.
 
 Traffic and people. The Google look, for which the server has a switch that is off (Google does not offer its 3D cities for India). More crops and more regions.

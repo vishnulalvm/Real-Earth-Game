@@ -5,7 +5,8 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { WebSocket } from 'ws'
-import { serve } from '../main.mjs'
+import { get } from 'node:http'
+import { homeAddress, serve } from '../main.mjs'
 import { ENDS, HZ, LIST, MOST, PLACE, cardOf, nameOf, openWorld, sideAt, wordsOf } from '../together/world.mjs'
 import { heights, png } from './tiles.mjs'
 
@@ -33,6 +34,29 @@ test('who is near sees each other without any link, who is far does not', () => 
   assert.equal(b.said[0].people[0].name, 'Anu'); assert.deepEqual([a.names(), b.names(), c.names()], [['Ravi'], ['Anu'], []])
   a.send({ card: { name: 'Anu K', parked: [23369.5, 15397.5, 80, 1] } }); const is = b.said.at(-1).is; assert.equal(is.name, 'Anu K'); assert.deepEqual(is.parked, [23369.5, 15397.5, 80, 1]); assert.equal(is.friend, false)
   a.me.gone(); a.me.gone(); assert.deepEqual(b.names(), []); assert.equal(b.end, 0)
+})
+test('riding along: the seats of a jeep and of a bike, each only once, and everybody near sees who sits with whom', () => {
+  const { come, wait } = world(), ride = (p, q) => p.send({ ride: q === null ? null : p.list().find(o => o.name === q).id }), last = (p, k) => p.said.filter(m => k in m).at(-1)?.[k], of = (p, name) => p.list().find(o => o.name === name)?.ride
+  const d = come({ name: 'Ravi' }), on = (at, what) => d.me.bytes(where(at, what)), stand = (name, at) => { const p = come({ name, at }); p.go(at); return p }; on(HOME, 1); const a = stand('Anu', off(4)), b = stand('Mia', off(-3)), c = stand('Ben', off(2, 3)), e = stand('Eva', off(3, 3)), far = stand('Far', off(300)); wait()
+  ride(a, 'Ravi'); assert.equal(last(a, 'ride'), null, 'who walks has no seat to give'); on(HOME, 2); wait()
+  for (const [i, p] of [a, b, c].entries()) { ride(p, 'Ravi'); assert.deepEqual(last(p, 'ride'), { with: p.list().find(o => o.name === 'Ravi').id, seat: i + 1 }) } ride(e, 'Ravi'); assert.equal(last(e, 'ride'), null, 'four in a jeep, and no more'); ride(far, 'Ravi'); assert.equal(last(far, 'ride'), null, 'too far away')
+  assert.deepEqual(of(d, 'Anu'), { with: 'you', seat: 1 }); assert.deepEqual(of(e, 'Mia'), { with: e.list().find(o => o.name === 'Ravi').id, seat: 2 }); assert.deepEqual(of(a, 'Ben'), { with: a.list().find(o => o.name === 'Ravi').id, seat: 3 })
+  // They go where the driver goes, though their own pages say nothing or something else.
+  e.got.length = 0; on(off(900), 2); b.me.bytes(where(off(-500), 5)); wait(); const seen = new Map(); for (const p of e.got) for (let i = 0; i < p.length; i += PLACE + 1) seen.set(e.list().find(o => o.id === p[i]).name, [p[i + 1] & 7, p.readUInt32LE(i + 5)]); const x = Math.round(off(900)[0] * 131072); assert.deepEqual(Object.fromEntries(seen), { Ravi: [2, x], Anu: [5, x], Mia: [5, x], Ben: [5, x] })
+  // Who gets out makes room, and gets no answer. Then the driver gets out, and it is over for all.
+  const n = a.said.length; ride(a, null); assert.equal(a.said.length, n); assert.equal(of(d, 'Anu'), undefined); wait(); assert.deepEqual(a.names(), ['Ben', 'Eva', 'Far', 'Mia', 'Ravi']); a.go(off(900, 5)); ride(a, 'Ravi'); assert.equal(last(a, 'ride').seat, 1, 'the first seat is free again')
+  on(off(900), 1); for (const p of [a, b, c]) assert.equal(last(p, 'ride'), null); assert.equal(d.list().filter(o => o.ride).length, 0)
+  // One on a bike, and when the driver is gone one stands there. Nobody rides with who rides.
+  on(off(900), 4); ride(b, 'Ravi'); assert.equal(last(b, 'ride').seat, 1); ride(c, 'Ravi'); assert.equal(last(c, 'ride'), null); c.send({ ride: c.list().find(o => o.name === 'Mia').id }); assert.equal(last(c, 'ride'), null); b.said.length = 0; d.me.gone(); assert.equal(last(b, 'ride'), null); assert.equal(of(c, 'Mia'), undefined)
+  for (const p of [a, b, c, e]) assert.equal(p.end, 0)
+})
+test('who drives and who sits there stay in each other\'s lists in a crowd, and rubbish about rides does no harm', () => {
+  const { come, wait } = world(), d = come({ name: 'Ravi' }); d.me.bytes(where(HOME, 3)); const a = come({ name: 'Anu', at: off(2) }); a.go(off(2)); a.send({ ride: a.list()[0].id }); wait(); for (let i = 0; i < 40; i++) come({ name: `N${i}`, at: off(1 + i / 100) })
+  for (let i = 0; i < 30; i++) { d.me.bytes(where(off(i * 5), 3)); wait(0.2) } assert(d.names().includes('Anu')); assert(a.names().includes('Ravi')); assert(d.list().length <= LIST)
+  // Somebody who comes later gets to know it at once, whoever of the two comes first into the list.
+  const two = world(), driver = two.come({ name: 'Ravi' }), rider = two.come({ name: 'Anu' }), z = two.come({ name: 'Zoe', at: off(4000) }); rider.go(HOME); driver.me.bytes(where(HOME, 4)); rider.send({ ride: rider.list()[0].id }); two.wait(); assert.deepEqual(z.names(), [])
+  z.go(off(150)); two.wait(2); assert.deepEqual(z.list().find(o => o.name === 'Anu').ride, { with: z.list().find(o => o.name === 'Ravi').id, seat: 1 }); z.go(off(4000)); two.wait(2); assert.deepEqual(z.names(), [])
+  for (const bad of [-1, 999, 'x', {}, [], true]) { a.send({ ride: bad }); z.send({ ride: bad }) } assert.equal(a.end, 0); assert.equal(z.end, 0); assert.deepEqual(d.list().find(o => o.name === 'Anu').ride, { with: 'you', seat: 1 })
 })
 test('coming near and going away has some slack, so nobody flickers', () => {
   const { come, wait } = world(), a = come({ name: 'Anu' }), b = come({ name: 'Ravi', at: off(3100) }); wait(); assert.deepEqual(a.names(), []); b.go(off(2950)); wait(); assert.deepEqual([a.names(), b.names()], [['Ravi'], ['Anu']])
@@ -109,7 +133,7 @@ test('two thousand people at once stay cheap, also all in one place', t => {
 })
 test('a card holds only what others may see', () => {
   assert.equal(nameOf('  Anu\n\u202egnp.exe\u0000  '), 'Anu gnp.exe'); assert.equal([...new Intl.Segmenter().segment(nameOf('👨‍👩‍👧'.repeat(50)))].length <= 20, true); assert.equal(nameOf('ന്‍ മലയാളം'), 'ന്‍ മലയാളം'); assert.equal(nameOf({}), ''); assert.equal(nameOf('x'.repeat(99)).length, 20)
-  assert.deepEqual(cardOf({ name: 'A', admin: true, parked: [1, 2, 3, '4'] }), { name: 'A', parked: null }); assert.deepEqual(cardOf({ parked: [1, 2, 1e99, 0] }).parked, null); assert.deepEqual(cardOf(null), { name: '', parked: null })
+  assert.deepEqual(cardOf({ name: 'A', admin: true, parked: [1, 2, 3, '4'] }), { name: 'A', parked: null, look: null }); assert.deepEqual(cardOf({ parked: [1, 2, 1e99, 0] }).parked, null); assert.deepEqual(cardOf(null), { name: '', parked: null, look: null }); assert.equal(cardOf({ look: 'r-rani' }).look, 'r-rani'); for (const look of ['r-', 'a-1.2', '<b>', 7, { a: 1 }, `a-${'x'.repeat(16)}.1;`]) assert.equal(cardOf({ look }).look, null, `${look}`)
 })
 
 const flat = () => ({ heights: { read: async () => heights(() => 100) }, picture: { read: async () => png(256, 256, () => [90, 120, 60]) }, map: { read: async () => null } })
@@ -149,4 +173,18 @@ test('when the program of the live connections breaks, the next one starts it ag
 test('new land has a limit for each visitor, stored land has none', async t => {
   const { s } = await real(t, { makes: 2 }), ask = async (x, y) => (await fetch(`http://127.0.0.1:${s.port}/api/square/15/${x}/${y}`)).status
   assert.deepEqual([await ask(23369, 15397), await ask(23370, 15397), await ask(23371, 15397)], [200, 200, 429]); for (let i = 0; i < 5; i++) assert.equal(await ask(23369, 15397), 200)
+})
+test('the address in the network at home is told only to the computer of the server, and only when the server is open to it', async () => {
+  const pick = address => homeAddress({ lo0: [{ family: 'IPv4', internal: true, address: '127.0.0.1' }], utun3: [{ family: 'IPv4', internal: false, address: '10.8.0.2' }], en0: [{ family: 'IPv6', internal: false, address: 'fe80::1' }, { family: 'IPv4', internal: false, address }] })
+  assert.equal(pick('192.168.1.5'), '192.168.1.5', 'the Wi-Fi comes before a tunnel'); assert.equal(pick('203.0.113.9'), '10.8.0.2', 'a public address is never given'); assert.equal(homeAddress({}), undefined)
+  const ask = (port, host = `localhost:${port}`, more = {}) => new Promise((ok, bad) => get({ host: '127.0.0.1', port, path: '/api/world', headers: { host, ...more } }, async r => { let t = ''; for await (const c of r) t += c; ok(JSON.parse(t).wifi) }).on('error', bad))
+  const root = mkdtempSync(join(tmpdir(), 'wifi-')), home = homeAddress()
+  for (const host of [undefined, '0.0.0.0']) {
+    const s = await serve({ root, game: root, port: 0, google: { on: false }, sources: flat(), ...host && { host } })
+    try {
+      assert.equal(await ask(s.port), host && home ? `http://${home}:${s.port}` : undefined)
+      assert.equal(await ask(s.port, `192.168.1.5:${s.port}`), undefined, 'a friend needs no address, they have it'); assert.equal(await ask(s.port, undefined, { 'x-forwarded-for': '203.0.113.9' }), undefined)
+    } finally { await s.close() }
+  }
+  rmSync(root, { recursive: true, force: true })
 })

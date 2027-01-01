@@ -8,6 +8,7 @@ import { TOUCH, touches, type Physics } from '../person/physics'
 import { standOnRoad } from '../built/where'
 import { hash, smooth } from '../plants/random'
 import { cornerOf, squareAt, toMetres, toPlace, type Place as Spot } from '../world/geo'
+import { inBare } from '../world/bare'
 import type { Ground, Look, Piece } from '../world/parts'
 import { Beast, choose, type Around, type Doing } from './beast'
 import { createBodies } from './bodies'
@@ -71,7 +72,7 @@ export function createAnimals({ scene, look, ground, calm = false, place, day = 
     for (const s of slots) if (s.b.on && s.b !== b && (s.b.x - x) ** 2 + (s.b.z - z) ** 2 < ((s.b.wide + r) * 0.8) ** 2 && (s.b.x - x) ** 2 + (s.b.z - z) ** 2 < (s.b.x - b.x) ** 2 + (s.b.z - b.z) ** 2) return false
     return !ground.trunks?.(x, z, r * 0.6 + 0.2).length
   }
-  const farm = (x: number, z: number): boolean => { const v = look.bare.value; for (let i = 0; i < 2; i++) { const a = v[8 + i * 2], b = v[9 + i * 2]; if (!(a > 0)) continue; const dx = x - v[i * 4], dz = z - v[i * 4 + 1], c = v[i * 4 + 2], s = v[i * 4 + 3]; if (Math.abs(dx * c + dz * s) < a + 3 && Math.abs(dz * c - dx * s) < b + 3) return true } return false }
+  const farm = (x: number, z: number): boolean => inBare(look.bare.value, x, z, 3)
   const parts = (side: number) => Math.max(1, Math.round(side / PIECE)), keyOf = (x: number, y: number, i: number, j: number) => `${x}/${y}/${i}/${j}`
   const snowAt = (y: number) => y > look.snow.value - 50
 

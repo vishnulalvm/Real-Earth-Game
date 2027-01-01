@@ -9,6 +9,7 @@ import { drawers } from './drawers'
 import type { RoadSurface } from '../person/surface'
 import { cornerOf, frameAt, toMetres, type Place } from './geo'
 import type { Counts, FromWorker, GroundDone, ThingsDone, ToWorker } from './land.worker'
+import { inBare } from './bare'
 import { MADE, type Drawn, type Ground, type Look, type Piece, type Trunk } from './parts'
 import { blockIndex, blockUv, BLOCKS, FAR_INDEX, farIndex, farParts, farUv, heightOnMiddle, MIDDLE, NEAR, seam, type Levels, type Shape } from './shapes'
 import { FAR, farKey, squareKey, Stream, type Detail, type Job } from './stream'
@@ -304,7 +305,7 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
       for (const { piece: p, drawn } of spots.values()) {
         // Only squares that the circle touches.
         if (!p || Math.hypot(x - Math.min(Math.max(x, p.x), p.x + side), z - Math.min(Math.max(z, p.z), p.z + side)) > r) continue
-        for (const d of drawn) for (const t of d.trunks?.(x - p.x, z - p.z, r) ?? []) out.push({ ...t, x: t.x + p.x, z: t.z + p.z })
+        for (const d of drawn) for (const t of d.trunks?.(x - p.x, z - p.z, r) ?? []) if (!inBare(look.bare.value, t.x + p.x, t.z + p.z, 2.5)) out.push({ ...t, x: t.x + p.x, z: t.z + p.z })
       }
       return out
     },

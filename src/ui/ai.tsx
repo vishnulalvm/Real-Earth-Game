@@ -8,6 +8,8 @@ import './ai.css'
 const HERE = onlyHere(location.hostname), SAFE = location.protocol === 'https:' && !HERE
 type Which = 'claude' | 'chatgpt' | 'code' | 'other'
 const NAMES: Record<Which, string> = { claude: 'Claude', chatgpt: 'ChatGPT', code: 'Claude Code', other: 'Others' }
+/** What one can say to it, besides the first thing. */
+const ASKS = ['Plant a big mango tree here.', 'Build my tea shop here, with its name over the door and tables inside.', 'Put a billboard for my shop at this road.', 'Make me an avatar with a blue jacket.', 'Here are photos of this place. Make it look like that.']
 const ago = (at: number): string => { const m = Math.floor((Date.now() - at) / 60_000); return m < 1 ? 'just now' : m < 60 ? `${m} ${m === 1 ? 'minute' : 'minutes'} ago` : m < 1440 ? `${Math.floor(m / 60)} ${m < 120 ? 'hour' : 'hours'} ago` : 'some days ago' }
 
 /** A line that one copies with one tap. Where the browser has no clipboard for pages, as on an address without https, the old way still works. */
@@ -35,7 +37,7 @@ export function ConnectAI() {
     <section className="ai" aria-labelledby="ai-h" ref={box}>
       <h3 id="ai-h">Make things with your AI</h3>
       {!link ? <>
-        <p className="note">Tell Claude, ChatGPT or another AI what you want, for example a red bicycle. It comes here by itself.</p>
+        <p className="note">Tell Claude, ChatGPT or another AI what you want, for example a red bicycle, your shop with its tables, a billboard or new clothes. It comes here by itself.</p>
         <button type="button" className="main" onClick={make}>Make and copy the link</button>
       </> : <>
         <p className={`note state${used ? ' on' : ''}`} role="status"><i />{lost ? 'The server does not answer. It is tried again.' : used ? `${who ?? 'Your AI'} used it ${ago(used)}.` : 'Waiting for your AI.'}</p>
@@ -47,7 +49,9 @@ export function ConnectAI() {
         <How to={to} link={link} renewed={renewed} />
         <p className="note">Then say: <q>Make me a red bicycle.</q></p>
         </div>
-        <p className="note">Keep the link to yourself. Who has it can put things here.</p>
+        <ul className="note tells">{ASKS.map((a) => <li key={a}><q>{a}</q></li>)}</ul>
+        <p className="note">While you stand on the ground, your AI is told where that is. So it knows what "here" means. On the Earth it is told nothing.</p>
+        <p className="note">Keep the link to yourself. Who has it can put things into the world in your place, and take yours away.</p>
         <button type="button" className="forget" onBlur={() => setSure(false)} onClick={() => { if (sure) make(); else setSure(true) }}>{sure ? 'Tap again: the old link ends' : 'Make a new link'}</button>
       </>}
     </section>

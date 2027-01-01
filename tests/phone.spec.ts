@@ -26,6 +26,8 @@ test('held upright it only asks to be turned, and sideways it goes on', async ({
 })
 
 test('a tap on the Earth, "Fly here", a name, and one lands', async ({ page }) => {
+  // The Earth shows the side where it is day. In the evening the finger would land in the Atlantic, so here it is always noon in India.
+  await page.clock.setFixedTime(new Date('2027-01-01T06:30:00Z'))
   const wrong = await open(page), touch = await fingers(page); await page.waitForTimeout(1500)
   await touch.down(1, 430, 170); await touch.up(1); await page.getByRole('button', { name: 'Fly here' }).tap()
   const field = page.getByRole('textbox', { name: 'Your name', exact: true }), go = page.getByRole('button', { name: 'Fly', exact: true }); await expect(field).toBeFocused(); await expect(go).toBeDisabled(); expect((await state(page)).mode).toBe('earth')
@@ -84,6 +86,16 @@ test('sprinting stays on over the ring, and one lies down, crawls and gets up', 
   await tap('.thumbs .large'); await expect.poll(async () => (await state(page)).lies).toBe(false); await tap('.thumbs .lie'); await expect.poll(async () => (await state(page)).lies).toBe(true); await tap('.thumbs .lie'); await expect.poll(async () => (await state(page)).lies).toBe(false); expect(wrong).toEqual([])
 })
 
+test('a small button opens five signs for the others, and one of them closes the row again', async ({ page }) => {
+  const wrong = await down(page); await page.waitForTimeout(700); const row = page.getByRole('group', { name: 'Show the others' }), open_ = page.locator('.thumbs .show'), still = () => page.evaluate(() => (window as unknown as { page: { visit: () => { still: () => boolean } } }).page.visit().still()), stick = await middle(page, '.stick .base')
+  await expect.poll(still).toBe(true); await open_.tap(); await expect(row.getByRole('button')).toHaveCount(5); await expect(page.locator('.thumbs .lie')).toHaveCount(0); await page.screenshot({ path: 'shots/phone-signs.png' })
+  // Who sits goes on sitting until the first step.
+  await row.getByRole('button', { name: 'Sit down' }).tap(); await expect(row).toHaveCount(0); await expect(open_).toBeVisible(); await page.waitForTimeout(4000); expect(await still()).toBe(false); await page.screenshot({ path: 'shots/phone-sits.png' })
+  const touch = await fingers(page); await touch.down(1, stick.x, stick.y); await touch.move(1, stick.x, stick.y - 40); await page.waitForTimeout(600); await touch.up(1); await expect.poll(still).toBe(true)
+  // A touch beside the row, or a while without one, closes it too.
+  await open_.tap(); await expect(row).toBeVisible(); await touch.down(1, 430, 150); await touch.up(1); await expect(row).toHaveCount(0); await open_.tap(); await expect(row).toBeVisible(); await expect(row).toHaveCount(0, { timeout: 7000 }); expect(wrong).toEqual([])
+})
+
 test('the arrows drive forward, to both sides and back, and the lights go on', async ({ page }) => {
   const wrong = await down(page), touch = await fingers(page); await page.evaluate(() => (window as unknown as { page: { visit: () => { jeep: () => void } } }).page.visit().jeep()); await expect(page.locator('.arrow')).toHaveCount(4); await page.waitForTimeout(700)
   const at = async (way: string) => middle(page, `.arrow.${way}`), up = await at('up'), back = await at('down'), left = await at('left'), right = await at('right'), bar = () => page.evaluate(() => (window as unknown as { page: { visit: () => { heading: () => number } } }).page.visit().heading()), side = (a: number, b: number) => ((b - a + 540) % 360) - 180
@@ -138,6 +150,7 @@ for (const [width, height] of [[844, 390], [740, 360], [667, 375], [917, 268]]) 
   await page.evaluate(() => (window as Win).page.ui.set({ hint: { text: '10.09° north, 77.06° east', action: { label: 'Fly here', run() {} } } })); await look('earth'); await panels('earth', ['menu', 'places', 'settings', 'assets', 'credits'])
   await page.getByRole('button', { name: 'Fly here' }).count(); await page.evaluate(() => { const { page: p } = window as Win; p.ui.set({ asking: { place: { lat: 0, lon: 0 }, home: false }, hint: null }) }); await look('name'); await set(page, { asking: null })
   await page.evaluate(() => { const { page: p } = window as Win; p.ui.set({ day: true, quality: 'low' }); p.fly({ lat: 10.0889, lon: 77.0595 }) }); await skipped(page); await page.evaluate(() => (window as Win).page.ui.set({ name: 'Northern Outlet Road', hint: { text: 'It is night here now, 10:42 PM.', action: { label: 'Show it by day', run() {} } } })); await look('ground')
+  await page.locator('.thumbs .show').tap(); await look('signs'); await expect(page.locator('.signs')).toHaveCount(0, { timeout: 7000 })
   await set(page, { sharp: true }); await look('ground-mapbox'); await panels('ground-mapbox', ['menu', 'settings', 'credits']); await set(page, { sharp: false })
   await set(page, { mic: 'on' }); await look('talking'); await page.waitForTimeout(4200); expect(await page.locator('.talk').evaluate((t) => getComputedStyle(t).opacity)).toBe('1'); await set(page, { mic: 'off' })
   await panels('ground', ['menu', 'places', 'settings', 'assets', 'friends', 'credits', 'weather']); await set(page, { bigMap: true }); await look('map'); await set(page, { bigMap: false, hint: null })

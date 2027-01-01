@@ -3,3 +3,5 @@
 .ai .choice { margin: 4px 10px 8px; } .ai .choice label { flex: auto; } .ai .choice span { padding: 0 3px; white-space: nowrap; } @media (pointer: coarse) { .ai .choice span { padding: 0 5px; } } .ai .link input { text-overflow: ellipsis; font-size: var(--small); } .hows { scroll-margin: 52px 0 6px; } .ai .how { overflow-wrap: anywhere; }
 /* a small dot: grey while nobody came, green when an AI has used the link */
 .state { display: flex; align-items: center; gap: 9px; } .state i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ink-2); opacity: .6; transition: background var(--soft), opacity var(--soft); } .state.on i { background: #7fd18b; opacity: 1; }
+/* what one can say to it */
+.tells { display: grid; gap: 6px; line-height: 1.4; }

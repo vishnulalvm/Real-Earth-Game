@@ -3,12 +3,14 @@ import { Quaternion, Vector3, type Group, type Object3D, type PerspectiveCamera,
 import type { Ground, Look } from '../world/parts'
 import { createJeepCamera, type JeepView } from './jeep-camera'
 import { createDriver } from './jeep-driver'
+import type { Body } from './body'
 import { createDust } from './jeep-dust'
 import { SIZE } from './jeep-feel'
 import { createKeys } from './jeep-keys'
 import { createLook, type JeepShapes } from './jeep-look'
 import { createRules, type Drive, type Rules } from './jeep-rules'
-import { TOUCH, touches, type Physics } from './physics'
+import { outOf } from './out'
+import type { Physics } from './physics'
 
 export { SEAT } from './jeep-feel'
 export type { Drive, JeepView }
@@ -57,6 +59,8 @@ export interface Jeep {
   dispose: () => void
   /** The place of the driver: a person who sits is made there when somebody drives. And the open back, for loads. */
   readonly driver: Object3D
+  /** What the driver wears. Before the first one nobody is seen behind the wheel. */
+  wear: (b: Body) => Promise<void>
   readonly bed: Object3D
   /** The one beam of light in the world. The bike borrows it. */
   readonly light: SpotLight; readonly beam: Group
@@ -68,7 +72,7 @@ export interface Jeep {
 const NONE: Drive = { gas: 0, steer: 0, brake: true }, GEARS = [0, 4.2, 9, 15.5, 27]
 export function createJeep({ scene, camera, ground, look, dom, calm, physics, shapes }: { scene: Scene; camera: PerspectiveCamera; ground: Ground; look: Look; dom: HTMLElement; calm: boolean; physics: Physics; shapes?: JeepShapes }): Jeep {
   const rules = createRules(ground, physics), shape = createLook(scene, look, undefined, shapes), dust = createDust(scene, look), eye = createJeepCamera(camera, ground, physics, calm), place = new Vector3(), q = new Quaternion(), horns = new Set<(loud: boolean) => void>(), v = new Vector3()
-  let here = false, driving = false, lights = false, blink = 9, revs = 0.2, driver: ReturnType<typeof createDriver> | null = null, owed = 0, wheel = 0, lying = 0, want: Drive = NONE
+  let here = false, driving = false, lights = false, blink = 9, revs = 0.2, driver: ReturnType<typeof createDriver> | null = null, clothes: Body | undefined, owed = 0, wheel = 0, lying = 0, want: Drive = NONE
   const keys = createKeys(dom, { active: () => driving, look: (dx, dy) => eye.turn(dx, dy), zoom: (by) => eye.zoom(by), view: () => jeep.nextView(), lights: () => { lights = !lights }, horn: (loud) => { for (const c of horns) c(loud) }, upright: () => jeep.upright() })
   const off = physics.every(() => { if (here) rules.tick(driving ? want : NONE, look.wet.value) })
   const offShift = ground.onShift((x, z) => { rules.shift(x, z); place.x += x; place.z += z; shape.group.position.copy(place); shape.beam.position.copy(place); dust.shift(x, z); eye.shift(x, z) })
@@ -96,23 +100,16 @@ export function createJeep({ scene, camera, ground, look, dom, calm, physics, sh
       if (!rules.put(x, z, heading, near)) return false
       here = true; blink = 0; shape.group.visible = true; pose(); return true
     },
+    async wear(b) { clothes = b; await driver?.figure.wear(b) },
     take() {
       if (!here) return false
       driving = true; keys.free(); physics.around([rules.at], true); rules.wake(); lights = lights || look.night.value > 0.45
-      driver ??= createDriver(shape.driver); shape.driver.visible = true; eye.take(place, rules.heading()); return true
+      driver ??= createDriver(shape.driver, clothes); shape.driver.visible = true; eye.take(place, rules.heading()); return true
     },
     leave() {
-      driving = false; keys.free(); shape.driver.visible = false; const heading = rules.heading(), s = Math.sin(heading), c = Math.cos(heading), { x, y, z } = rules.at
-      const spot = (right: number, ahead: number) => ({ x: x + c * right + s * ahead, y, z: z + s * right - c * ahead, heading })
-      const good = (p: { x: number; z: number }) => {
-        const h = physics.level(p.x, p.z, y), dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (h === null || Math.abs(h - y) > 1.2 || physics.inHouse(p.x, p.z, 0.5) || physics.water(p.x, p.z).level - h > 0.6) return false
-        // Not through a wall either, and not over a railing.
-        const way = { x: dx / d, y: 0, z: dz / d }; return physics.free({ x, y: y + 1, z }, way, d + 0.3) >= d + 0.25 && !physics.world.castRay(new physics.R.Ray({ x, y: y + 0.7, z }, way), d + 0.3, true, undefined, touches(0xffff, TOUCH.TRUNK))
-      }
+      driving = false; keys.free(); shape.driver.visible = false
       // The driver's side first, then the other side, behind, in front, and then in wider and wider circles.
-      for (const [r, a] of [[1.45, -0.1], [-1.5, -0.1], [1.45, -1.4], [-1.5, -1.4], [0, -2.7], [0, 2.5]]) { const p = spot(r, a); if (good(p)) return p }
-      for (let i = 0; i < 60; i++) { const p = spot(Math.sin(i * 2.4) * (2.4 + i * 0.12), Math.cos(i * 2.4) * (2.6 + i * 0.12)); if (good(p)) return p }
-      return spot(1.45, -0.1)
+      return outOf(physics, rules.at, rules.heading(), [[1.45, -0.1], [-1.5, -0.1], [1.45, -1.4], [-1.5, -1.4], [0, -2.7], [0, 2.5]])
     },
     near(x, z) { if (!here) return false; const h = rules.heading(), dx = x - place.x, dz = z - place.z, long = Math.sin(h) * dx - Math.cos(h) * dz, half = SIZE.long / 2 - 0.7, a = Math.max(Math.abs(long) - half, 0), b = Math.cos(h) * dx + Math.sin(h) * dz; return Math.hypot(a, b) < 3 },
     update(dt) {

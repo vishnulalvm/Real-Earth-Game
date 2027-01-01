@@ -1,0 +1,13 @@
+/* "My assets", shops and avatars. Rows, fields and buttons are those of style.css. */
+.whole { display: flex; align-items: center; gap: 12px; padding: 4px 10px 12px; } .whole img { width: 56px; height: 56px; object-fit: contain; } .whole svg { width: 32px; height: 32px; color: var(--ink-2); } .whole b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.main:disabled { opacity: .45; cursor: default; }
+.two { display: flex; flex-wrap: wrap; gap: 8px; margin: -2px 10px 12px; } .two button { flex: 1 1 auto; min-height: 44px; padding: 0 10px; border-radius: 10px; background: rgb(255 255 255 / .07); transition: background var(--short); } .two button:hover { background: rgb(255 255 255 / .14); } .two button:disabled { opacity: .45; }
+.word { min-width: 52px; min-height: 44px; flex: none; font-size: var(--small); color: var(--ink-2); } .word:hover { color: var(--ink); }
+.shops .row > span > span { white-space: normal; } .shops em { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-style: normal; font-size: var(--small); line-height: 1.35; color: var(--ink-2); }
+.panel form.writes { display: grid; gap: 12px; border: 0; margin: 0; padding: 4px 0; } .writes label { display: grid; gap: 5px; padding: 0 10px; }
+.writes :is(input, textarea, select) { width: 100%; min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgb(0 0 0 / .25); color: inherit; font: inherit; resize: none; user-select: text; -webkit-user-select: text; } .writes .main { margin-bottom: 0; } .writes .note { padding-bottom: 0; } .writes .forget { margin: -8px 0 0; }
+@media (pointer: coarse) { .writes :is(input, textarea, select) { font-size: 16px; min-height: 44px; } }
+.puts .switch { gap: 12px; line-height: 1.3; } .puts .switch input { flex: none; } .puts .note { padding-bottom: 8px; }
+/* avatars: small figures, and those that an AI made */
+.figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px 6px 10px; } @media (pointer: coarse) { .figures { grid-template-columns: repeat(5, 1fr); gap: 2px; } } .figures button { min-width: 0; display: grid; justify-items: center; gap: 4px; padding: 8px 2px 6px; border-radius: 12px; font-size: var(--small); transition: background var(--short); } .figures button:hover { background: rgb(255 255 255 / .08); } .figures [aria-pressed='true'] { background: rgb(255 255 255 / .16); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .5); }
+.figures :is(svg, img) { width: 46px; height: 64px; object-fit: contain; } .figures span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,5 +1,7 @@
 // Everybody who is on the ground: who is near whom, who belongs to the same friends, and passing on where they are and what they say. Only rules: no network and no clock of its own, so that a test plays it in a moment.
 // Nothing of this is ever written to the disk or into a log. See TOGETHER in contract.txt.
+import { isCode } from '../../src/person/avatar.ts'
+import { SEATS } from '../../src/person/seats.ts'
 
 /// So many friends in a room, so many people in the list of one visitor, so many bytes for where one is, and so many times a second they are passed on.
 export const MOST = 8, LIST = 16, PLACE = 28, HZ = 10
@@ -9,10 +11,12 @@ export const NEAR = 3000, STAYS = 3300
 export const ENDS = { wrong: 4002, late: 4003, many: 4004 }
 /// The name of a room is its key: 80 bits that nobody can guess. The page makes it. Letters that look alike are left out.
 export const ROOM = /^[0-9a-hjkmnp-tv-z]{16}$/
+/// Seats beside the one of the driver, by the number of what somebody does (byte 0). And metres from which one can get in: the places are a moment old, so it is more than an arm's length.
+const FREE = [0, 0, SEATS.jeep.length, SEATS.bicycle.length, SEATS.motorbike.length, 0], WALKS = 1, RIDES = 5, REACH = 25
 /// Milliseconds to say who one is, and bytes that may wait for a slow visitor.
 const LATE = 10e3, BEHIND = 64 << 10
 /// How often one may speak: so many at once, and so many a second. Texts are everything that is written, cards and rooms are a part of them, and so is speech.
-const PLACES = { most: 30, each: 20 }, TEXTS = { most: 40, each: 10 }, CARDS = { most: 12, each: 2 }, SAYS = { most: 8, each: 3 }
+const PLACES = { most: 30, each: 20 }, TEXTS = { most: 40, each: 10 }, CARDS = { most: 12, each: 2 }, SAYS = { most: 8, each: 3 }, RIDE = { most: 6, each: 1 / 2 }
 /// Looking around at a new place, for all connections of one address together: nobody needs more, except somebody who searches the map for people. Metres: farther than this is a new place.
 const LOOKS = { most: 40, each: 1 / 4 }, NEW = 2000
 /// Tiles of the map in a cell of the grid, the colours of the shirts, and metres of one tile at the equator.
@@ -27,7 +31,7 @@ export const nameOf = v => typeof v !== 'string' ? '' : clean(v.slice(0, 200)).s
 export const wordsOf = v => typeof v !== 'string' ? '' : clean(v.slice(-2000)).slice(-140).join('').trim()
 const number = (v, low, high) => typeof v === 'number' && v >= low && v <= high
 /// What others know about somebody. Everything else is left out, whatever was sent.
-export const cardOf = c => ({ name: nameOf(c?.name), parked: Array.isArray(c?.parked) && c.parked.length === 4 && number(c.parked[0], 0, 32768) && number(c.parked[1], 0, 32768) && number(c.parked[2], -12000, 9000) && number(c.parked[3], -7, 7) ? c.parked : null })
+export const cardOf = c => ({ name: nameOf(c?.name), parked: Array.isArray(c?.parked) && c.parked.length === 4 && number(c.parked[0], 0, 32768) && number(c.parked[1], 0, 32768) && number(c.parked[2], -12000, 9000) && number(c.parked[3], -7, 7) ? c.parked : null, look: isCode(c?.look) ? c.look : null })
 /// Metres of a tile of the map, that far down from the north pole.
 export const sideAt = y => TILE / Math.cosh(Math.PI * (1 - y / 16384))
 
@@ -37,7 +41,20 @@ export function openWorld({ now = Date.now, people = 2000, each = 24 } = {}) {
   function bucket({ most, each }) { let left = most, at = now(); const fill = () => { const t = now(); left = Math.min(most, left + (t - at) / 1000 * each); at = t }; return { take() { fill(); if (left < 1) return false; left--; return true }, full() { fill(); return left >= most } } }
   /// A word to the page of everybody who sees `p`. `what`: how it reads for the one who knows them by this number.
   const tell = (p, what) => { for (const [o, id] of p.seen) o.wire.text(what(id, o)) }
-  const shown = (p, id, to) => ({ id, ...p.card, colour: p.colour, friend: !!p.room && p.room === to.room })
+  const shown = (p, id, to) => ({ id, ...p.card, colour: p.colour, friend: !!p.room && p.room === to.room, ...p.ride && { ride: { with: p.ride.of === to ? 'you' : to.sees.get(p.ride.of) ?? null, seat: p.ride.seat } } })
+  const kind = p => p.place[0] & 7, isNow = p => tell(p, (id, o) => JSON.stringify({ is: shown(p, id, o) }))
+
+  /// Who rides along is where the driver is, also when the page of the rider sleeps.
+  function along(p) { const o = p.ride.of; o.place.copy(p.place, 4, 4, 20); p.place[0] = p.place[0] & 64 | 8 | RIDES; p.moved = true; put(p, o.x, o.y) }
+  /// Onto a free seat beside `o`. False: there is none for `p`.
+  function sit(p, o) {
+    if (!o || o === p || p.ride || p.guests.size || kind(p) !== WALKS || o.ride || Math.hypot(o.x - p.x, o.y - p.y) * sideAt(p.y) > REACH) return false
+    const taken = [...o.guests].map(g => g.ride.seat); let seat = 1; while (taken.includes(seat)) seat++; if (seat > FREE[kind(o)]) return false
+    p.ride = { of: o, seat }; o.guests.add(p); along(p); isNow(p); return true
+  }
+  /// The ride is over. They stand where the vehicle is, until their own page says where exactly.
+  function getOut(p) { if (!p.ride) return false; p.ride.of.guests.delete(p); p.ride = null; p.place[0] = p.place[0] & 64 | 8 | WALKS; p.moved = true; if (!p.gone) isNow(p); return true }
+  const allOut = p => { for (const g of p.guests) { getOut(g); g.wire.text('{"ride":null}') } }
 
   function put(p, x, y) {
     p.x = x; p.y = y; const cell = Math.floor(x / CELL) * 8192 + Math.floor(y / CELL); if (cell === p.cell) return
@@ -59,11 +76,13 @@ export function openWorld({ now = Date.now, people = 2000, each = 24 } = {}) {
   function may(p) { if (p.looked && Math.hypot(p.x - p.looked.x, p.y - p.looked.y) * sideAt(p.y) < NEW) return true; if (!from.get(p.who).looks.take()) return false; p.looked = { x: p.x, y: p.y }; return true }
   /// Brings the list of somebody up to date. `quiet`: they get the whole list afterwards, and not one by one.
   function look(p, quiet = false) {
-    const friends = p.room ? [...p.room].filter(o => o !== p) : [], want = new Set([...friends, ...(may(p) ? nearest(p, LIST - friends.length) : [])]), fresh = []
+    const friends = p.room ? [...p.room].filter(o => o !== p) : [], /* who sits in the same jeep always sees each other */ sure = new Set([...friends, ...p.ride ? [p.ride.of] : [], ...p.guests]), want = new Set([...sure, ...(may(p) ? nearest(p, LIST - sure.size) : [])]), fresh = []
     for (const [o, id] of p.sees) if (!want.has(o)) { p.sees.delete(o); o.seen.delete(p); p.wire.text(`{"gone":${id}}`) }
     // A number is used again as late as can be: so nobody is taken for somebody who has just left.
     for (const o of want) if (!p.sees.has(o)) { const used = new Set(p.sees.values()); while (used.has(p.next)) p.next = (p.next + 1) % 256; const id = p.next; p.next = (p.next + 1) % 256; p.sees.set(o, id); o.seen.set(p, id); fresh.push(o); if (!quiet) p.wire.text(JSON.stringify({ came: shown(o, id, p) })) }
-    if (!quiet) places(p, fresh)
+    if (quiet) return
+    // Who was there before their driver came into the list: now it can be said with whom they ride.
+    for (const o of fresh) for (const g of o.guests) if (p.sees.has(g) && !(fresh.indexOf(g) > fresh.indexOf(o))) p.wire.text(JSON.stringify({ is: shown(g, p.sees.get(g), p) })); places(p, fresh)
   }
   function places(p, who) { let n = 0; for (const o of who) { packet[n] = p.sees.get(o); o.place.copy(packet, n + 1); n += PLACE + 1 } if (n) p.wire.bytes(Buffer.from(packet.subarray(0, n))) }
   /// Into a room of friends, or out of it. False: it is full. The lists of all of them are looked at by who calls this.
@@ -79,11 +98,11 @@ export function openWorld({ now = Date.now, people = 2000, each = 24 } = {}) {
   function meet(wire, who = '') {
     const home = from.get(who) ?? { n: 0, looks: bucket(LOOKS) }; if (all >= people || home.n >= each) { wire.end(ENDS.many); return null }
     all++; home.n++; from.set(who, home)
-    const p = { wire, who, x: 0, y: 0, cell: -1, place: null, moved: false, card: null, colour: 0, room: null, key: null, /* whom this page sees and who sees them, each with the number that the page which sees uses */ sees: new Map(), seen: new Map(), next: 0, looked: null, turn: 0, since: now(), gone: false, /* they are out of it at once, whatever the connection still brings */ end(code) { out(); wire.end(code) } }
-    const moves = bucket(PLACES), texts = bucket(TEXTS), cards = bucket(CARDS), says = bucket(SAYS), wrong = () => p.end(ENDS.wrong); waiting.add(p)
+    const p = { wire, who, x: 0, y: 0, cell: -1, place: null, moved: false, card: null, colour: 0, room: null, key: null, /* whom this page sees and who sees them, each with the number that the page which sees uses */ sees: new Map(), seen: new Map(), next: 0, /* with whom one rides and on which seat, and who rides with this one */ ride: null, guests: new Set(), looked: null, turn: 0, since: now(), gone: false, /* they are out of it at once, whatever the connection still brings */ end(code) { out(); wire.end(code) } }
+    const moves = bucket(PLACES), texts = bucket(TEXTS), cards = bucket(CARDS), says = bucket(SAYS), rides = bucket(RIDE), wrong = () => p.end(ENDS.wrong); waiting.add(p)
     function out() {
       if (p.gone) return; p.gone = true; all--; home.n--; waiting.delete(p); here.delete(p); lift(p); leave(p)
-      for (const o of p.sees.keys()) o.seen.delete(p); for (const [o, id] of p.seen) { o.sees.delete(p); o.wire.text(`{"gone":${id}}`) } p.sees.clear(); p.seen.clear()
+      for (const o of p.sees.keys()) o.seen.delete(p); for (const [o, id] of p.seen) { o.sees.delete(p); o.wire.text(`{"gone":${id}}`) } p.sees.clear(); p.seen.clear(); getOut(p); allOut(p)
     }
     function join(m) {
       if (!(m.join === null || (typeof m.join === 'string' && ROOM.test(m.join))) || !Array.isArray(m.at) || !number(m.at[0], 0, 32767.99) || !number(m.at[1], 0, 32767.99)) return wrong()
@@ -103,12 +122,16 @@ export function openWorld({ now = Date.now, people = 2000, each = 24 } = {}) {
         let m; try { m = JSON.parse(s) } catch { return wrong() } if (!m || typeof m !== 'object') return wrong()
         if (!p.place) return join(m)
         if ('say' in m) { if (!says.take()) return; const text = wordsOf(m.say), rest = `,"text":${JSON.stringify(text)},"end":${m.end === true}}`; if (text) for (const [o, id] of p.seen) if (o.wire.behind() < BEHIND) o.wire.text(`{"said":${id}${rest}`); return }
+        if ('ride' in m) { if (m.ride === null) return void getOut(p); const o = rides.take() ? [...p.sees].find(([, id]) => id === m.ride)?.[0] : null; if (sit(p, o)) wire.text(JSON.stringify({ ride: { with: m.ride, seat: p.ride.seat } })); else if (!p.ride) wire.text('{"ride":null}'); return }
         if (!('card' in m) && !('room' in m)) return; if (!cards.take()) return wrong()
         if (m.card) { p.card = cardOf(m.card); tell(p, (id, o) => JSON.stringify({ is: shown(p, id, o) })) }
         if ('room' in m) room(m.room)
       },
       /// Where somebody is. Every number of x and y is a place on the map, so nothing can go wrong with them. The other numbers are read by the pages, with care.
-      bytes(b) { if (p.gone) return; if (!p.place || b.length !== PLACE) return wrong(); if ((b[0] & 7) > 4 || !moves.take()) return; p.place = Buffer.from(b); p.moved = true; put(p, b.readUInt32LE(4) / FINE, b.readUInt32LE(8) / FINE) },
+      bytes(b) { if (p.gone) return; if (!p.place || b.length !== PLACE) return wrong(); if ((b[0] & 7) > RIDES || !moves.take() || ((b[0] & 7) === RIDES && !p.ride)) return
+        const was = kind(p); p.place = Buffer.from(b); p.moved = true; if (p.ride) return along(p)
+        put(p, b.readUInt32LE(4) / FINE, b.readUInt32LE(8) / FINE); if (kind(p) !== was) allOut(p); else for (const g of p.guests) along(g)
+      },
       gone: out,
     }
   }

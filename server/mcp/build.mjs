@@ -2,7 +2,8 @@
 import { LARGE, SMALL, TRIANGLES, no } from './limits.mjs'
 import { RIDDEN } from './recipe.mjs'
 import { boxOf, pack, readGlb, spot, times, upright, writeGlb } from './glb.mjs'
-import { ball, box, capsule, column, ring, sides, slab, tube, turned } from './shapes.mjs'
+import { room } from './room.mjs'
+import { ball, box, capsule, column, ring, sides, slab, tube, turned, simply } from './shapes.mjs'
 
 /// Where the game has the wheels, the head of the fork and the pedals of the two things that can be ridden: src/person/bike-feel.ts. What turns while one rides turns around these.
 export const PLAN = {
@@ -27,9 +28,21 @@ function shapesOf(q, who) {
     case 'tube': return one(tube(q.points, q.radius, { soft: q.soft, closed: q.closed }))
     // A turned wall that does not begin and end on the axis is open, so one sees it from inside too.
     case 'lathe': return one(turned(q.profile, { axis: q.axis, soft: q.soft }), q.profile[0][0] > 1e-3 || q.profile.at(-1)[0] > 1e-3)
+    case 'sign': return board(q)
+    case 'room': return room(q)
     case 'extrude': { const m = slab(q.outline, q.depth, q.axis, q.soft); if (!m) throw no(`${who}: the sides of "outline" cross each other, or it has no area. List the corners once around the edge, in order, without repeating the first one.`); return one(m) }
   }
   return wheel(q)
+}
+/// The same, with fewer sides when it is small and stands there many times.
+function simple(q, who) {
+  const all = shapesOf(q, who), n = (q.repeat?.count ?? 1) * ({ x: 2, z: 2, xz: 4 }[q.mirror] ?? 1); if (n < 6 || ['wheel', 'sign', 'room'].includes(q.shape)) return all
+  const e = edges(...all.map(s => s.m)), big = Math.max(...e.max.map((v, j) => (v - e.min[j]) * q.scale[j])); return big < 0.5 && n * all.reduce((s, o) => s + o.m.i.length / 3, 0) > 600 ? simply(n < 20 ? 0.62 : 0.5, () => shapesOf(q, who)) : all
+}
+/// A board, and on its front (-z) one face for the writing. `double`: on its back too. Seen from the front, the left end of the writing is at +x.
+function board(q) {
+  const [w, h, d] = q.size, z = d / 2 + 0.002, face = (s) => ({ m: { p: [s * w / 2, h / 2, -s * z, -s * w / 2, h / 2, -s * z, -s * w / 2, -h / 2, -s * z, s * w / 2, -h / 2, -s * z], n: [0, 0, -s, 0, 0, -s, 0, 0, -s, 0, 0, -s], i: [0, 1, 2, 0, 2, 3], t: [0, 0, 1, 0, 1, 1, 0, 1] }, color: '#ffffff', finish: 'sign', open: false, sign: q })
+  return [{ m: box([w, h, d], null), color: q.color, finish: 'satin', open: false }, face(1), ...q.double ? [face(-1)] : []]
 }
 /// Tyre, rim, hub, and what is between them. The axle goes from left to right.
 function wheel({ radius: R, width: w, style, spokes, color, rim, finish }) {
@@ -44,7 +57,8 @@ function wheel({ radius: R, width: w, style, spokes, color, rim, finish }) {
     else for (let i = 0; i < spokes; i++) { const s = i % 2 ? 1 : -1, a = [s * wide * 0.4, hub * 0.8, 0], b = [0, rr, 0], r = Math.max(0.0018, R * 0.006), m = turned([[r, -0.5], [r, 0.5]], { round: 4 }), l = Math.hypot(a[0], b[1] - a[1]); add(turnBy(place(m, times(move(a[0] / 2, (a[1] + b[1]) / 2, 0), times(along(a, b), grow(1, l, 1)))), 360 * i / spokes), '#c9ccd0', 'metal') } }
   return out
 }
-function place(m, by) { const up = upright(by), p = new Array(m.p.length), n = new Array(m.n.length); for (let k = 0; k < p.length; k += 3) { const a = spot(by, m.p[k], m.p[k + 1], m.p[k + 2]), b = up(m.n[k], m.n[k + 1], m.n[k + 2]); for (let j = 0; j < 3; j++) { p[k + j] = a[j]; n[k + j] = b[j] } } return { p, n, i: m.i } }
+/// `t`: where the corners lie on the picture of a sign. In a mirror the writing must not be turned around.
+function place(m, by) { const up = upright(by), back = m.t && by[0] * (by[5] * by[10] - by[6] * by[9]) - by[4] * (by[1] * by[10] - by[2] * by[9]) + by[8] * (by[1] * by[6] - by[2] * by[5]) < 0, p = new Array(m.p.length), n = new Array(m.n.length); for (let k = 0; k < p.length; k += 3) { const a = spot(by, m.p[k], m.p[k + 1], m.p[k + 2]), b = up(m.n[k], m.n[k + 1], m.n[k + 2]); for (let j = 0; j < 3; j++) { p[k + j] = a[j]; n[k + j] = b[j] } } return { p, n, i: m.i, ...(m.t && { t: back ? m.t.map((v, j) => j % 2 ? v : 1 - v) : m.t }) } }
 const edges = (...ms) => { const min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9]; for (const m of ms) for (let k = 0; k < m.p.length; k++) { min[k % 3] = Math.min(min[k % 3], m.p[k]); max[k % 3] = Math.max(max[k % 3], m.p[k]) } return { min, max, mid: min.map((v, j) => (v + max[j]) / 2) } }
 /// How a part is turned and stretched, around its own middle, and where it goes. And the places of all its copies.
 function places(q, mid) {
@@ -53,11 +67,11 @@ function places(q, mid) {
   return out
 }
 
-/// {glb, facts}. facts: {wide, high, size, triangles, parts, rider, notes}. `recipe` comes from readRecipe.
-export function build(recipe) {
+/// {glb, facts}. facts: {wide, high, size, triangles, parts, rider, notes, rooms, signs}. `recipe` comes from readRecipe. `pictures`: what was put on the signs, by their names.
+export function build(recipe, pictures = {}) {
   const notes = [...recipe.notes], ridden = RIDDEN.includes(recipe.what), plan = PLAN[recipe.what], all = []; let triangles = 0
   for (const [n, q] of recipe.parts.entries()) {
-    const who = `parts[${n}]${q.name ? ` ("${q.name}")` : ''}`, shapes = shapesOf(q, who), mid = ['tube', 'lathe', 'extrude'].includes(q.shape) ? edges(...shapes.map(s => s.m)).mid : [0, 0, 0], spots = places(q, mid)
+    const who = `parts[${n}]${q.name ? ` ("${q.name}")` : ''}`, shapes = simple(q, who), mid = ['tube', 'lathe', 'extrude'].includes(q.shape) ? edges(...shapes.map(s => s.m)).mid : [0, 0, 0], spots = places(q, mid)
     triangles += shapes.reduce((s, o) => s + o.m.i.length / 3, 0) * spots.length; if (triangles > TRIANGLES * 1.5) throw no(`Up to ${who} there are already ${Math.round(triangles / 1000)} thousand triangles. At most ${TRIANGLES / 1000} thousand are possible, for phones draw it. Lower "repeat.count" or "spokes", or leave out round parts that are very small.`)
     for (const by of spots) { const made = shapes.map(s => ({ ...s, m: place(s.m, by) })); all.push({ who, q, made, box: edges(...made.map(s => s.m)) }) }
   }
@@ -65,7 +79,7 @@ export function build(recipe) {
   if (Math.max(...size) * k > LARGE) throw no(`The thing is ${round(Math.max(...size) * k, 1)} metres large. At most ${LARGE} are possible. All numbers are metres, not centimetres.`); if (long * k < SMALL || Math.max(...size) * k < SMALL) throw no(`The thing is only ${round(long * k, 3)} metres long. At least ${SMALL} are needed. All numbers are metres.`)
   if (Math.abs(k - 1) > 0.02) notes.push(`"length" made it ${round(k)} times as large as its parts.`)
   // ---- On the ground. What one rides has its zero in the middle between the wheels, for it turns and leans around that.
-  const wheels = ridden ? all.filter(a => a.q.shape === 'wheel') : [], front = wheels.filter(a => a.box.mid[2] < 0), back = wheels.filter(a => a.box.mid[2] >= 0), shift = [0, -whole.min[1], 0]; if (Math.abs(whole.min[1]) > 0.02) notes.push(`The lowest point was at y = ${round(whole.min[1])}, so everything was moved ${whole.min[1] > 0 ? 'down' : 'up'} by ${round(Math.abs(whole.min[1]))} to stand on the ground.`)
+  const wheels = ridden ? all.filter(a => a.q.shape === 'wheel') : [], front = wheels.filter(a => a.box.mid[2] < 0), back = wheels.filter(a => a.box.mid[2] >= 0), /* What grows or stands on posts may begin in the ground, so that no gap shows on a slope. */ deep = ['tree', 'billboard'].includes(recipe.what) && whole.min[1] < 0 && whole.min[1] >= -1, shift = [0, deep ? 0 : -whole.min[1], 0]; if (!deep && Math.abs(whole.min[1]) > 0.02) notes.push(`The lowest point was at y = ${round(whole.min[1])}, so everything was moved ${whole.min[1] > 0 ? 'down' : 'up'} by ${round(Math.abs(whole.min[1]))} to stand on the ground.`)
   if (ridden) { if (!front.length || !back.length) notes.push(`A ${recipe.what} that is ridden needs two parts with "shape":"wheel": one in front at z = -${plan.axle}, one at the back at z = ${plan.axle}. Only then do they turn.`); else { const z = (front[0].box.mid[2] + back[0].box.mid[2]) / 2; if (Math.abs(z) > 0.01) { shift[2] = -z; notes.push(`The middle between the wheels was at z = ${round(z)}, so everything was moved by ${round(-z)}.`) } } }
   const fit = times(grow(k, k, k), move(...shift)); if (k !== 1 || shift.some(v => Math.abs(v) > 1e-6)) for (const a of all) { for (const s of a.made) s.m = place(s.m, fit); a.box = edges(...a.made.map(s => s.m)) } size = size.map(v => v * k)
   // ---- Parts in the air: a box around each, and who touches whom. What stands on the ground holds all that touches it.
@@ -75,10 +89,21 @@ export function build(recipe) {
   // ---- Joined: for each thing that moves, one mesh for each kind of surface.
   const groups = new Map(); let count = 0
   for (const a of all) { const name = ridden ? a.q.moves ?? (front.includes(a) ? 'front_wheel' : back.includes(a) ? 'back_wheel' : 'body') : 'body', g = groups.get(name) ?? groups.set(name, { looks: new Map(), box: [] }).get(name); g.box.push(a)
-    for (const s of a.made) { const key = `${s.finish} ${s.open}`, to = g.looks.get(key) ?? g.looks.set(key, { finish: s.finish, open: s.open, p: [], n: [], c: [], i: [] }).get(key), at = to.p.length / 3, c = [...linear(s.color), s.finish === 'glass' ? 0.38 : 1]; for (const v of s.m.p) to.p.push(v); for (const v of s.m.n) to.n.push(v); for (let j = 0; j < s.m.p.length / 3; j++) to.c.push(...c); count += join(to, s.m, at) } }
+    for (const s of a.made) { const [key, more] = surface(s, pictures, k), to = g.looks.get(key) ?? g.looks.set(key, { ...more, p: [], n: [], c: [], i: [] }).get(key), at = to.p.length / 3, c = [...linear(s.color), s.finish === 'glass' ? 0.38 : 1]; for (const v of s.m.p) to.p.push(v); for (const v of s.m.n) to.n.push(v); if (s.m.t) for (const v of s.m.t) to.t.push(v); for (let j = 0; j < s.m.p.length / 3; j++) to.c.push(...c); count += join(to, s.m, at) } }
   if (count > TRIANGLES) throw no(`The thing has ${Math.round(count / 1000)} thousand triangles. At most ${TRIANGLES / 1000} thousand are possible, for phones draw it. Lower "repeat.count" or "spokes", or leave out round parts that are very small.`)
-  const facts = { wide: round(Math.max(size[0], size[2]), 3), high: round(Math.max(size[1], SMALL), 3), size: size.map(v => round(v)), triangles: count, parts: all.length, rider, notes }
+  const facts = { wide: round(Math.max(size[0], size[2]), 3), high: round(Math.max(size[1], SMALL), 3), size: size.map(v => round(v)), triangles: count, parts: all.length, rider, notes, ...about(all, recipe, k, pictures) }
   return { glb: writeGlb(nodesOf(groups, plan), recipe.name), facts }
+}
+/// The mesh to which a piece belongs: one for each kind of surface, and one for each sign. {the key, how it looks}.
+function surface(s, pictures, k) {
+  if (!s.sign) return [`${s.finish} ${s.open}`, { finish: s.finish, open: s.open }]
+  const q = s.sign, r = v => round(v * k, 3); q.key ??= `sign ${++signs}`; return [q.key, { finish: 'sign', open: false, t: [], sign: { name: q.name, wide: r(q.size[0]), high: r(q.size[1]), color: q.color, border: q.border, align: q.align, lines: q.lines, art: q.art, picture: q.picture, lit: q.lit }, image: q.picture && Object.hasOwn(pictures, q.name) ? pictures[q.name] : null }]
+}
+let signs = 0
+/// Rooms that one can walk into, as [floor, ceiling] in metres from the ground, the lowest first. And the signs that have a place for a picture; `drawn`: something was drawn there, so it waits for nothing.
+function about(all, recipe, k, pictures) {
+  const rooms = all.filter(a => a.q.shape === 'room').map(a => [round(a.box.min[1]), round(a.box.min[1] + a.q.size[1] * a.q.scale[1] * k)]).sort((a, b) => a[0] - b[0]).filter((r, i, l) => !i || r[0] - l[i - 1][0] > 0.5), named = new Map(); for (const q of recipe.parts) if (q.shape === 'sign' && q.picture && !named.has(q.name)) named.set(q.name, { name: q.name, wide: round(q.size[0] * k), high: round(q.size[1] * k), has: Object.hasOwn(pictures, q.name), ...(q.art?.length && { drawn: true }) })
+  return { ...(rooms.length && { rooms }), ...(named.size && { signs: [...named.values()] }) }
 }
 /// The corners of a shape, each triangle turned to the side to which it looks, and without those that have no area. Gives back how many.
 function join(to, { p, n, i }, at) {
@@ -114,10 +139,10 @@ export function adopt(bytes, { name, what, length, front = '+z' }) {
   if (!(long > 0) || !Number.isFinite(long)) throw no('There is nothing to see in this file.', 422); if (Math.max(...size) * k > LARGE || long * k < SMALL) throw no(`The thing in this file is ${round(long * k, 3)} metres long and ${round(size[1] * k, 3)} high. It must be from ${SMALL} to ${LARGE}. Say "length" in metres when you ask for the address.`, 422)
   const keep = (o, ...ks) => Object.fromEntries(ks.filter(q => o[q] !== undefined).map(q => [q, o[q]])), nodes = json.nodes.map(n => ({ ...keep(n, 'children', 'translation', 'rotation', 'scale', 'matrix', 'mesh'), ...(typeof n.name === 'string' && { name: n.name.slice(0, 60) }), ...(['roll', 'steer', 'pedals'].includes(n.extras?.turns) && { extras: { turns: n.extras.turns } }) })), a = turn / 2 * Math.PI / 180
   nodes.push({ name: 'thing', children: json.scenes[json.scene ?? 0].nodes, rotation: [0, Math.sin(a), 0, Math.cos(a)], scale: [k, k, k], translation: [-(Math.max(...x) + Math.min(...x)) / 2 * k, -b.min[1] * k, -(Math.max(...z) + Math.min(...z)) / 2 * k] })
-  const file = { asset: { version: '2.0', generator: 'Real Earth' }, scene: 0, scenes: [{ name, nodes: [nodes.length - 1] }], nodes, meshes: json.meshes.map(m => ({ primitives: m.primitives.map(q => keep(q, 'attributes', 'indices', 'material', 'mode')) })), ...keep(json, 'materials', 'textures', 'samplers', 'images', 'accessors', 'bufferViews', 'buffers', 'extensionsUsed', 'extensionsRequired') }
+  const file = { asset: { version: '2.0', generator: 'Real Earth' }, scene: 0, scenes: [{ name, nodes: [nodes.length - 1] }], nodes, meshes: json.meshes.map(m => ({ primitives: m.primitives.map(q => keep(q, 'attributes', 'indices', 'material', 'mode')) })), ...(json.materials && { materials: json.materials.map(({ extras: _, ...m }) => m) }), ...keep(json, 'textures', 'samplers', 'images', 'accessors', 'bufferViews', 'buffers', 'extensionsUsed', 'extensionsRequired') }
   size.forEach((v, i) => { size[i] = v * k }); return { glb: pack(file, bin), facts: { wide: round(Math.max(size[0], size[2]), 3), high: round(Math.max(size[1], SMALL), 3), size: size.map(v => round(v)), triangles, parts: draws.length, rider: ridden ? { seat: seatOf(draws, times(nodesMatrix(nodes.at(-1)), IDENTITY), PLAN[what]), hands: null, feet: null } : null, notes } }
 }
 const nodesMatrix = n => { const a = Math.atan2(n.rotation[1], n.rotation[3]) * 2, c = Math.cos(a) * n.scale[0], s = Math.sin(a) * n.scale[0]; return [c, 0, -s, 0, 0, n.scale[1], 0, 0, s, 0, c, 0, ...n.translation, 1] }
 /// How high one sits on a file without names: the highest face under the hips.
 function seatOf(draws, m, plan) { let best = -1; for (const d of draws) for (let t = 0; t < d.i.length; t += 3) { const [a, b, c] = [0, 1, 2].map(j => { const k = d.i[t + j] * 3; return spot(m, d.p[k], d.p[k + 1], d.p[k + 2]) }), w = (q, r, s) => (r[0] - q[0]) * (s[2] - q[2]) - (s[0] - q[0]) * (r[2] - q[2]), p = [0, 0, plan.hips], u = w(a, b, p), v = w(b, c, p), o = w(c, a, p), all = u + v + o; if (Math.abs(all) < 1e-12 || Math.min(u / all, v / all, o / all) < 0) continue; best = Math.max(best, (v * a[1] + o * b[1] + u * c[1]) / all) } return best < 0 ? plan.seat : round(Math.min(Math.max(best - SINK, 0.45), 1.3), 3) }
-export { sides }
+export { edges, join, linear, place, places, shapesOf, sides, surface }

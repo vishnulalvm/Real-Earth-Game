@@ -66,14 +66,16 @@ export function openGiving({ root, squares, token, now = Date.now, rate, time, w
   /// Refused gifts stay some weeks, in case the owner thinks again.
   const tidyUp = () => { for (const g of sql(`select id from gifts where state = 'refused' and bytes + (credit is not null) + (sketch is not null) > 0 and decided < ?`).all(now() - KEEP * DAY)) store.empty(g.id) }
 
-  async function give(q, req) {
-    sameSite(req); const kind = q.get('kind'); if (!KINDS.includes(kind)) throw no('Say what it is: height, picture, map or weather.')
+  /// `bytes`: they are here already, for they came from an AI over its own link. Then it was checked there who sends them.
+  async function give(q, req, bytes) {
+    if (!bytes) sameSite(req); const kind = q.get('kind'); if (!KINDS.includes(kind)) throw no('Say what it is: height, picture, map or weather.')
     if (q.get('rights') !== 'yes') throw no('Please confirm that you made these data yourself, or that you may share them.')
     const made = q.get('made')?.trim() || null; if (made && !(/^\d{4}-\d\d-\d\d$/.test(made) && Date.parse(made) <= now() + DAY && made >= '1900' && day(Date.parse(made)) === made)) throw no('The day on which it was measured must look like 2026-12-31, and must not be still to come.')
     const is = q.get('is'), what = { name: (q.get('name') ?? '').slice(0, 40), fit: { yes: true, auto: 'auto' }[q.get('fit')] ?? false, is: ['building', 'road', 'water', 'field'].includes(is) ? is : undefined }; for (const k of ['west', 'south', 'east', 'north', 'lat', 'lon', 'zone']) what[k] = number(q, k); if (Math.abs(what.zone ?? 0) > 840) throw no('This time zone is not possible.')
-    guard.count('gifts', req); tidyUp(); const full = sql(`select coalesce(sum(bytes), 0) bytes, coalesce(sum(state = 'waiting'), 0) waiting from gifts`).get(); if (full.waiting >= WAITING || full.bytes >= STORE) throw no('So many gifts are waiting that there is no room for more just now. Please come again in some days.', 503)
+    guard.count(bytes ? 'ai' : 'gifts', req); tidyUp(); const full = sql(`select coalesce(sum(bytes), 0) bytes, coalesce(sum(state = 'waiting'), 0) waiting from gifts`).get(); if (full.waiting >= WAITING || full.bytes >= STORE) throw no('So many gifts are waiting that there is no room for more just now. Please come again in some days.', 503)
     // The same file with another place, or with "fit", is another gift.
-    const b = await body(req, MOST[kind]), print = hash(`${kind} ${JSON.stringify({ ...what, name: undefined })} ${hash(b)}`), twice = () => { if (sql(`select 1 from gifts where hash = ? and state in ('waiting', 'accepted')`).get(print)) throw no('This file was given already.', 409) }
+    if (bytes?.length > MOST[kind]) throw no(`The file is too large. At most ${MOST[kind] >> 20} MB are possible here. Cut it into parts.`, 413)
+    const b = bytes ?? await body(req, MOST[kind]), print = hash(`${kind} ${JSON.stringify({ ...what, name: undefined })} ${hash(b)}`), twice = () => { if (sql(`select 1 from gifts where hash = ? and state in ('waiting', 'accepted')`).get(print)) throw no('This file was given already.', 409) }
     twice(); const r = await desk.check(kind, what, b, now()), why = review ? null : doubt(kind, r); if (why) throw no(why, 422)
     const secret = newSecret(), licence = LICENCE(kind), given = now(), year = +(made ?? day(given)).slice(0, 4)
     const id = await store.add({ secret: hash(secret), kind, state: 'waiting', credit: tidy(q.get('credit'), 60), licence, given, made, trust: r.trust, quality: r.quality, weight: weigh(r.quality, r.trust, year), fine: r.fine, west: r.west, south: r.south, east: r.east, north: r.north, w: r.w, h: r.h, form: r.form, hash: print, findings: JSON.stringify(r.findings), sketch: JSON.stringify(r.sketch) }, r, twice)
@@ -81,7 +83,10 @@ export function openGiving({ root, squares, token, now = Date.now, rate, time, w
     const g = sql('select * from gifts where id = ?'), again = review ? 0 : settle(g.get(id), 'accepted', { live: true }); return { secret, ...shown(g.get(id)), again }
   }
   async function takeBack(req) {
-    sameSite(req); guard.count('looks', req); const g = bySecret((await json(req)).gift); if (g.state === 'withdrawn') return shown(g)
+    sameSite(req); guard.count('looks', req); return withdraw(bySecret((await json(req)).gift))
+  }
+  function withdraw(g) {
+    if (g.state === 'withdrawn') return shown(g)
     sql(`update gifts set state = 'withdrawn', decided = ?, why = null where id = ?`).run(now(), g.id); if (g.state === 'accepted' && g.kind !== 'weather') touch(g.id, true); store.empty(g.id); return shown(sql('select * from gifts where id = ?').get(g.id))
   }
   /// A station that the owner lets send on: newer readings are checked by the program only.
@@ -132,7 +137,10 @@ export function openGiving({ root, squares, token, now = Date.now, rate, time, w
   }
 
   tidyUp(); const ID = /^\/api\/contributions\/(\d{1,9})$/
-  return { blocks: (x, y) => blocks(x, y), stations, preview, ways: [
+  /// For what comes through a visitor's AI (server/mcp/place.mjs). `who` is a name for counting, never an address.
+  const from = who => ({ headers: {}, socket: { remoteAddress: `ai ${who}` } })
+  const hand = { give: (q, bytes, who) => give(q, from(who), bytes), quality: (x, y, who) => quality(x, y, from(who)), takeBack: id => { const g = sql('select * from gifts where id = ?').get(id); if (!g) throw no('There is no such gift.', 404); return withdraw(g) }, state: id => sql('select state from gifts where id = ?').get(id)?.state ?? null }
+  return { blocks: (x, y) => blocks(x, y), stations, preview, hand, guard, ways: [
     ['POST', /^\/api\/contributions$/, (m, q, req) => give(q, req)],
     ['GET', /^\/api\/contributions$/, (m, q, req) => { if (!q.has('gift')) return waitingList(q, req); guard.count('looks', req); return shown(bySecret(q.get('gift'))) }],
     ['POST', /^\/api\/contributions\/take-back$/, (m, q, req) => takeBack(req)], ['POST', /^\/api\/contributions\/readings$/, (m, q, req) => more(q, req)], ['POST', ID, (m, q, req) => decide(+m[1], req)],

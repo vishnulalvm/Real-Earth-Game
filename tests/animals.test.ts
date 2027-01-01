@@ -14,6 +14,7 @@ import { animalsAt, CROP, Floor, REGIONS } from '../src/animals/where'
 import { COVER, heightIn, readPack, SURFACE, type Pack } from '../src/data/pack'
 import { createPhysics, STEP } from '../src/person/physics'
 import { cornerOf, frameAt, squareAt, tileOf, toMetres, type Place } from '../src/world/geo'
+import { setBare } from '../src/world/bare'
 import { makeLook } from '../src/world/look'
 import type { Ground, Piece } from '../src/world/parts'
 
@@ -133,8 +134,8 @@ describe('animals on the land', () => {
     for (let i = 0; i < 12; i++) { a.me.x += 30; a.run(2); expect(wrong(g, a.animals)).toEqual([]); const n = a.animals.numbers(); expect(n.animals).toBeLessThanOrEqual(12); expect(n.triangles).toBeLessThan(60_000) }
     a.animals.amount(0); a.run(4); expect(a.animals.numbers().animals).toBe(0); expect(a.animals.near()).toEqual([])
   })
-  it('stay out of the farm', () => {
-    const g = landAt(FIELDS, false)!, look = makeLook(), p = toMetres(g.frame, FIELDS); look.bare.value = [p.x, p.z, 1, 0, 0, 0, 1, 0, 90, 60, 0, 0]; const a = visit(g, FIELDS, day, look); a.run(20); expect(a.animals.numbers().animals).toBeGreaterThan(0)
+  it('stay out of what people built', () => {
+    const g = landAt(FIELDS, false)!, look = makeLook(), p = toMetres(g.frame, FIELDS); setBare(look.bare.value, [{ x: p.x, z: p.z, c: 1, s: 0, a: 90, b: 60 }]); const a = visit(g, FIELDS, day, look); a.run(20); expect(a.animals.numbers().animals).toBeGreaterThan(0)
     for (const b of a.animals.beasts) if (b.on) expect(Math.abs(b.x - p.x) > 90 || Math.abs(b.z - p.z) > 60).toBe(true)
   })
   it('go with the zero point of the land', () => {

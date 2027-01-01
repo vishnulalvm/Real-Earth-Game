@@ -1,5 +1,6 @@
 /** Keys, mouse and fingers. The joystick writes into the same `input`. */
 import { listenToFingers } from './fingers'
+import { GESTURES, type Gesture } from './gestures'
 export interface Input {
   /** -1..1: to the right, and forward. */
   x: number; y: number; run: boolean
@@ -10,7 +11,7 @@ export interface Input {
 }
 const WAYS: Record<string, [number, number]> = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] }
 
-export function createControls(dom: HTMLElement, on: { active: () => boolean; look: (dx: number, dy: number) => void; zoom: (by: number) => void; view: () => void; skip: () => void }) {
+export function createControls(dom: HTMLElement, on: { active: () => boolean; look: (dx: number, dy: number) => void; zoom: (by: number) => void; view: () => void; skip: () => void; /** The keys 1 to 5. */ gesture?: (g: Gesture) => void }) {
   const input: Input = { x: 0, y: 0, run: false, jump: false, look: on.look }, held = new Set<string>(), ends: (() => void)[] = []
   let drag: number | null = null, moved = 0, wheel = 0, jump = false
   const listen = <K extends keyof (WindowEventMap & DocumentEventMap)>(to: EventTarget, name: K, call: (e: (WindowEventMap & DocumentEventMap)[K]) => void, options?: AddEventListenerOptions) => { to.addEventListener(name, call as EventListener, options); ends.push(() => to.removeEventListener(name, call as EventListener, options)) }
@@ -21,7 +22,7 @@ export function createControls(dom: HTMLElement, on: { active: () => boolean; lo
   listen(window, 'keydown', (e) => {
     if (e.code === 'Escape' && !e.repeat) on.skip()
     if (!on.active() || typing(e) || e.metaKey || e.ctrlKey || e.altKey) return
-    if (e.code === 'KeyV' && !e.repeat) on.view(); else if (e.code === 'Space') { if (!e.repeat) jump = true; if (e.target === document.body || caught()) e.preventDefault() } else if (WAYS[e.code]) { held.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault() } else if (e.code.startsWith('Shift')) held.add('Shift')
+    if (e.code === 'KeyV' && !e.repeat) on.view(); else if (/^Digit[1-9]$/.test(e.code) && !e.shiftKey) { const g = GESTURES[+e.code[5] - 1]; if (g && !e.repeat) on.gesture?.(g) } else if (e.code === 'Space') { if (!e.repeat) jump = true; if (e.target === document.body || caught()) e.preventDefault() } else if (WAYS[e.code]) { held.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault() } else if (e.code.startsWith('Shift')) held.add('Shift')
   })
   listen(window, 'keyup', (e) => { held.delete(e.code.startsWith('Shift') ? 'Shift' : e.code) })
   // A key that is let go while another window is in front never tells us.

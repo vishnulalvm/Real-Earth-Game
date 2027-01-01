@@ -1,5 +1,6 @@
 /** What is there only for fingers: the joystick, the buttons under both thumbs, and the page that asks to turn the phone. */
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { GESTURES, type Gesture } from '../person/gestures'
 import { HANDHELD, PHONE } from '../visit/device'
 import { sideways, TURNS } from './handheld'
 import * as Icon from './icons'
@@ -57,11 +58,24 @@ export function Talk() {
   return <div className={`talk${on ? ' on' : ''}`}><MicButton /></div>
 }
 
-/** On foot: a large button to jump, and beside it lying down and what one could ride. */
+/** What one can show the others. Their order is the one of the keys 1 to 5. */
+const SIGNS: Record<Gesture, { label: string; icon: () => ReactNode }> = { wave: { label: 'Wave', icon: Icon.Wave }, point: { label: 'Point', icon: Icon.Point }, clap: { label: 'Clap', icon: Icon.Clap }, dance: { label: 'Dance', icon: Icon.Dance }, sit: { label: 'Sit down', icon: Icon.Sit } }
+/** They stand for a moment where the buttons of the feet were, so that nothing comes over the person. Any touch beside them, or some seconds, and the buttons are back. */
+function Signs({ close }: { close: () => void }) {
+  const box = useRef<HTMLDivElement>(null), [chosen, choose] = useState(false)
+  // A moment later, or the same touch would open them again: the button for that stands where the first sign was.
+  useEffect(() => { if (!chosen) return; const id = setTimeout(close, 250); return () => clearTimeout(id) }, [chosen])
+  useEffect(() => { const id = setTimeout(close, 5000), away = (e: PointerEvent) => { const t = e.target as Element; if (!box.current?.contains(t) && !t.closest('.stick')) close() }; addEventListener('pointerdown', away, true); return () => { clearTimeout(id); removeEventListener('pointerdown', away, true) } }, [])
+  return <div className="feet signs" role="group" aria-label="Show the others" ref={box}>{GESTURES.map((g, i) => { const { label, icon: Sign } = SIGNS[g]; return <Press key={g} label={label} className="tiny" at={GESTURES.length - 1 - i} onDown={() => { act.gesture(g); choose(true) }}><Sign /></Press> })}</div>
+}
+
+/** On foot: a large button to jump, and beside it lying down, what one could ride, and a small one for waving and so on. */
 function Feet() {
-  const beside = useUI((s) => s.beside), bike = useUI((s) => s.bike), lies = useUI((s) => s.lies)
+  const beside = useUI((s) => s.beside && !s.offer), bike = useUI((s) => s.bike), lies = useUI((s) => s.lies), panel = useUI((s) => s.panel !== null), [signs, setSigns] = useState(false)
+  useEffect(() => { if (panel || lies) setSigns(false) }, [panel, lies]); if (signs) return <Signs close={() => setSigns(false)} />
   return (
     <div className="feet">
+      {!lies && <button type="button" className="round tiny show" aria-label="Show the others" style={{ '--at': 3 } as CSSProperties} onClick={() => setSigns(true)}><Icon.Wave /></button>}
       {beside && <button type="button" className="round ride" aria-label={bike ? 'Ride' : 'Drive'} style={{ '--at': 2 } as CSSProperties} onClick={() => act.ride()}>{bike ? <Icon.Bike /> : <Icon.Jeep />}</button>}
       <Press label={lies ? 'Stand up' : 'Lie down'} className="lie" at={1} on={lies} onDown={() => act.lie()}><span className="swap" key={String(lies)}>{lies ? <Icon.Stand /> : <Icon.Lie />}</span></Press>
       <Press label="Jump" className="large" onDown={act.jump}><Icon.Jump /></Press>
@@ -89,10 +103,16 @@ function Wheel() {
   )
 }
 
+/** On a seat of somebody else there is nothing to do but to look around, to talk and to get out. */
+function Seat() {
+  const bike = useUI((s) => s.bike)
+  return <div className="feet"><button type="button" className="round ride" aria-label={bike ? 'Get off' : 'Get out'} onClick={() => act.ride()}><Icon.Out /></button></div>
+}
+
 /** All the buttons for the thumbs, and only what is of use just now. Each has its fixed place, so that a thumb finds it without looking. */
 export function Thumbs() {
-  const drives = useUI((s) => s.kmh !== null), off = useUI((s) => s.bigMap || s.upright)
-  return <div className="thumbs" role="toolbar" aria-label="For the thumbs"><Talk />{!off && (drives ? <Wheel /> : <Feet />)}</div>
+  const drives = useUI((s) => s.kmh !== null), sits = useUI((s) => s.guest !== null), off = useUI((s) => s.bigMap || s.upright)
+  return <div className="thumbs" role="toolbar" aria-label="For the thumbs"><Talk />{!off && (sits ? <Seat /> : drives ? <Wheel /> : <Feet />)}</div>
 }
 
 /** Over everything while a phone or tablet is held upright. It goes away by itself. */

@@ -1,11 +1,14 @@
 import { expect, test } from 'vitest'
 import { placeFrom } from '../src/world/geo'
+import { GESTURES, numberOf } from '../src/person/gestures'
 import { freeSpots } from '../src/together/beside'
 import { createTrack } from '../src/together/follow'
 import { clear, lastLines, long, stack, stays, wrap } from '../src/together/lines'
 import { talk, type Card, type Hear, type Socket, type State } from '../src/together/talk'
 import { createTogether } from '../src/together/together'
-import { SIZE, hashFor, newRoom, onlyHere, read, readAll, roomFrom, write, type Where } from '../src/together/wire'
+import { SEATS } from '../src/person/seats'
+import { FORE_ARM, SHIN, THIGH, UPPER_ARM } from '../src/person/shape'
+import { SIZE, hashFor, linkFrom, newRoom, onlyHere, read, readAll, roomFrom, write, type Where } from '../src/together/wire'
 
 const SIDE = 1200, base: Where = { what: 'walks', x: 23369.123456, y: 15397.654321, high: 83.27, heading: 1.2, look: -2.9, vx: 1.5, vz: -0.4, pitch: 0.2, roll: -0.1, bar: 0.3, deep: 0.42, grounded: true, lights: false, brakes: true, away: false, lies: false, time: 1234 }
 const view = (w: Where) => new DataView(write(w).buffer)
@@ -17,6 +20,16 @@ test('a place goes through 28 bytes and comes out the same', () => {
   expect([w.what, w.grounded, w.lights, w.brakes, w.away, w.time, w.deep]).toEqual(['walks', true, false, true, false, 1234, 0.42]); for (const what of ['nowhere', 'jeep', 'bicycle', 'motorbike'] as const) expect(read(view({ ...base, what }))!.what).toBe(what)
   expect(w.lies).toBe(false); expect(read(view({ ...base, lies: true }))).toMatchObject({ what: 'walks', lies: true, away: false, grounded: true })
 })
+test('who rides along says so, and everybody of a vehicle can reach what they hold on to', () => {
+  const back = read(new DataView(write({ ...base, what: 'rides' }).buffer))!; expect(back.what).toBe('rides'); expect([SEATS.jeep.length, SEATS.motorbike.length, SEATS.bicycle.length]).toEqual([3, 1, 1])
+  // From the shoulder to the hand, and from the hip to the foot, no longer than an arm and a leg.
+  for (const s of Object.values(SEATS).flat()) { expect(Math.hypot(s.hand[0] - 0.19, s.hand[1] - 0.47, s.hand[2])).toBeLessThan(UPPER_ARM + FORE_ARM + 0.05); expect(Math.hypot(s.foot[0] - 0.09, s.foot[1], s.foot[2])).toBeLessThan(THIGH + SHIN) }
+})
+test('a gesture goes along in byte 25, and one that this page does not know is none', () => {
+  expect(write(base)[25]).toBe(0); expect(read(view(base))!.does).toBe(0)
+  for (const g of GESTURES) { const n = numberOf(g), bytes = write({ ...base, does: n }); expect(bytes.length).toBe(SIZE); expect(bytes[25]).toBe(n); expect(n).toBeGreaterThan(0); expect(read(new DataView(bytes.buffer))).toMatchObject({ does: n, what: 'walks', time: 1234 }) }
+  expect(numberOf(null)).toBe(0); for (const n of [GESTURES.length + 1, 77, 255]) { const bytes = write(base); bytes[25] = n; expect(read(new DataView(bytes.buffer))!.does).toBe(0) }
+})
 test('no bytes make a number that cannot be drawn', () => {
   let seed = 7; const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 8 & 255
   for (let i = 0; i < 5000; i++) { const b = new Uint8Array(next() % 90).map(next); for (const { where } of readAll(b.buffer)) { for (const v of Object.values(where)) if (typeof v === 'number') expect(Number.isFinite(v)).toBe(true); expect(where.x).toBeLessThanOrEqual(32768) } }
@@ -26,6 +39,9 @@ test('a link holds the place and the room, and nothing else gets in', () => {
   const room = newRoom(), hash = hashFor({ lat: 10.774512, lon: 76.654387 }, room); expect(room).toMatch(/^[0-9a-hjkmnp-tv-z]{16}$/); expect(newRoom()).not.toBe(room)
   expect(roomFrom(hash)).toBe(room); expect(placeFrom(hash)).toEqual({ lat: 10.77451, lon: 76.65439 }); for (const bad of ['', '#at=1,2', '#with=short', `#with=${room}x`, `#with=${room.toUpperCase()}!`]) expect(roomFrom(bad)).toBeNull()
   expect(['localhost', '127.0.0.1', '[::1]'].every(onlyHere)).toBe(true); expect(onlyHere('earth.example.org')).toBe(false)
+  // A friend's own phone is "localhost" for them. So the link names the computer with the game, when the server tells where it is.
+  expect(linkFrom('http://localhost:8787', 'http://192.168.1.5:8787')).toBe('http://192.168.1.5:8787'); expect(linkFrom('https://earth.example.org', 'http://192.168.1.5:8787')).toBe('https://earth.example.org')
+  for (const bad of [undefined, null, 5, 'javascript:alert(1)', 'http://evil.example.org:80', 'http://192.168.1.5:8787/x']) expect(linkFrom('http://localhost:8787', bad)).toBe('http://localhost:8787')
 })
 
 /** Somebody walks to the east, says so ten times a second, and the messages take 60 to 160 ms. */
@@ -57,24 +73,24 @@ test('a far jump is a jump and not a way through houses', () => {
   const track = createTrack(); track.add({ ...base, time: 0 }, 0); track.add({ ...base, x: base.x + 2, time: 100 }, 100); const s = track.at(110, SIDE)!; expect(s.x).toBe(base.x + 2); expect(s.jumps).toBe(1)
 })
 
-const someone = (id: number, name: string, over: object = {}) => ({ id, name, parked: null, colour: id % 8, friend: false, ...over })
+const someone = (id: number, name: string, over: object = {}) => ({ id, name, parked: null, look: null, colour: id % 8, friend: false, ride: null, ...over })
 /** A connection that is only pretended. `ways`: one for each time it was opened. */
 function line(room: string | null = null) {
   const ways: (Socket & { sent: Record<string, unknown>[] })[] = [], states: State[] = [], people = new Map<number, string>(), waits: (() => void)[] = [], places: number[] = [], said: string[] = [], rooms: boolean[] = []
-  const hear: Hear = { state: (s) => states.push(s), all: (_, l) => { people.clear(); for (const p of l) people.set(p.id, p.name) }, came: (p) => people.set(p.id, p.name), is: (p) => people.set(p.id, p.name), gone: (id) => people.delete(id), where: (id) => places.push(id), said: (id, text, end) => said.push(`${id} ${text}${end ? '.' : ''}`), room: (good) => rooms.push(good) }, card: Card = { name: 'Anu', parked: null }
+  const hear: Hear = { state: (s) => states.push(s), all: (_, l) => { people.clear(); for (const p of l) people.set(p.id, p.name) }, came: (p) => people.set(p.id, p.name), is: (p) => people.set(p.id, p.name), gone: (id) => people.delete(id), where: (id) => places.push(id), said: (id, text, end) => said.push(`${id} ${text}${end ? '.' : ''}`), room: (good) => rooms.push(good) }, card: Card = { name: 'Anu', parked: null, look: null }
   const t = talk({ url: 'ws://x', room, card, at: () => [5.5, 6.5], hear, later: (f) => { waits.push(f); return () => { const i = waits.indexOf(f); if (i >= 0) waits.splice(i, 1) } }, open: () => { const w = { sent: [] as unknown[], readyState: 1, bufferedAmount: 0, binaryType: '', onopen: null, onclose: null, onmessage: null, onerror: null, send(d: unknown) { w.sent.push(typeof d === 'string' ? JSON.parse(d) : d) }, close() {} }; ways.push(w as never); return w as never } })
   const get = (m: unknown) => ways.at(-1)!.onmessage!({ data: m instanceof ArrayBuffer ? m : JSON.stringify(m) }), open = () => ways.at(-1)!.onopen!(null as never), shut = (code: number) => ways.at(-1)!.onclose!({ code })
   return { t, ways, states, people, waits, places, said, rooms, get, open, shut }
 }
 test('a broken connection comes back, with the newest name and the same colour', () => {
-  const l = line(); l.open(); expect(l.ways[0].sent).toEqual([{ join: null, card: { name: 'Anu', parked: null }, at: [5.5, 6.5], colour: null }]); l.get({ you: 3, people: [someone(0, 'Ravi')] }); l.get({ came: someone(2, 'Mia') }); expect([...l.people.values()]).toEqual(['Ravi', 'Mia'])
-  l.t.card({ name: 'Anu K', parked: null }); l.shut(1006); l.t.where(write(base)); expect(l.states).toEqual(['joining', 'in', 'lost']); expect(l.waits.length).toBe(1); l.waits.shift()!(); l.open(); expect(l.ways[1].sent).toEqual([{ join: null, card: { name: 'Anu K', parked: null }, at: [5.5, 6.5], colour: 3 }]); l.get({ you: 3, people: [] }); expect(l.people.size).toBe(0); expect(l.states.at(-1)).toBe('in')
+  const l = line(); l.open(); expect(l.ways[0].sent).toEqual([{ join: null, card: { name: 'Anu', parked: null, look: null }, at: [5.5, 6.5], colour: null }]); l.get({ you: 3, people: [someone(0, 'Ravi')] }); l.get({ came: someone(2, 'Mia') }); expect([...l.people.values()]).toEqual(['Ravi', 'Mia'])
+  l.t.card({ name: 'Anu K', parked: null, look: null }); l.shut(1006); l.t.where(write(base)); expect(l.states).toEqual(['joining', 'in', 'lost']); expect(l.waits.length).toBe(1); l.waits.shift()!(); l.open(); expect(l.ways[1].sent).toEqual([{ join: null, card: { name: 'Anu K', parked: null, look: null }, at: [5.5, 6.5], colour: 3 }]); l.get({ you: 3, people: [] }); expect(l.people.size).toBe(0); expect(l.states.at(-1)).toBe('in')
   const packet = new Uint8Array(29); packet[0] = 3; packet.set(write(base), 1); l.get(packet.buffer); expect(l.places).toEqual([3])
 })
 test('in and out of the jeep as fast as one can: the first news goes at once, and then only the newest', () => {
   const l = line(), names = () => l.ways[0].sent.slice(1).map((s) => (s as unknown as { card: Card }).card.name); l.open(); l.get({ you: 0, people: [] })
-  for (let i = 1; i <= 40; i++) l.t.card({ name: `${i}`, parked: null }); expect(names()).toEqual(['1']); expect(l.waits.length).toBe(1)
-  l.waits.shift()!(); expect(names()).toEqual(['1', '40']); l.waits.shift()!(); expect(names()).toEqual(['1', '40']); expect(l.waits.length).toBe(0); l.t.card({ name: 'Anu', parked: null }); expect(names()).toEqual(['1', '40', 'Anu'])
+  for (let i = 1; i <= 40; i++) l.t.card({ name: `${i}`, parked: null, look: null }); expect(names()).toEqual(['1']); expect(l.waits.length).toBe(1)
+  l.waits.shift()!(); expect(names()).toEqual(['1', '40']); l.waits.shift()!(); expect(names()).toEqual(['1', '40']); expect(l.waits.length).toBe(0); l.t.card({ name: 'Anu', parked: null, look: null }); expect(names()).toEqual(['1', '40', 'Anu'])
 })
 test('a room can be opened on the way, and when it is full one stays with who is near', () => {
   const l = line(); l.open(); l.get({ you: 0, people: [] }); l.t.room('r'); expect(l.ways[0].sent.at(-1)).toEqual({ room: 'r' }); l.get({ room: true }); l.waits.shift()!(); l.t.room(null); expect(l.ways[0].sent.at(-1)).toEqual({ room: null }); l.get({ room: true }); expect(l.rooms).toEqual([true]); expect(l.states).toEqual(['joining', 'in'])
@@ -93,7 +109,7 @@ test('rubbish does no harm, and who is sent away for good does not come again', 
 test('nothing is sent before one comes down and nothing after one has left the ground', async () => {
   let hear: Hear | null = null; const did: string[] = [], events: string[] = [], clock = { t: 0 }, at = { x: 1.5, y: 2.5, high: 3 }
   const t = createTogether({ url: 'x', clock: () => clock.t, wait: () => new Promise(() => {}), on: { changed: () => {}, came: (f) => events.push(`came ${f.name}`), left: (f) => events.push(`left ${f.name}`), state: (s) => events.push(s), full: () => events.push('full') },
-    begin: (o) => { hear = o.hear; did.push(`open ${o.room} ${o.card.name} ${o.at().join()}`); return { card: (c) => did.push(`card ${c.name}`), room: (r) => did.push(`room ${r}`), where: (b) => did.push(`where ${read(new DataView(b.buffer))!.what}`), say: (s) => did.push(`say ${s}`), end: () => did.push('end') } } })
+    begin: (o) => { hear = o.hear; did.push(`open ${o.room} ${o.card.name} ${o.at().join()}`); return { card: (c) => did.push(`card ${c.name}`), room: (r) => did.push(`room ${r}`), where: (b) => did.push(`where ${read(new DataView(b.buffer))!.what}`), say: (s) => did.push(`say ${s}`), ride: (id) => did.push(`ride ${id}`) > 0, end: () => did.push('end') } } })
   const { time: _, away: __, ...here } = base
   t.name('Anu'); t.meet('r'); t.here(here, 0); t.say('hello', true); expect(did).toEqual([])
   const known = t.arrive(at); expect(did).toEqual(['open r Anu 1.5,2.5']); hear!.all(6, [someone(0, 'Ravi')]); hear!.state('in'); let ends = false; void known.then(() => { ends = true }); await new Promise((f) => setTimeout(f, 5)); expect(ends).toBe(false); hear!.where(0, base); await known; expect(t.people()[0].track.last).toEqual(base); expect(t.colour).toBe(6); expect(t.people().map((p) => p.name)).toEqual(['Ravi'])
@@ -101,9 +117,22 @@ test('nothing is sent before one comes down and nothing after one has left the g
   hear!.said(0, 'yes', true); expect(t.people()[0].said).toEqual({ text: 'yes', at: 150, end: true }); hear!.room(false); expect(t.full).toBe(true); hear!.gone(0); hear!.came(someone(1, 'Mia')); expect(events).toEqual(['in', 'full', 'left Ravi', 'came Mia'])
   did.length = 0; t.leave(); t.here(here, 900); t.say('more', true); t.parked([1, 2, 3, 4]); t.name('Anu K'); expect(did).toEqual(['end']); expect(t.people()).toEqual([]); expect(t.state).toBeNull(); expect(t.room).toBe('r')
   // On a bad line the way down does not wait for ever.
-  const slow = createTogether({ url: 'x', wait: () => Promise.resolve(), on: { changed() {}, came() {}, left() {}, state() {}, full() {} }, begin: () => ({ card() {}, room() {}, where() {}, say() {}, end() {} }) }); await slow.arrive(at)
+  const slow = createTogether({ url: 'x', wait: () => Promise.resolve(), on: { changed() {}, came() {}, left() {}, state() {}, full() {} }, begin: () => ({ card() {}, room() {}, where() {}, say() {}, ride: () => true, end() {} }) }); await slow.arrive(at)
 })
 
+test('riding along: a seat is asked for, given, refused, and over when the driver is gone', async () => {
+  let hear: Hear | null = null; const did: string[] = [], guests: string[] = [], no: string[] = []
+  const t = createTogether({ url: 'x', wait: () => Promise.resolve(), on: { changed() {}, came() {}, left() {}, state() {}, full() {}, guest: (f, on) => guests.push(`${f.name} ${on}`) }, begin: (o) => { hear = o.hear; return { card() {}, room() {}, where() {}, say() {}, ride: (id) => did.push(`${id}`) > 0, end() {} } } })
+  t.sit(1, () => no.push('no line')); expect(no).toEqual(['no line']); await t.arrive({ x: 1, y: 2, high: 3 }); hear!.all(0, [someone(1, 'Ravi'), someone(2, 'Mia')]); hear!.state('in')
+  // Asked once, though one taps twice. Then it is there, and getting out needs no answer.
+  t.sit(1, () => no.push('full')); t.sit(1, () => no.push('full')); expect(did).toEqual(['1']); expect(t.ride).toBeNull(); hear!.ride!({ with: 1, seat: 2 }); expect(t.ride).toEqual({ with: 1, seat: 2 }); t.getOut(); t.getOut(); expect(did).toEqual(['1', 'null']); expect(t.ride).toBeNull()
+  t.sit(1, () => no.push('full')); hear!.ride!(null); expect(no).toEqual(['no line', 'full']); // and an answer that nobody waits for any more is given back
+  t.sit(1, () => no.push('late')); t.getOut(); did.length = 0; hear!.ride!({ with: 1, seat: 1 }); expect(t.ride).toBeNull(); expect(did).toEqual(['null'])
+  // The driver is gone: for oneself, and for others who rode with them.
+  t.sit(1, () => {}); hear!.ride!({ with: 1, seat: 1 }); hear!.is(someone(2, 'Mia', { ride: { with: 1, seat: 2 } })); hear!.gone(1); expect(t.ride).toBeNull(); expect(t.people()[0].ride).toEqual({ with: null, seat: 2 })
+  hear!.is(someone(2, 'Mia', { ride: { with: 'you', seat: 1 } })); hear!.is(someone(2, 'Mia K', { ride: { with: 'you', seat: 1 } })); hear!.is(someone(2, 'Mia K')); expect(guests).toEqual(['Mia true', 'Mia K false'])
+  hear!.came(someone(3, 'Ben')); t.sit(3, () => {}); hear!.ride!({ with: 3, seat: 1 }); hear!.state('lost'); expect(t.ride).toBeNull()
+})
 test('who comes down where somebody stands gets a place beside them, and two who come at once do not get the same', () => {
   const at = { x: 100, z: 50 }, free = (people: { x: number; z: number; coming: boolean }[]) => freeSpots(at, 0.7, people)[0], stands = (p: { x: number; z: number }) => ({ ...p, coming: false }), coming = (p: { x: number; z: number }) => ({ ...p, coming: true }); expect(free([])).toEqual(at)
   // One after the other, each of them sees those who came before.

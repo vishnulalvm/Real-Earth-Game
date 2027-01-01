@@ -1,0 +1,16 @@
+/* The card of a shop or a billboard: at the upper left, where nothing else is. */
+.card { position: absolute; z-index: 1; top: calc(14px + env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); width: 272px; max-height: calc(100dvh - 230px); overflow: auto; overscroll-behavior: contain; padding: 12px 14px 10px; border-radius: 16px; background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: 0 2px 14px rgb(0 0 0 / .28), inset 0 0 0 1px var(--line); pointer-events: auto; overflow-wrap: anywhere; animation: comes var(--soft) var(--out); }
+@keyframes comes { from { opacity: 0; transform: translateX(-12px); } }
+.card h2 { padding-right: 30px; font-size: var(--text); font-weight: 600; line-height: 1.3; } .card p { margin-top: 3px; font-size: var(--small); line-height: 1.4; color: var(--ink-2); } .card .offer { color: #ffd98a; }
+.card :is(.about, .offer, .hours) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .card .hours { display: none; } .whole-card :is(.about, .offer, .hours) { display: block; }
+.card .shut { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; opacity: .7; } .card .shut svg { width: 16px; } .card .shut:hover { opacity: 1; }
+.card .more { min-height: 28px; font-size: var(--small); color: #8fc0ff; }
+.ways-to { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .ways-to > * { display: inline-flex; align-items: center; min-height: 32px; max-width: 100%; padding: 4px 12px; border-radius: 999px; background: rgb(255 255 255 / .13); font-size: var(--small); font-weight: 500; line-height: 1.25; text-decoration: none; transition: background var(--short); } .ways-to i { font-style: normal; white-space: pre; } .ways-to > :hover { background: rgb(255 255 255 / .22); }
+.quiet .card { opacity: .8; } .panels .card { visibility: hidden; } .inline { text-decoration: underline; text-underline-offset: 2px; color: var(--ink); }
+@media (min-width: 900px) { .panels .card { visibility: visible; } }
+@media (max-width: 560px) { .card { top: calc(132px + env(safe-area-inset-top)); width: min(272px, 100vw - 84px); max-height: calc(100dvh - 420px); } }
+/* On a phone it stays over the joystick, and the hint goes to its right. */
+@media (pointer: coarse) {
+  .card { top: var(--top); left: var(--left); width: min(252px, 36vw); max-height: calc(100dvh - var(--top) - var(--low) - var(--ring) - 78px); padding: 8px 12px; } .ground:has(.card) { --from-left: calc(var(--left) + min(252px, 36vw) + 8px); } .whole-card { max-height: calc(100dvh - var(--top) - var(--low)); background: rgb(20 24 29 / .93); }
+  .card :is(.about, .offer) { -webkit-line-clamp: 1; } .ways-to { flex-wrap: nowrap; overflow-x: auto; margin: 4px -12px 0; padding: 0 12px; scrollbar-width: none; touch-action: pan-x; } .ways-to > * { min-height: 44px; flex: none; white-space: nowrap; } .whole-card .ways-to { flex-wrap: wrap; } .card:not(.whole-card) .ways-to i { display: none; } .card .more { position: absolute; right: 44px; top: 0; min-height: 44px; padding: 0 8px; } .card h2 { padding-right: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .whole-card { touch-action: pan-y; } .ground:has(.card):has(.speed) .card { top: calc(var(--top) + 40px); }
+}

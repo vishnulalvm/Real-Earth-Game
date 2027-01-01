@@ -4,7 +4,9 @@ const AXES = { x: [[0, 0, -1], [0, 1, 0], [1, 0, 0]], y: [[0, 0, -1], [1, 0, 0],
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const unit = v => { const l = Math.hypot(...v); return l > 1e-12 ? v.map(c => c / l) : [0, 1, 0] }, clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 /// How many sides something round gets: a spoke 5, a wheel about 30.
-export const sides = r => clamp(Math.round(4 + 46 * Math.sqrt(r)), 5, 36)
+export const sides = r => clamp(Math.round((4 + 46 * Math.sqrt(r)) * fine), 5, 36)
+/// Small things that stand there many times, such as loaves on a shelf: each of them with fewer sides. Nobody sees it, and a phone has less to draw.
+let fine = 1; export const simply = (share, work) => { fine = share; try { return work() } finally { fine = 1 } }
 const empty = () => ({ p: [], n: [], i: [] })
 function put(m, p, n) { m.p.push(...p); m.n.push(...n); return m.p.length / 3 - 1 }
 /// A net of points: rows of the same length, each joined with the next one.
@@ -44,16 +46,16 @@ export function column(low, high, height, o = {}) {
 }
 const quarter = (r, y, from, steps) => Array.from({ length: steps + 1 }, (_, i) => { const f = from + Math.PI / 2 * i / steps; return [r * Math.cos(f), y + r * Math.sin(f)] })
 /// A cylinder with round ends. `height` is the whole length.
-export const capsule = (low, high, height, o = {}) => { const h = Math.max(height / 2, 1e-4), a = Math.min(low, h), b = Math.min(high, h), k = Math.max(low, high) < 0.03 ? 2 : 4; return turned([...quarter(a, -h + a, -Math.PI / 2, k), ...quarter(b, h - b, 0, k)].map(([r, y], i) => [i <= k ? r * low / a : r * high / b, y]), o) }
+export const capsule = (low, high, height, o = {}) => { const h = Math.max(height / 2, 1e-4), a = Math.min(low, h), b = Math.min(high, h), k = Math.max(low, high) < 0.03 || fine < 1 ? 2 : 4; return turned([...quarter(a, -h + a, -Math.PI / 2, k), ...quarter(b, h - b, 0, k)].map(([r, y], i) => [i <= k ? r * low / a : r * high / b, y]), o) }
 /// A ring. `radius` to the middle of its tube, `tube` the radius of the tube.
 export const ring = (radius, tube, { axis = 'y', arc = null } = {}) => { const k = clamp(Math.round(sides(tube) * 0.8), 5, 16); return turned(Array.from({ length: k }, (_, i) => { const f = i / k * Math.PI * 2; return [radius + tube * Math.cos(f), tube * Math.sin(f)] }), { axis, arc, closed: true }) }
 export function ball([x, y, z]) {
-  const big = Math.max(x, y, z) / 2, k = clamp(Math.round(sides(big) * 1.1), 8, 32), rows = Math.max(5, Math.round(k / 2)), m = turned(Array.from({ length: rows + 1 }, (_, i) => { const f = -Math.PI / 2 + Math.PI * i / rows; return [Math.cos(f), Math.sin(f)] }), { round: k })
+  const big = Math.max(x, y, z) / 2, k = clamp(Math.round(sides(big) * 1.1), 8, 32), rows = Math.max(fine < 1 ? 4 : 5, Math.round(k / 2)), m = turned(Array.from({ length: rows + 1 }, (_, i) => { const f = -Math.PI / 2 + Math.PI * i / rows; return [Math.cos(f), Math.sin(f)] }), { round: k })
   for (let i = 0; i < m.p.length; i += 3) { const n = unit([m.p[i] / x, m.p[i + 1] / y, m.p[i + 2] / z]); [x, y, z].forEach((s, j) => { m.p[i + j] *= s / 2; m.n[i + j] = n[j] }) } return m
 }
 /// A box. Its edges are always a little round, since light catches on them: without that it looks like paper.
 export function box(size, round) {
-  const low = Math.min(...size), r = clamp(round ?? (low < 0.02 ? 0 : Math.min(0.012, low * 0.15)), 0, low / 2), k = r < 1e-4 ? 0 : r < 0.02 ? 1 : r < 0.1 ? 2 : 4, m = empty(), steps = h => k ? [...Array.from({ length: k + 1 }, (_, i) => -(h - r) - r * Math.tan(Math.PI / 4 * (k - i) / k)), ...Array.from({ length: k + 1 }, (_, i) => h - r + r * Math.tan(Math.PI / 4 * i / k))].filter((v, i, l) => !i || v - l[i - 1] > 1e-7) : [-h, h]
+  const low = Math.min(...size), r = clamp(round ?? (low < 0.02 || fine < 1 ? 0 : Math.min(0.012, low * 0.15)), 0, low / 2), k = r < 1e-4 ? 0 : r < 0.02 ? 1 : r < 0.1 ? 2 : 4, m = empty(), steps = h => k ? [...Array.from({ length: k + 1 }, (_, i) => -(h - r) - r * Math.tan(Math.PI / 4 * (k - i) / k)), ...Array.from({ length: k + 1 }, (_, i) => h - r + r * Math.tan(Math.PI / 4 * i / k))].filter((v, i, l) => !i || v - l[i - 1] > 1e-7) : [-h, h]
   for (let a = 0; a < 3; a++) for (const s of [-1, 1]) { const b = (a + 1) % 3, c = (a + 2) % 3, [ha, hb, hc] = [size[a] / 2, size[b] / 2, size[c] / 2]
     net(m, steps(hb).map(u => steps(hc).map(v => { const p = [], n = [0, 0, 0]; p[a] = s * ha; p[b] = u; p[c] = v; n[a] = s; if (!k) return [p, n]; const inner = []; inner[a] = s * (ha - r); inner[b] = clamp(u, r - hb, hb - r); inner[c] = clamp(v, r - hc, hc - r); const w = unit(sub(p, inner)); return [inner.map((q, j) => q + w[j] * r), w] }))) }
   return m
@@ -93,10 +95,10 @@ function crosses(l) {
 export function slab(outline, depth, axis, soft = false) {
   if (crosses(outline) || Math.abs(outline.reduce((s, a, i) => { const b = outline[(i + 1) % outline.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0)) < 1e-7) return null
   let l = outline; if (soft) l = spline(l, true, curve(6)).map(s => s.p); let turn = 0; l.forEach((a, i) => { const b = l[(i + 1) % l.length]; turn += a[0] * b[1] - b[0] * a[1] }); if (turn < 0) l = [...l].reverse(); l = l.filter((p, i) => { const q = l[(i + 1) % l.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6 })
-  const n = l.length, short = Math.min(...l.map((p, i) => Math.hypot(p[0] - l[(i + 1) % n][0], p[1] - l[(i + 1) % n][1]))), b = Math.min(0.008, short * 0.25, depth * 0.2), side = l.map((p, i) => { const q = l[(i + 1) % n], d = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[1] - p[1]) / d, (p[0] - q[0]) / d] })
+  const n = l.length, short = Math.min(...l.map((p, i) => Math.hypot(p[0] - l[(i + 1) % n][0], p[1] - l[(i + 1) % n][1]))), /* A thin sheet, such as a leaf or a cloth, needs no bevel. */ b = depth < 0.03 ? 0 : Math.min(0.008, short * 0.25, depth * 0.2), side = l.map((p, i) => { const q = l[(i + 1) % n], d = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[1] - p[1]) / d, (p[0] - q[0]) / d] })
   const inner = l.map((p, i) => { const a = side[(i - 1 + n) % n], c = side[i], v = [a[0] + c[0], a[1] + c[1]], k = Math.max(1 + a[0] * c[0] + a[1] * c[1], 0.3); return [p[0] - v[0] / k * b, p[1] - v[1] / k * b] }), cut = ears(inner); if (!cut || n < 3) return null
   const spot = { x: (u, v, d) => [d, v, u], y: (u, v, d) => [u, d, v], z: (u, v, d) => [u, v, d] }[axis], m = empty(), h = depth / 2
   for (const s of [-1, 1]) { const at = inner.map(([u, v]) => put(m, spot(u, v, s * h), spot(0, 0, s))); for (let i = 0; i < cut.length; i += 3) m.i.push(at[cut[i]], at[cut[i + 1]], at[cut[i + 2]])
-    for (let i = 0; i < n; i++) { const j = (i + 1) % n; net(m, [[i, inner[i], s * h, 1], [i, l[i], s * (h - b), 0]].map(([, , d, lid]) => [i, j].map(q => { const o = lid ? inner[q] : l[q]; return [spot(o[0], o[1], d), lid ? spot(0, 0, s) : spot(...side[i], 0)] }))) } }
+    if (b) for (let i = 0; i < n; i++) { const j = (i + 1) % n; net(m, [[i, inner[i], s * h, 1], [i, l[i], s * (h - b), 0]].map(([, , d, lid]) => [i, j].map(q => { const o = lid ? inner[q] : l[q]; return [spot(o[0], o[1], d), lid ? spot(0, 0, s) : spot(...side[i], 0)] }))) } }
   for (const [p, pn, q, qn] of creased(l, true)) net(m, [-1, 1].map(s => [[spot(...p, s * (h - b)), spot(...pn, 0)], [spot(...q, s * (h - b)), spot(...qn, 0)]])); return m
 }

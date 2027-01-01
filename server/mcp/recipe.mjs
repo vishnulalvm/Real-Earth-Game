@@ -1,16 +1,20 @@
 // Reads what an AI sent: a list of parts. Everything is checked here, so that the builder can trust it. A mistake becomes one sentence that says which part it is and what to write instead.
-import { COPIES, LARGE, PARTS, no } from './limits.mjs'
+import { COPIES, LARGE, LETTERS, LINES, PARTS, SIGNS, no } from './limits.mjs'
+import { isForeign, pathOf } from './lettering.mjs'
 
-/// What people have, as on the page /give.
-export const WHAT = ['bicycle', 'motorbike', 'car', 'auto', 'dog', 'cow', 'other'], RIDDEN = ['bicycle', 'motorbike']
-export const SHAPES = ['box', 'sphere', 'cylinder', 'cone', 'capsule', 'torus', 'tube', 'lathe', 'extrude', 'wheel'], FINISH = ['matte', 'satin', 'shiny', 'metal', 'glass', 'glow'], MOVES = ['steer', 'pedals', 'front_wheel', 'back_wheel'], STYLES = ['spokes', 'alloy', 'disc']
+/// What people have, as on the page /give, and what an AI makes besides.
+export const WHAT = ['bicycle', 'motorbike', 'car', 'auto', 'dog', 'cow', 'animal', 'tree', 'house', 'shop', 'stall', 'billboard', 'furniture', 'other'], RIDDEN = ['bicycle', 'motorbike']
+export const SHAPES = ['box', 'sphere', 'cylinder', 'cone', 'capsule', 'torus', 'tube', 'lathe', 'extrude', 'wheel', 'sign', 'room'], FINISH = ['matte', 'satin', 'shiny', 'metal', 'glass', 'glow'], MOVES = ['steer', 'pedals', 'front_wheel', 'back_wheel'], STYLES = ['spokes', 'alloy', 'disc']
 const NAMED = { white: '#ffffff', black: '#111111', grey: '#808080', gray: '#808080', silver: '#c0c0c0', red: '#c81e1e', green: '#2e8b3a', blue: '#1f5fbf', yellow: '#f2c318', orange: '#ee7d1a', brown: '#6b4226', pink: '#e88aa8', purple: '#6f3fa0', navy: '#1c2a56', beige: '#d8c9a3', cream: '#f3ead2', gold: '#c9a227', maroon: '#6e1423', teal: '#1f8a8a', cyan: '#35b8d0' }
+/// The name of a colour as its number, or null.
+export const hexOf = v => Object.hasOwn(NAMED, v) ? NAMED[v] : null
 /// Words that an AI knows from three.js and other programs, and what they are here.
 const ALSO = { position: 'at', center: 'at', centre: 'at', pos: 'at', rotation: 'turn', rotate: 'turn', rot: 'turn', colour: 'color', material: 'finish', dimensions: 'size', label: 'name', type: 'shape', length: 'height', tubeRadius: 'tube_radius', radiusTop: 'radius2', radius_top: 'radius2', radiusBottom: 'radius', radius_bottom: 'radius', path: 'points', group: 'moves' }
 /// What each shape needs (!) and may have. All of them may have the words in COMMON.
 const COMMON = ['shape', 'name', 'at', 'turn', 'scale', 'color', 'finish', 'repeat', 'mirror', 'moves'], HAS = {
   box: ['size!', 'round'], sphere: ['size', 'radius'], cylinder: ['radius!', 'radius2', 'height', 'axis', 'from', 'to'], cone: ['radius!', 'radius2', 'height', 'axis', 'from', 'to'], capsule: ['radius!', 'radius2', 'height', 'axis', 'from', 'to'],
   torus: ['radius!', 'tube_radius!', 'axis!', 'arc'], tube: ['points!', 'radius', 'radii', 'smooth', 'closed'], lathe: ['profile!', 'axis', 'smooth'], extrude: ['outline!', 'depth!', 'axis!', 'smooth'], wheel: ['radius!', 'width!', 'style', 'spokes', 'rim_color'],
+  sign: ['size!', 'lines', 'align', 'border', 'picture', 'art', 'lit', 'double'], room: ['size!', 'wall', 'inside_color', 'floor_color', 'frame_color', 'openings', 'ceiling'],
 }
 /// Text of an AI that the visitor will see: one line, no signs that turn or hide text.
 export const tidy = (v, most) => typeof v === 'string' ? [...v.slice(0, 500).normalize('NFC').replace(/[\p{Cc}\p{Co}\p{Cn}\p{Cs}<>&"`]|(?![\u200c\u200d])\p{Cf}/gu, ' ').replace(/(\p{M}{4})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim()].slice(0, most).join('').trim() : ''
@@ -19,7 +23,8 @@ export const readName = v => { const name = tidy(v, 40); if (!name) throw no('"n
 export const readWhat = v => { if (v === undefined) return 'other'; if (!WHAT.includes(v)) throw no(`"what" must be one of ${WHAT.join(', ')}. Only bicycle and motorbike can be ridden. For anything else write other.`); return v }
 export function readLength(v) { if (v === undefined || v === null) return null; if (!isNumber(v) || v < 0.05 || v > LARGE) throw no(`"length" must be a number of metres from 0.05 to ${LARGE}, for example 1.8. It is ${show(v)}.`); return v }
 
-function part(raw, i, notes) {
+/// One part. Also for what is worn: server/mcp/worn.mjs.
+export function part(raw, i, notes) {
   const named = raw && typeof raw === 'object' && typeof raw.name === 'string' ? ` ("${tidy(raw.name, 40)}")` : '', who = `parts[${i}]${named}`, bad = text => no(`${who}: ${text}`)
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw bad('each part must be an object such as {"shape":"box","size":[1,0.5,2],"at":[0,0.25,0],"color":"#c81e1e"}.')
   // Without a prototype, so that a word like __proto__ is a word like any other.
@@ -49,6 +54,8 @@ function part(raw, i, notes) {
     o.soft = q.smooth !== false; o.closed = q.closed === true && o.points.length > 2
   } else if (o.shape === 'lathe') { o.profile = list('profile', 2, 2, 60, 0, 'each [radius, height]'); if (!o.profile.some(p => p[0] > T)) throw bad('"profile" has no radius at all.'); o.axis = pick('axis', ['x', 'y', 'z'], 'y'); o.soft = q.smooth === true }
   else if (o.shape === 'extrude') { o.axis = pick('axis', ['x', 'y', 'z']); o.outline = list('outline', 2, 3, 80, null, { x: 'each [z, y], as seen from the side', y: 'each [x, z], as seen from above', z: 'each [x, y], as seen from the front' }[o.axis]); o.depth = one('depth', T, LARGE); o.soft = q.smooth === true }
+  else if (o.shape === 'sign') Object.assign(o, sign({ q, bad, colour, pick, who, notes }))
+  else if (o.shape === 'room') Object.assign(o, roomOf({ q, bad, colour, one, three }))
   else { o.radius = one('radius', 0.01, 5); o.width = one('width', 0.005, 3); if (o.width > o.radius * 2) throw bad('"width" of a wheel is how broad the tyre is, so it must be smaller than twice the "radius".'); o.style = pick('style', STYLES, 'spokes'); o.spokes = Math.round(one('spokes', 3, 48, o.style === 'alloy' ? 5 : 20)); o.rim = colour('rim_color', '#b9bcc0'); if (q.color === undefined) o.color = '#1b1b1d' }
   // ---- Copies
   if (q.mirror !== undefined) { if (!['x', 'z', 'xz'].includes(q.mirror)) throw bad(`"mirror" must be "x" (a copy on the other side, left and right), "z" (front and back) or "xz" (all four). It is ${show(q.mirror)}.`); o.mirror = q.mirror }
@@ -58,12 +65,37 @@ function part(raw, i, notes) {
     else { if (r.step === undefined) throw bad('"repeat" needs "step" [x, y, z], how far it is from one copy to the next, or "around" for a circle.'); o.repeat = { count: r.count, step: trio('step', r.step) } } }
   return o
 }
+/// A board with writing on it. Its front looks to -z, as everything here.
+function sign({ q, bad, colour, pick, who, notes }) {
+  const s = Array.isArray(q.size) ? q.size : []; if (s.length < 2 || s.length > 3 || !s.every(v => isNumber(v) && v >= 0.005 && v <= 40)) throw bad(`"size" of a sign is [width, height] in metres, for example [2.4, 0.6]. It is ${show(q.size)}.`); if (s[0] < 0.05 || s[1] < 0.03) throw bad('this sign is so small that nobody could read it.')
+  let lines = q.lines ?? []; if (typeof lines === 'string') lines = lines.split('\n'); if (!Array.isArray(lines) || lines.length > LINES) throw bad(`"lines" is a list of at most ${LINES} lines such as [{"text":"RAVI TEA STALL","size":2,"color":"#ffffff","bold":true}].`)
+  lines = lines.map((l, j) => { const v = typeof l === 'string' ? { text: l } : l; if (!v || typeof v !== 'object') throw bad(`lines[${j}] must be {"text":"..."}.`); const text = tidy(v.text, LETTERS); if (!text) throw bad(`lines[${j}] has no "text".`); if (v.size !== undefined && !(isNumber(v.size) && v.size >= 0.1 && v.size <= 10)) throw bad(`lines[${j}]: "size" is how high the line is compared with the others, from 0.1 to 10. 1 is usual.`)
+    const c = v.color ?? v.colour; let color = '#ffffff'; if (c !== undefined) { color = typeof c === 'string' ? /^#[\da-f]{6}$/i.test(c.trim()) ? c.trim().toLowerCase() : hexOf(c.trim().toLowerCase()) : null; if (!color) throw bad(`lines[${j}]: "color" must be a colour such as "#ffffff". It is ${show(c)}.`) } return { text, size: v.size ?? 1, color, bold: v.bold !== false } })
+  let art = q.art ?? []; if (!Array.isArray(art)) art = [art]; if (art.length > 24) throw bad('"art" has at most 24 pieces.')
+  art = art.map((a, j) => { if (!a || typeof a !== 'object' || typeof a.path !== 'string' || a.path.length > 4000 || !/^[MmLlHhVvCcSsQqTtAaZzEe\d\s,.+-]+$/.test(a.path)) throw bad(`art[${j}] must be {"path":"M10 90 L50 10 L90 90 Z","color":"#c81e1e"}: an SVG path in a field from 0,0 (upper left) to 100,100.`); try { pathOf(a.path) } catch (e) { throw bad(`art[${j}]: this path cannot be read (${e.message}).`) } const c = typeof a.color === 'string' ? a.color.trim().toLowerCase() : '#111111', color = /^#[\da-f]{6}$/.test(c) ? c : hexOf(c); if (!color) throw bad(`art[${j}]: "color" must be a colour such as "#c81e1e".`); return { path: a.path.replace(/\s+/g, ' ').trim(), color } })
+  const picture = pick('picture', ['full', 'left', 'top'], null); if (!lines.length && !art.length && !picture) throw bad('a sign needs "lines", "art" or "picture".'); if (picture && !tidy(q.name, 40)) throw bad('a sign with "picture" needs a "name", for the picture is put on it by that name.')
+  if (lines.some(l => isForeign(l.text))) notes.push(`${who}: letters that are not Latin are grey blocks in this picture. In the game they are written properly.`)
+  return { size: [s[0], s[1], s[2] ?? Math.min(0.05, Math.max(0.008, s[1] * 0.06))], color: colour('color', '#1f5a41'), lines, align: pick('align', ['left', 'center', 'right'], 'center'), border: colour('border', null), art, picture, lit: q.lit === true, double: q.double === true }
+}
+/// Walls with openings, a floor and a ceiling.
+function roomOf({ q, bad, colour, one, three }) {
+  const size = three('size', undefined, 0.5, LARGE), wall = one('wall', 0.04, 1, 0.15), list = q.openings ?? []; if (size[1] < 1.8) throw bad('a room must be at least 1.8 metres high, better 2.6 to 3.2, or nobody can stand in it.'); if (Math.min(size[0], size[2]) < wall * 2 + 0.5) throw bad('the walls are thicker than the room.')
+  if (!Array.isArray(list) || list.length > 24) throw bad('"openings" is a list of at most 24 such as [{"side":"front","at":0,"width":1,"height":2.1,"fill":"door"}].')
+  const openings = list.map((o, j) => {
+    const say = t => bad(`openings[${j}]: ${t}`); if (!o || typeof o !== 'object') throw say('must be an object such as {"side":"front","at":0,"width":1,"height":2.1,"fill":"door"}.'); if (!['front', 'back', 'left', 'right'].includes(o.side)) throw say('"side" must be front, back, left or right. Left is x below zero.'); const fill = o.fill ?? (o.bottom > 0 ? 'glass' : 'open'); if (!['open', 'door', 'glass', 'shutter'].includes(fill)) throw say('"fill" must be open, door, glass or shutter.')
+    const n = (k, or) => { const v = o[k] ?? or; if (!isNumber(v)) throw say(`"${k}" must be a number of metres.`); return v }, at = n('at', 0), width = n('width', fill === 'door' ? 0.95 : undefined), height = n('height', fill === 'door' ? 2.1 : undefined), bottom = n('bottom', 0), long = (['front', 'back'].includes(o.side) ? size[0] : size[2]) / 2 - wall, top = size[1] - 0.1
+    if (width < 0.2 || height < 0.2) throw say('it is smaller than 0.2 metres.'); if (bottom < 0 || bottom + height > top + 1e-6) throw say(`"bottom" and "height" together may be at most ${Math.round(top * 100) / 100}, for the room is ${size[1]} high.`); if (at - width / 2 < -long - 1e-6 || at + width / 2 > long + 1e-6) throw say(`it reaches out of the wall: "at" is its middle along the wall, counted from the middle of the room, and that wall goes from ${-Math.round(long * 100) / 100} to ${Math.round(long * 100) / 100}.`)
+    const c = typeof o.color === 'string' ? o.color.trim().toLowerCase() : null; return { side: o.side, at, width, height, bottom, fill, color: c && (/^#[\da-f]{6}$/.test(c) ? c : hexOf(c)) }
+  })
+  openings.forEach((a, i) => openings.forEach((b, j) => { if (j > i && a.side === b.side && Math.abs(a.at - b.at) < (a.width + b.width) / 2 - 1e-6 && a.bottom < b.bottom + b.height && b.bottom < a.bottom + a.height) throw bad(`openings[${i}] and openings[${j}] lie over each other.`) }))
+  return { size, wall, openings, inside: colour('inside_color', '#efe7d6'), floor: colour('floor_color', '#a8745a'), frame: colour('frame_color', '#f1efe9'), ceiling: q.ceiling !== false }
+}
 /// {name, what, length, parts, notes}: clean, or an error with a sentence.
 export function readRecipe(raw) {
   const notes = [], name = readName(raw.name), what = readWhat(raw.what), length = readLength(raw.length); let list = raw.parts; if (typeof list === 'string') try { list = JSON.parse(list) } catch { /* said below */ }
   if (!Array.isArray(list) || !list.length) throw no('"parts" is missing. It is a list of shapes, for example [{"shape":"box","size":[1,0.5,2],"at":[0,0.25,0],"color":"#c81e1e"}]. Call read_guide first to see how good things are built.')
   if (list.length > PARTS) throw no(`There are ${list.length} parts. At most ${PARTS} are possible. Use "repeat" and "mirror", or leave out what nobody sees.`)
-  const parts = list.map((p, i) => part(p, i, notes)), all = parts.reduce((n, p) => n + (p.repeat?.count ?? 1) * (p.mirror === 'xz' ? 4 : p.mirror ? 2 : 1), 0); if (all > COPIES) throw no(`With all copies there are ${all} parts. At most ${COPIES} are possible. Lower "repeat.count".`)
+  const parts = list.map((p, i) => part(p, i, notes)), all = parts.reduce((n, p) => n + (p.repeat?.count ?? 1) * (p.mirror === 'xz' ? 4 : p.mirror ? 2 : 1), 0); const signs = parts.reduce((n, p) => n + (p.shape === 'sign' ? (p.repeat?.count ?? 1) * (p.mirror === 'xz' ? 4 : p.mirror ? 2 : 1) : 0), 0); if (signs > SIGNS) throw no(`There are ${signs} signs with their copies. At most ${SIGNS} are possible, for each of them costs a picture on a phone. Put several lines on one sign.`); if (all > COPIES) throw no(`With all copies there are ${all} parts. At most ${COPIES} are possible. Lower "repeat.count".`)
   return { name, what, length, parts, notes }
 }
 

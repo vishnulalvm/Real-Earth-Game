@@ -8,9 +8,12 @@ const soft = (a: number, b: number, v: number) => { const t = Math.min(Math.max(
 /** How somebody rides just now. `foot`: 0..1, one foot is on the ground. `trod`: the angle of the pedals. `fast`: metres a second. */
 export interface Riding { kind: BikeKind; fit: Fit; bar: number; lean: number; foot: number; trod: number; fast: number }
 
+const HOLDS = { knee: 0.32, grip: 1.35 }
 export function createRider(slot: Object3D, body?: Body) {
   const holds = [new Vector3(), new Vector3()], steps = [new Vector3(), new Vector3()], v = new Vector3(), e = new Euler(0, 0, 0, 'YXZ')
-  const figure = createFigure(body), bones = Object.fromEntries(figure.mesh.skeleton.bones.map((b) => [b.name, b])); slot.add(figure.group); let fit: Fit | null = null
+  const figure = createFigure(body), bones = Object.fromEntries(figure.mesh.skeleton.bones.map((b) => [b.name, b])); slot.add(figure.group); let fit: Fit | null = null, k = 1
+  /** Who is tall or small is so here too, but not more than fits on the bike. */
+  const seat = (f: Fit) => { k = Math.min(Math.max(figure.size, 0.92), 1.06); figure.group.scale.setScalar(k); figure.group.position.set(f.hips[0], f.hips[1] - 0.95 * k, f.hips[2]) }
   const bend = (name: string, x: number, y = 0, z = 0) => bones[name]?.rotation.set(x, y, z, 'YXZ'), root = new Vector3(), way = new Vector3(), out = new Vector3(), mid = new Vector3(), rest = new Vector3(), dir = new Vector3(), goal = new Vector3(), a = new Quaternion(), b = new Quaternion(), base = new Quaternion(), whole = new Quaternion(), flat = new Quaternion()
   /** Two bones from their root to a goal, in the space of the figure. `pole`: to which side the joint between them goes. Returns how the lower one lies. */
   function reach(upper: string, lower: string, chain: string[], to: Vector3, pole: Vector3, U: number, L: number): Quaternion {
@@ -32,13 +35,15 @@ export function createRider(slot: Object3D, body?: Body) {
       steps[0].lerp(v.set(-0.3, 0.085, treads ? 0.02 : -0.02), foot)
       rider.update(holds, steps, Math.min(Math.max(bar * 0.9 + lean * 0.5, -0.8), 0.8), soft(8, 24, fast), treads ? -0.12 * Math.sin(trod) : 0)
     },
-    sit(f: Fit) { fit = f; figure.group.position.set(f.hips[0], f.hips[1] - 0.95, f.hips[2]) },
-    /** `hands`, `feet`: left and right, in the space of the bike. `look`: how far the head turns to the right. `crouch`: 0..1, the faster the lower. */
-    update(hands: Vector3[], feet: Vector3[], look: number, crouch: number, toes: number) {
-      if (!fit) return; const lean = fit.lean + crouch * 0.16; bend('hips', -lean * 0.35); bend('spine', -lean * 0.4); bend('chest', -lean * 0.25); bend('neck', lean * 0.25, -look * 0.4); bend('head', lean * 0.3 - 0.05, -look * 0.5); figure.group.updateMatrixWorld(true)
+    sit(f: Fit) { fit = f; seat(f) },
+    /** `hands`, `feet`: left and right, in the space of the bike. `look`: how far the head turns to the right. `crouch`: 0..1, the faster the lower. `knee`: how far the knees go aside. `grip`: how far the fingers close. */
+    update(hands: Vector3[], feet: Vector3[], look: number, crouch: number, toes: number, { knee, grip }: { knee: number; grip: number } = HOLDS) {
+      if (!fit) return; seat(fit); const lean = fit.lean + crouch * 0.16; bend('hips', -lean * 0.35); bend('spine', -lean * 0.4); bend('chest', -lean * 0.25); bend('neck', lean * 0.25, -look * 0.4); bend('head', lean * 0.3 - 0.05, -look * 0.5); figure.group.updateMatrixWorld(true)
       for (const [i, n, s] of [[0, 'L', -1], [1, 'R', 1]] as const) {
-        rest.set(s * Math.sin(ARM), -Math.cos(ARM), 0); reach(`arm${n}`, `fore${n}`, ['hips', 'spine', 'chest'], to.copy(hands[i]).sub(figure.group.position), pole.set(s * 0.75, -0.8, 0.25), UPPER_ARM, FORE_ARM + 0.05); bend(`hand${n}`, 0.25)
-        rest.set(0, -1, 0); const shin = reach(`thigh${n}`, `shin${n}`, ['hips'], to.copy(feet[i]).sub(figure.group.position), pole.set(s * 0.32, 0.35, -1), THIGH, SHIN); bones[`foot${n}`].quaternion.copy(shin.invert()).multiply(flat.setFromAxisAngle(X, toes))
+        rest.set(s * Math.sin(ARM), -Math.cos(ARM), 0); reach(`arm${n}`, `fore${n}`, ['hips', 'spine', 'chest'], to.copy(hands[i]).sub(figure.group.position).divideScalar(k), pole.set(s * 0.75, -0.8, 0.25), UPPER_ARM, FORE_ARM + 0.05)
+        // The palms look down and the fingers close around the grips: half of the turn is in the forearm.
+        bones[`fore${n}`].quaternion.multiply(flat.setFromAxisAngle(rest, s * -0.7)); bones[`hand${n}`].quaternion.setFromAxisAngle(rest, s * -0.75); bend(`grip${n}`, 0, 0, s * -grip)
+        rest.set(0, -1, 0); const shin = reach(`thigh${n}`, `shin${n}`, ['hips'], to.copy(feet[i]).sub(figure.group.position).divideScalar(k), pole.set(s * knee, 0.35, -1), THIGH, SHIN); bones[`foot${n}`].quaternion.copy(shin.invert()).multiply(flat.setFromAxisAngle(X, toes))
       }
     },
     dispose() { figure.dispose() },

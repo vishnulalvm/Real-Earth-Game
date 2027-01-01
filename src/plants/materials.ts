@@ -1,6 +1,7 @@
 /** How plants look. All of them take the light, the shadows and the haze of the scene; the shaders of three.js are only changed where plants differ. */
 import { CustomBlending, DoubleSide, MeshDepthMaterial, MeshLambertMaterial, OneFactor, ZeroFactor, type IUniform, type Material, type Texture, type Vector3, type Vector4 } from 'three'
 import { NONE, SNOW_LIES, SNOW_LOOK } from '../ground/snow'
+import { BARE_GLSL } from '../world/bare'
 import type { Look } from '../world/parts'
 import { leafPicture } from './leaves'
 import { formsOf, type Kind } from './shapes'
@@ -22,13 +23,7 @@ const SOFT = { alphaToCoverage: true, blending: CustomBlending, blendSrc: OneFac
 type Uniforms = Record<string, IUniform>
 const shared = (look: Look): Uniforms => ({ uTime: look.time, uBare: look.bare, uWind: look.wind, uFrom: look.from, uMade: look.made.plants, uNight: look.night, uSnow: look.snow, uHaze: look.haze, uHazeFrom: look.hazeFrom, uHazeTo: look.hazeTo })
 
-/** Where the farm is, no wild plant is drawn. */
-const BARE = /* glsl */`
-uniform vec4 uBare[3];
-bool within(vec4 r, vec2 half_, vec2 at, float more) { vec2 d = at - r.xy; return half_.x > 0. && abs(dot(d, r.zw)) < half_.x + more && abs(dot(d, vec2(-r.w, r.z))) < half_.y + more; }
-bool bare(vec2 at, float more) { return within(uBare[0], uBare[2].xy, at, more) || within(uBare[1], uBare[2].zw, at, more); }
-`
-const HEAD = BARE + /* glsl */`
+const HEAD = BARE_GLSL + /* glsl */`
 uniform float uTime, uMade, uBorn, uFine, uNear; uniform vec2 uWind, uFrom; uniform vec3 uEye;
 /** A plant comes out of the ground: a wave runs out from the place, and it grows a little too far and settles. */
 float rise(vec2 at, float own) {
@@ -39,7 +34,7 @@ float rise(vec2 at, float own) {
 /** One wind for all: slow gusts run over the land with it. */
 float gust(vec2 at) { vec2 to = uWind / max(length(uWind), .1); float a = uTime * .9 - dot(at, to) * .045; return .62 + .3 * sin(a) + .16 * sin(a * 2.7 + at.x * .06 - at.y * .05); }
 `
-const FRAGMENT = BARE + /* glsl */`
+const FRAGMENT = BARE_GLSL + /* glsl */`
 uniform vec3 uHaze; uniform float uHazeFrom, uHazeTo, uNight; float gThin = 1.;
 ${SNOW_LIES}
 ${SNOW_LOOK}

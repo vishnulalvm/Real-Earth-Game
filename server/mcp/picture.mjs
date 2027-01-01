@@ -2,15 +2,16 @@
 import { writePng } from '../giving/png.mjs'
 import { boxOf } from './glb.mjs'
 import { PLAN } from './build.mjs'
+import { letter } from './lettering.mjs'
 import { capsule, ball } from './shapes.mjs'
 
 /// Where the camera stands, seen from the thing. The front of the thing is -z, x is its right side.
-export const VIEWS = { front_left: [-0.75, 0.42, -0.9], right: [1, 0.03, 0], front: [0, 0.03, -1], back_right: [0.75, 0.42, 0.9], left: [-1, 0.03, 0], back: [0, 0.03, 1], top: [0, 1, 0.0001], front_right: [0.75, 0.42, -0.9], back_left: [-0.75, 0.42, 0.9], below: [-0.5, -0.6, -0.6] }
+export const VIEWS = { front_left: [-0.75, 0.42, -0.9], right: [1, 0.03, 0], front: [0, 0.03, -1], back_right: [0.75, 0.42, 0.9], left: [-1, 0.03, 0], back: [0, 0.03, 1], top: [0, 1, 0.0001], front_right: [0.75, 0.42, -0.9], back_left: [-0.75, 0.42, 0.9], below: [-0.5, -0.6, -0.6], inside: [-0.42, 1.5, -0.75] }
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = v => { const l = Math.hypot(...v) || 1; return v.map(c => c / l) }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const SUN = unit([-0.45, 0.8, -0.5]), out = v => { v = Math.min(Math.max(v, 0), 1); return (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055) * 255 }
 
-/// One view into a field of points. `clear`: no ground and no background, for the small picture in lists.
-function view(draws, { min, max }, from, w, h, { clear = false, arrow = true, margin = 1.14 } = {}) {
+/// One view into a field of points. `clear`: no ground and no background, for the small picture in lists. `cut`: all above this height is left out, and all below `low`, to look into a room.
+function view(draws, { min, max }, from, w, h, { clear = false, arrow = true, margin = 1.14, cut = Infinity, low = -Infinity } = {}) {
   const W = w * 2, H = h * 2, away = unit(from), right = unit(cross([0, 1, 0], away)), up = cross(away, right), half = unit(SUN.map((v, i) => v + away[i])), deep = new Float32Array(W * H).fill(-1e9), rgb = new Float32Array(W * H * 3), full = new Uint8Array(W * H), mid = min.map((v, i) => (v + max[i]) / 2)
   let hx = 0, hy = 0; for (let i = 0; i < 8; i++) { const c = [i & 1 ? min[0] : max[0], i & 2 ? min[1] : max[1], i & 4 ? min[2] : max[2]].map((v, j) => v - mid[j]); hx = Math.max(hx, Math.abs(dot(c, right))); hy = Math.max(hy, Math.abs(dot(c, up))) }
   const k = Math.min(W / 2 / hx, H / 2 / hy) / margin, to = (x, y, z) => { x -= mid[0]; y -= mid[1]; z -= mid[2]; return [W / 2 + (x * right[0] + y * right[1] + z * right[2]) * k, H / 2 - (x * up[0] + y * up[1] + z * up[2]) * k, x * away[0] + y * away[1] + z * away[2]] }
@@ -26,10 +27,11 @@ function view(draws, { min, max }, from, w, h, { clear = false, arrow = true, ma
       const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, ex) - 0.5)), x1 = Math.min(W - 1, Math.floor(Math.max(ax, bx, ex) - 0.5)), y0 = Math.max(0, Math.ceil(Math.min(ay, by, ey) - 0.5)), y1 = Math.min(H - 1, Math.floor(Math.max(ay, by, ey) - 0.5)); if (x0 > x1 || y0 > y1) continue
       let face = null; if (!n) face = unit(cross([p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]], [p[e] - p[a], p[e + 1] - p[a + 1], p[e + 2] - p[a + 2]]))
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const u = ((bx - x - 0.5) * (ey - y - 0.5) - (ex - x - 0.5) * (by - y - 0.5)) / all, v = ((ex - x - 0.5) * (ay - y - 0.5) - (ax - x - 0.5) * (ey - y - 0.5)) / all, q = 1 - u - v; if (u < 0 || v < 0 || q < 0) continue; const far = u * s[a + 2] + v * s[b + 2] + q * s[e + 2], o = y * W + x; if (far <= deep[o]) continue
+        const u = ((bx - x - 0.5) * (ey - y - 0.5) - (ex - x - 0.5) * (by - y - 0.5)) / all, v = ((ex - x - 0.5) * (ay - y - 0.5) - (ax - x - 0.5) * (ey - y - 0.5)) / all, q = 1 - u - v; if (u < 0 || v < 0 || q < 0) continue; if (cut < Infinity) { const high = u * p[a + 1] + v * p[b + 1] + q * p[e + 1]; if (high > cut || high < low) continue } const far = u * s[a + 2] + v * s[b + 2] + q * s[e + 2], o = y * W + x; if (far <= deep[o]) continue
         let nx, ny, nz; if (face) [nx, ny, nz] = face; else { nx = u * n[a] + v * n[b] + q * n[e]; ny = u * n[a + 1] + v * n[b + 1] + q * n[e + 1]; nz = u * n[a + 2] + v * n[b + 2] + q * n[e + 2]; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l } if (nx * away[0] + ny * away[1] + nz * away[2] < 0) { nx = -nx; ny = -ny; nz = -nz }
         const sun = Math.max(nx * SUN[0] + ny * SUN[1] + nz * SUN[2], 0), gloss = d.shine > 0.3 ? Math.max(nx * half[0] + ny * half[1] + nz * half[2], 0) ** (8 + 120 * d.shine ** 2) * d.shine * 0.55 : 0, light = d.glow ? 1.25 : 0.34 + 0.14 * ny + 0.78 * sun, alpha = glass ? (c && d.w > 3 ? u * c[a / 3 * d.w + 3] + v * c[b / 3 * d.w + 3] + q * c[e / 3 * d.w + 3] : 1) * d.colour[3] : 1
-        for (let j = 0; j < 3; j++) { const base = d.colour[j] * (c ? u * c[a / 3 * d.w + j] + v * c[b / 3 * d.w + j] + q * c[e / 3 * d.w + j] : 1), w = Math.min(base * light + gloss, 1); rgb[o * 3 + j] = glass ? rgb[o * 3 + j] * (1 - alpha) + w * alpha : w } full[o] = 1; if (!glass) deep[o] = far
+        const T = d.tex, X = T && Math.min(T.w - 1, Math.max(0, Math.floor((u * d.t[a / 3 * 2] + v * d.t[b / 3 * 2] + q * d.t[e / 3 * 2]) * T.w))), Y = T && Math.min(T.h - 1, Math.max(0, Math.floor((u * d.t[a / 3 * 2 + 1] + v * d.t[b / 3 * 2 + 1] + q * d.t[e / 3 * 2 + 1]) * T.h)))
+        for (let j = 0; j < 3; j++) { const base = T ? T.rgb[(Y * T.w + X) * 3 + j] : d.colour[j] * (c ? u * c[a / 3 * d.w + j] + v * c[b / 3 * d.w + j] + q * c[e / 3 * d.w + j] : 1), w = Math.min(base * light + gloss, 1); rgb[o * 3 + j] = glass ? rgb[o * 3 + j] * (1 - alpha) + w * alpha : w } full[o] = 1; if (!glass) deep[o] = far
       } } }
   // Four points become one.
   const ways = clear ? 4 : 3, small = new Uint8Array(w * h * ways), four = [0, 1, W, W + 1]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * ways, at = y * 2 * W + x * 2; let r = 0, g = 0, b = 0, n = 0; for (const d of four) { const i = at + d; if (clear && !full[i]) continue; n++; r += rgb[i * 3]; g += rgb[i * 3 + 1]; b += rgb[i * 3 + 2] } if (n) { small[o] = out(r / n); small[o + 1] = out(g / n); small[o + 2] = out(b / n) } if (clear) small[o + 3] = n * 63.75 } return small
@@ -46,11 +48,15 @@ function person(rider, what) {
   return out
 }
 
-/// Four pictures in one, or a single large one. `read` comes from readGlb.
-export function draw(read, { what, rider, sees = 'all' } = {}) {
-  const b = boxOf(read.draws), W = 840, H = 640; if (sees !== 'all') return writePng(W, H, view(read.draws, b, VIEWS[sees], W, H))
-  const w = W / 2 - 2, h = H / 2 - 2, all = new Uint8Array(W * H * 3).fill(255); ['front_left', 'right', 'front', 'back_right'].forEach((v, i) => { const extra = v === 'right' && rider ? person(rider, what) : [], part = view([...read.draws, ...extra], extra.length ? boxOf([...read.draws, ...extra]) : b, VIEWS[v], w, h), x = i % 2 * (w + 4), y = (i >> 1) * (h + 4); for (let r = 0; r < h; r++) all.set(part.subarray(r * w * 3, (r + 1) * w * 3), ((y + r) * W + x) * 3) })
+/// The signs get their writing. Each is drawn once, however many views there are.
+function write(draws, most) { for (const d of draws) if (d.sign && d.t && !d.tex) d.tex = letter(d.sign, d.image, most) }
+/// Into a room from above, without its ceiling and all over it. `floor`: which one, when there are several over each other.
+function into(draws, rooms, floor, w, h) { const [low, top] = rooms[Math.min(Math.max(floor, 1), rooms.length) - 1], b = boxOf(draws); return view(draws, { min: [b.min[0], low, b.min[2]], max: [b.max[0], top, b.max[2]] }, VIEWS.inside, w, h, { cut: top - 0.13, low: low - 0.05, arrow: floor < 2, margin: 1.06 }) }
+/// Four pictures in one, or a single large one. `read` comes from readGlb. Something with rooms is shown from inside too.
+export function draw(read, { what, rider, sees = 'all', rooms = null, floor = 1 } = {}) {
+  const b = boxOf(read.draws), W = 840, H = 640; write(read.draws, sees === 'all' ? 420 : 840); if (sees === 'inside' && rooms) return writePng(W, H, into(read.draws, rooms, floor, W, H)); if (sees !== 'all') return writePng(W, H, view(read.draws, b, VIEWS[sees], W, H))
+  const w = W / 2 - 2, h = H / 2 - 2, all = new Uint8Array(W * H * 3).fill(255); ['front_left', rooms ? 'inside' : 'right', 'front', 'back_right'].forEach((v, i) => { const extra = v === 'right' && rider ? person(rider, what) : [], part = v === 'inside' ? into(read.draws, rooms, 1, w, h) : view([...read.draws, ...extra], extra.length ? boxOf([...read.draws, ...extra]) : b, VIEWS[v], w, h), x = i % 2 * (w + 4), y = (i >> 1) * (h + 4); for (let r = 0; r < h; r++) all.set(part.subarray(r * w * 3, (r + 1) * w * 3), ((y + r) * W + x) * 3) })
   return writePng(W, H, all)
 }
 /// The small one for the list in the game: the thing alone, on a clear ground.
-export const icon = read => writePng(96, 96, view(read.draws, boxOf(read.draws), VIEWS.front_left, 96, 96, { clear: true, margin: 1.05 }))
+export const icon = read => (write(read.draws, 420), writePng(96, 96, view(read.draws, boxOf(read.draws), VIEWS.front_left, 96, 96, { clear: true, margin: 1.05 })))

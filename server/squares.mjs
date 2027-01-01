@@ -10,13 +10,15 @@ import { Z, isTile } from './places.mjs'
 import * as open from './sources/public.mjs'
 import { forLand } from './sources/rules.mjs'
 import { publicBlocks } from './raw.mjs'
+import { without } from './shared/land.mjs'
 
 /// Raise it when the baker makes better land out of the same data. Then every square is made again when somebody next comes there.
 export const BAKER = 2
 /// Milliseconds until a source that failed is asked again.
 const AGAIN = 3 * 60e3
 
-export function openSquares(root, { sources = open, given = async () => [], now = Date.now } = {}) {
+/// `given`: blocks of what users gave. `hiding`: places around a square under which plain houses go away, because somebody put a thing there.
+export function openSquares(root, { sources = open, given = async () => [], hiding = () => [], now = Date.now } = {}) {
   for (const s of [sources.heights, sources.picture, sources.map]) forLand(s)
   mkdirSync(root, { recursive: true })
   const db = new DatabaseSync(join(root, 'world.db'), { timeout: 5000 })
@@ -36,13 +38,13 @@ export function openSquares(root, { sources = open, given = async () => [], now 
     let again = 0; const lost = () => { again = now() + AGAIN; return null }
     const parts = await publicBlocks(root, x, y, sources, lost)
     // What users gave for this place, already checked: blocks CHGT, CPIC, CMAP and META of contract.txt.
-    const plain = parts.length; parts.push(...await (look ?? given)(x, y)); if (look) return tell(bake([square(Z, x, y, (old?.version ?? 0) + 1), ...parts]))
-    const input = createHash('sha256').update(Buffer.concat(parts)).digest('hex')
+    const plain = parts.length, hides = hiding(x, y); parts.push(...await (look ?? given)(x, y)); if (look) return without(tell(bake([square(Z, x, y, (old?.version ?? 0) + 1), ...parts])), x, y, hides)
+    const sum = createHash('sha256').update(Buffer.concat(parts)); if (hides.length) sum.update(JSON.stringify(hides.map(s => [s.lat, s.lon, s.turn, s.size]))); const input = sum.digest('hex')
     if (old && old.input === input && old.baker === BAKER) { db.prepare('update squares set stale = 0, again = ? where x = ? and y = ?').run(again, x, y); return old }
     const version = (old?.version ?? 0) + 1, head = square(Z, x, y, version); let made
     // A gift that the baker cannot read must not take the land away from everybody.
     try { made = bake([head, ...parts]) } catch (e) { if (parts.length === plain) throw e; console.error(`square ${x}/${y} is made without its gifts:`, e.message); made = bake([head, ...parts.slice(0, plain)]) }
-    const quality = tell(made)[27]
+    const quality = tell(made)[27]; made = without(made, x, y, hides)
     // Worse data never takes the place of better data: a picture that could not be loaded today must not wipe out the one of yesterday.
     // Only when something was taken out (stale 2), the old one must go, even if it was better.
     if (old && old.baker === BAKER && old.stale < 2 && quality < old.quality) { db.prepare('update squares set stale = 0, again = ? where x = ? and y = ?').run(again, x, y); return old }

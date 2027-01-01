@@ -117,6 +117,8 @@ function* jeepParts(): Generator<void, BufferGeometry> {
   yield
   // Seats of canvas on a frame, levers, the column of the wheel, pedals.
   for (const x of [-0.35, 0.35]) h.add(box(0.47, 0.13, 0.48, x, 0.775, 0.3, 0.05, 0.08), CANVAS).add(box(0.46, 0.46, 0.1, x, 1.05, 0.56, 0.045, 0.2), CANVAS).add(box(0.4, 0.13, 0.4, x, 0.65, 0.3, 0.01), BLACK).add(pipe([V(x - 0.215, 0.72, 0.5), V(x - 0.215, 1.26, 0.635), V(x + 0.215, 1.26, 0.635), V(x + 0.215, 0.72, 0.5)], 0.013, 0.08, 6), IRON)
+  // In the back two benches over the boxes of the wheels, where one sits and looks at each other.
+  h.both((s) => box(0.27, 0.07, 1.0, s * 0.585, 0.93, 1.16, 0.03), CANVAS).both((s) => box(0.035, 0.03, 0.98, s * 0.45, 0.895, 1.16, 0.01), IRON)
   h.add(pipe([V(0.05, 0.58, -0.16), V(0.06, 0.75, -0.13), V(0.1, 0.96, 0.03)], 0.011, 0.08, 6), IRON).add(new SphereGeometry(0.026, 12, 8).translate(0.1, 0.97, 0.035), BLACK).add(pipe([V(-0.03, 0.58, 0.0), V(-0.03, 0.8, 0.08)], 0.01, 0, 6), IRON).add(new SphereGeometry(0.02, 10, 6).translate(-0.03, 0.81, 0.083), BLACK)
   h.add(pipe([V(HANDS.x, 0.84, -0.46), V(HANDS.x, HANDS.y, HANDS.z)], 0.024), BLACK); for (const x of [0.24, 0.35, 0.45]) h.add(box(0.06, 0.09, 0.02, x, 0.68, -0.4, 0.008, -0.5), BLACK)
 

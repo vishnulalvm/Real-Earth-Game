@@ -43,6 +43,13 @@ export function Weather({ symbol }: { symbol: string }) {
 const Body = ({ head: [x, y], children, ground }: { head: [number, number]; children: string; ground?: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx={x} cy={y} r="2.3" fill="currentColor" stroke="none" /><path d={children} />{ground && <path d={ground} strokeWidth="1.4" opacity=".7" />}</svg>
 export const Jump = () => <Body head={[12.4, 4.6]} ground="M6.500 21.600h3M12 21.600h5.500">{'M12 8.800 11.400 13l4 1.400-1 3.800M11.400 13l-3.200 2.200-3.400-1M12 8.800l4 .2 2.800-3.600M12 8.800 8 8.600 5.400 5.600'}</Body>
 export const Run = () => <Body head={[15.2, 4.2]}>{'M13.400 8.200 10.800 13.200l3.800 2.400-1 5M10.800 13.200 8.800 17.200l-5 .2M13.400 8.200l3.200 3.200 3.200-1M13.400 8.200 9 8.200 6.800 11.400'}</Body>
+export const Wave = () => <Body head={[11, 5.6]}>{'M11 9.800v5.600L8.800 21M11 15.400l2.400 5.600M11 10 7.600 13.800M11 10l4.600-1.400L17.400 4M20 3.600l1.200 1.600M14.400 2.600 13.800 1.200'}</Body>
+export const Point = () => <Body head={[8, 4.8]}>{'M8 9v6L5.800 21M8 15l2.400 6M8 9.400 5 13.400M8 9.200h11.400M16.600 6.600l2.800 2.600-2.800 2.600'}</Body>
+export const Clap = () => <Body head={[12, 5.2]}>{'M12 9.200v6.200L9.800 21M12 15.400l2.200 5.600M12 9.600 7.800 12l2.800 1.400M12 9.600l4.200 2.400-2.800 1.400M4 8.600l1.800.8M20 8.600l-1.800.8'}</Body>
+export const Dance = () => <Body head={[12.400, 5]}>{'M12 9.200 11 14.600l-3.600 2 .8 4.200M11 14.600l4 2.200L14.200 21M12 9.400 7.400 8.200 6.400 3.800M12 9.400l5-.2L19 4.800'}</Body>
+export const Sit = () => <Body head={[12, 6]} ground="M4 21.400h16">{'M12 10v6M12 16 6.200 15.800 15 19M12 16l5.800-.2L9 19M12 10.400 7.200 14.600M12 10.400l4.800 4.200'}</Body>
+/** One sits on the seat of a vehicle. */
+export const Seat = () => <Body head={[9.6, 4.4]}>{'M9.800 9l1.200 5h5.600l2 5.200M4.600 8.400l2.200 9.800h6.400'}</Body>
 export const Lie = () => <Body head={[19, 9.8]} ground="M2.500 20.400h19">{'M15.600 12.400 9 15l-6.400 1.600M15.600 12.400l.6 4.400h4M9 15l-2.400-2.200-3 .6'}</Body>
 export const Stand = () => <Body head={[12, 4.2]} ground="M6.500 22h11">{'M12 8.400v5.200L9.800 19.400M12 13.600l2.200 5.800M12 8.600 8.600 12.600M12 8.600l3.400 4'}</Body>
 /** Points up. phone.css turns it. */

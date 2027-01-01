@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { HANDHELD } from '../visit/device'
 import { clockAt } from '../visit/hour'
-import { ConnectAI } from './ai'
+import { Avatars } from './avatar'
+import { Reads } from './card'
 import { SpeechChoice } from './mic'
 import { ALONE, sideways, TURNS } from './handheld'
 import * as Icon from './icons'
@@ -9,9 +10,10 @@ import { AskName } from './name'
 import { Stick, Talk, Thumbs, TurnPage } from './phone'
 import { PLACES } from './places'
 import { act, live, say, ui, useUI, type Credit, type Panel, type ViewShown } from './store'
+import { Assets, Shop, Shops, stepBack, useShops } from './things'
 
 function Round({ label, onClick, children, className = '', at = 0 }: { label: string; onClick: () => void; children: ReactNode; className?: string; at?: number }) {
-  return <button type="button" className={`round ${className}`} aria-label={label} title={label} onClick={onClick} style={{ '--at': at } as CSSProperties}>{children}</button>
+  return <button type="button" className={`round ${className}`} aria-label={label} title={label} onClick={(e) => { /* After a click the keys belong to the game again: Space brakes, and does not press this button once more. */ if (e.detail) e.currentTarget.blur(); onClick() }} style={{ '--at': at } as CSSProperties}>{children}</button>
 }
 
 function LocateButton() {
@@ -67,7 +69,7 @@ function FullRow() {
 }
 
 function Controls() {
-  const mode = useUI((s) => s.mode), kmh = useUI((s) => s.kmh), beside = useUI((s) => s.beside), bike = useUI((s) => s.bike), ground = mode === 'ground'
+  const mode = useUI((s) => s.mode), kmh = useUI((s) => s.kmh), beside = useUI((s) => s.beside && !s.offer), bike = useUI((s) => s.bike), ground = mode === 'ground'
   if (mode === 'flying' || mode === 'making') return null
   // Two fingers bring it nearer, so a phone has no buttons for that.
   if (HANDHELD) return ground ? <Thumbs /> : <div className="controls" key={mode} role="toolbar" aria-label="View"><Compass /><LocateButton /></div>
@@ -85,6 +87,14 @@ function Controls() {
       <FullButton />
     </div>
   )
+}
+
+/** Somebody near has a free seat: a sign over that seat, and it goes along with the vehicle. Whose it is stands over the driver. */
+function Join() {
+  const offer = useUI((s) => (s.mode === 'ground' && !s.bigMap && !s.upright ? s.offer : null)), button = useRef<HTMLButtonElement>(null), id = offer?.id
+  useLayoutEffect(() => { if (id === undefined) return; let next = 0; const go = () => { if (button.current) act.seat(button.current); next = requestAnimationFrame(go) }; go(); return () => cancelAnimationFrame(next) }, [id])
+  if (!offer) return null
+  const label = `Ride with ${offer.name}`; return <button type="button" className="join" key={offer.id} ref={button} aria-label={label} title={HANDHELD ? undefined : `${label} (E)`} onClick={() => act.ride()}><Icon.Seat />{!HANDHELD && <kbd aria-hidden="true">E</kbd>}</button>
 }
 
 function HintLine() {
@@ -135,7 +145,7 @@ function CreditText({ credit }: { credit: Credit }) {
   return <>{parts}</>
 }
 const EARTH: Credit = { text: 'Earth: NASA Earth Observatory', links: [{ words: 'NASA Earth Observatory', url: 'https://science.nasa.gov/earth/earth-observatory/' }] }
-const Row = ({ icon, children, onClick, note }: { icon: ReactNode; children: ReactNode; onClick: () => void; note?: string }) => <button type="button" className="row" onClick={onClick}>{icon}<span>{children}{note && <small>{note}</small>}</span></button>
+export const Row = ({ icon, children, onClick, note }: { icon: ReactNode; children: ReactNode; onClick: () => void; note?: string }) => <button type="button" className="row" onClick={onClick}>{icon}<span>{children}{note && <small>{note}</small>}</span></button>
 const open = (panel: Panel) => ui.set({ panel })
 
 function Places() {
@@ -154,21 +164,6 @@ function Places() {
     </>
   )
 }
-/** The visitor's own things. They are added on the page /give, and stand where the visitor puts them. */
-function Assets() {
-  const assets = useUI((s) => s.assets), ground = useUI((s) => s.mode === 'ground')
-  return (
-    <>
-      {assets.length > 0 && <div className="list own">{assets.map((a) => <div className="pairs" key={a.id}>
-        <Row icon={a.small ? <img src={a.small} alt="" /> : <Icon.Box />} note={ground ? 'Put it here' : a.placed ? 'Go there' : undefined} onClick={() => act.asset(a.id, true)}><span>{a.name}</span></Row>
-        {a.placed && <button type="button" className="bin" aria-label={`Take ${a.name} away`} title="Take it away" onClick={() => act.asset(a.id, false)}><Icon.Close /></button>}
-      </div>)}</div>}
-      {!assets.length && <p className="note">Your bike, your dog or your car can stand here. Add a photo of it first. Bikes can be ridden.</p>}
-      <Row icon={<Icon.Plus />} onClick={() => window.open('/give#assets', '_blank', 'noopener')}>Add a photo or 3D file</Row>
-      <ConnectAI />
-    </>
-  )
-}
 /** Who is near, and the link that brings friends to this place. */
 function Friends() {
   const room = useUI((s) => s.room), home = useUI((s) => s.home), ground = useUI((s) => s.mode === 'ground'), [copied, setCopied] = useState(false), field = useRef<HTMLInputElement>(null), link = room?.link ?? null
@@ -182,7 +177,7 @@ function Friends() {
       {room?.colour && ground && <p className="note you"><i className="dot" style={{ background: room.colour }} />The others see you in this colour.</p>}
       {link ? <>
         <div className="field link"><input ref={field} readOnly value={link} aria-label="The link for your friends" onFocus={(e) => e.target.select()} /><button type="button" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button></div>
-        <p className="note">{room!.onlyHere ? 'This link works only on this computer, as long as the page is not online.' : 'It brings friends to this place. You see each other also from far away.'}</p>
+        <p className="note">{{ here: 'This link works only on this computer, as long as the page is not online.', wifi: 'It works on every phone and computer in the same Wi-Fi as this game. It brings friends to this place.', all: 'It brings friends to this place. You see each other also from far away.' }[room!.reach]}</p>
         <button type="button" className="forget" onClick={() => { act.leaveRoom(); open(null) }}>Leave your friends</button>
       </> : ground && <>
         {home && <p className="note care">You came down at your own location, so the link shows it.</p>}
@@ -192,7 +187,7 @@ function Friends() {
   )
 }
 function Settings() {
-  const quality = useUI((s) => s.quality), calm = useUI((s) => s.calm), sees = useUI((s) => s.sees), day = useUI((s) => s.day), sharp = useUI((s) => s.sharp), mapbox = useUI((s) => !!s.mapbox), sound = useUI((s) => s.sound), [sure, setSure] = useState(false)
+  const quality = useUI((s) => s.quality), calm = useUI((s) => s.calm), sees = useUI((s) => s.sees), day = useUI((s) => s.day), sharp = useUI((s) => s.sharp), mapbox = useUI((s) => !!s.mapbox), sound = useUI((s) => s.sound), others = useUI((s) => s.others), [sure, setSure] = useState(false)
   return (
     <>
       <fieldset><legend>Picture</legend><div className="choice">{(['auto', 'low', 'medium', 'high'] as const).map((q) => <label key={q}><input type="radio" name="quality" checked={quality === q} onChange={() => ui.set({ quality: q })} /><span>{{ auto: 'Automatic', low: 'Low', medium: 'Medium', high: 'High' }[q]}</span></label>)}</div></fieldset>
@@ -201,6 +196,7 @@ function Settings() {
       <SpeechChoice />
       {mapbox && <><label className="switch">Sharp ground<input type="checkbox" role="switch" aria-describedby="sharp-note" checked={sharp} onChange={(e) => ui.set({ sharp: e.target.checked })} /></label><p className="note" id="sharp-note">Live satellite pictures from Mapbox. Mapbox then sees which area you look at.</p></>}
       <label className="switch">Always by day<input type="checkbox" role="switch" checked={day} onChange={(e) => ui.set({ day: e.target.checked, dayHere: false })} /></label>
+      <label className="switch">Things of others<input type="checkbox" role="switch" checked={others} onChange={(e) => ui.set({ others: e.target.checked })} /></label>
       <label className="switch">Less movement<input type="checkbox" role="switch" checked={calm} onChange={(e) => ui.set({ calm: e.target.checked })} /></label>
       <button type="button" className="forget" onBlur={() => setSure(false)} onClick={() => { if (!sure) return setSure(true); setSure(false); act.forgetAll() }}>{sure ? 'Tap again to forget it all' : 'Forget my places and settings'}</button>
     </>
@@ -212,10 +208,10 @@ function WeatherPanel() {
   // Open-Meteo wants its link beside its numbers.
   return <><dl>{w.zone !== undefined && <><dt>Time here</dt><dd>{clockAt(w.zone)}</dd></>}<dt>Temperature</dt><dd>{Math.round(w.temperature)} °C</dd><dt>Wind</dt><dd>{Math.round(w.wind)} km/h{w.gusts !== undefined && w.gusts >= w.wind + 8 && `, gusts ${Math.round(w.gusts)}`}</dd><dt>Rain</dt><dd>{w.rain < 0.05 ? 'none' : `${w.rain.toFixed(1)} mm an hour`}</dd><dt>Humidity</dt><dd>{Math.round(w.humidity)} %</dd>{w.sight !== undefined && <><dt>You can see</dt><dd>{w.sight < 1000 ? `${Math.round(w.sight / 10) * 10} m` : `${Math.round(w.sight / 1000)} km`} far</dd></>}<dt>Read</dt><dd>{w.age < 90 ? 'just now' : `${Math.round(w.age / 60)} minutes ago`}</dd></dl><p className="note links"><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a></p></>
 }
-const TITLES = { menu: '', places: 'Places', settings: 'Settings', credits: 'Credits', weather: 'Weather here', assets: 'My assets', friends: 'People near you' }
+const TITLES = { menu: '', places: 'Places', settings: 'Settings', credits: 'Credits', weather: 'Weather here', assets: 'My assets', friends: 'People near you', avatar: 'My avatar', shops: 'Shops near here' }
 
 function Corner() {
-  const panel = useUI((s) => s.panel), mode = useUI((s) => s.mode), weather = useUI((s) => s.weather), credits = useUI((s) => s.credits), sharp = useUI((s) => (s.sharp ? s.mapbox?.credit ?? null : null)), kmh = useUI((s) => s.kmh === null ? null : 1), bike = useUI((s) => s.bike), friends = useUI((s) => (s.room ? s.room.friends.length : null)), box = useRef<HTMLElement>(null)
+  const panel = useUI((s) => s.panel), mode = useUI((s) => s.mode), weather = useUI((s) => s.weather), credits = useUI((s) => s.credits), sharp = useUI((s) => (s.sharp ? s.mapbox?.credit ?? null : null)), kmh = useUI((s) => s.kmh === null ? null : 1), bike = useUI((s) => s.bike), friends = useUI((s) => (s.room ? s.room.friends.length : null)), shops = useShops(mode === 'ground' && panel === 'menu').length, box = useRef<HTMLElement>(null)
   useEffect(() => { if (panel) box.current?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true }) }, [panel])
   if (mode === 'flying' || mode === 'making') return null
   return (
@@ -226,12 +222,14 @@ function Corner() {
       {panel && (
         <section className={`panel${panel === 'menu' ? ' menus' : ''}`} ref={box} key={panel} aria-label={TITLES[panel] || 'Menu'}>
           {HANDHELD && <HintLine />}
-          {TITLES[panel] && <h2>{panel !== 'weather' && <button type="button" aria-label="Back" onClick={() => open('menu')}><Icon.Back /></button>}{TITLES[panel]}</h2>}
+          {TITLES[panel] && <h2>{panel !== 'weather' && <button type="button" aria-label="Back" onClick={() => { if (!stepBack()) open('menu') }}><Icon.Back /></button>}{TITLES[panel]}</h2>}
           {panel === 'menu' && <div className="rows">
             <Row icon={<Icon.Pin />} onClick={() => open('places')}>Places</Row>
             {mode === 'ground' && <Row icon={kmh !== null ? <Icon.Out /> : <Icon.Jeep />} onClick={() => { open(null); if (kmh !== null) act.ride(); else act.jeep() }}>{kmh === null ? 'Take the jeep' : bike ? 'Get off the bike' : 'Leave the jeep'}</Row>}
             {(mode === 'ground' || friends !== null) && <Row icon={<Icon.Friends />} note={friends ? String(friends) : undefined} onClick={() => open('friends')}>People near you</Row>}
+            {shops > 0 && <Row icon={<Shop />} note={String(shops)} onClick={() => open('shops')}>Shops near here</Row>}
             <Row icon={<Icon.Box />} onClick={() => open('assets')}>My assets</Row>
+            <Row icon={<Icon.View />} onClick={() => open('avatar')}>My avatar</Row>
             {mode === 'ground' && <Row icon={<Icon.Star />} onClick={() => { open(null); act.keep() }}>Save this place</Row>}
             {mode === 'ground' && <Row icon={<Icon.Globe />} onClick={() => { open(null); act.earth() }}>Back to the Earth</Row>}
             <Row icon={<Icon.Heart />} onClick={() => window.open('/give', '_blank', 'noopener')}>Make a place better</Row>
@@ -241,6 +239,8 @@ function Corner() {
           </div>}
           {panel === 'places' && <Places />}
           {panel === 'assets' && <Assets />}
+          {panel === 'shops' && <Shops />}
+          {panel === 'avatar' && <Avatars />}
           {panel === 'friends' && <Friends />}
           {panel === 'settings' && <Settings />}
           {panel === 'weather' && <WeatherPanel />}
@@ -275,7 +275,7 @@ export function App() {
   const all = `all ${mode}${quiet ? ' quiet' : ''}${calm ? ' calm' : ''}${panel ? ' panels' : ''}${big ? ' wide' : ''}${asking ? ' asking' : ''}`
   return (
     <>
-      <div className={all} inert={asking || upright}>{!(HANDHELD && panel) && <HintLine />}<NameLine /><MakingLine /><Stick /><Corner /><Speed /><RoundMap /><Controls /></div>
+      <div className={all} inert={asking || upright}>{!(HANDHELD && panel) && <HintLine />}<NameLine /><MakingLine /><Stick /><Reads /><Corner /><Speed /><RoundMap /><Join /><Controls /></div>
       <div className={calm ? 'calm' : undefined}><AskName /><TurnPage /></div>
     </>
   )

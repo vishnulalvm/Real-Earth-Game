@@ -1,13 +1,15 @@
 /** The visitor's own things, standing in the world: a photo as a cut-out that always shows its side, a 3D file as it is. */
-import { Box3, BufferAttribute, CanvasTexture, CircleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, PlaneGeometry, Texture, Vector3, type Camera, type Object3D, type Scene } from 'three'
+import { BufferAttribute, CanvasTexture, CircleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, PlaneGeometry, Texture, type Camera, type Object3D, type Scene } from 'three'
 import type { Ground } from '../world/parts'
 import { toMetres, toPlace } from '../world/geo'
-import { mainColour, seatOf } from './ride'
+import { readModel } from './model'
+import { mainColour } from './ride'
 import type { Asset, Rider, Spot } from './shelf'
+import type { Signs } from './sign'
 
 /** Metres from the visitor up to which they are drawn, and for how long they grow in. */
 const FAR = 450, GROW = 0.8
-interface Made { thing: Object3D; free: () => void; /** Of a photo. */ paint?: string; /** Of a 3D file: which way it looks, and how high one sits on it. */ front?: number; seat?: number }
+interface Made { thing: Object3D; free: () => void; signs?: Signs; /** Of a photo. */ paint?: string; /** Of a 3D file: which way it looks, and how high one sits on it. */ front?: number; seat?: number }
 interface Standing { key: string; asset: Asset; group: Group; born: number; made: Made | null; /** Its file is being read. */ waits: boolean; /** Somebody sits on it. */ ridden: boolean }
 export type Assets = ReturnType<typeof createAssets>
 
@@ -28,8 +30,10 @@ export function createAssets({ scene, ground, calm, level, say }: { scene: Scene
       for (const s of all.values()) { const a = want.get(s.asset.id); if (!a) remove(s); else if (keyOf(a) !== s.key && !s.ridden) add(a, s); else { if (a.at!.lat !== s.asset.at!.lat || a.at!.lon !== s.asset.at!.lon || a.at!.low !== s.asset.at!.low) s.born = 0; s.asset = a } }
       for (const a of want.values()) if (!all.has(a.id)) add(a)
     },
-    update(camera: Camera, focus: { x: number; z: number }, dt: number) {
+    /** `night`: 0 day .. 1 night, for signs with a light. */
+    update(camera: Camera, focus: { x: number; z: number }, dt: number, night = 0) {
       for (const s of all.values()) {
+        s.made?.signs?.night(night)
         // Asked in each frame: the zero point moves, and the land under it can get better.
         const p = toMetres(ground.frame, s.asset.at!), y = s.made && !s.ridden && Math.hypot(p.x - focus.x, p.z - focus.z) < FAR ? level(p.x, p.z, s.asset.at!.low) : null; s.group.visible = y !== null; if (y === null) continue
         s.born = calm ? 1 : Math.min(1, s.born + dt / GROW); s.group.scale.setScalar(Math.max(0.001, 1 - (1 - s.born) ** 3)); s.group.position.set(p.x, y, p.z)
@@ -74,19 +78,4 @@ async function photo(a: Asset): Promise<Made> {
   const c = document.createElement('canvas'), tiny = Math.min(1, 72 / Math.max(image.width, image.height)); c.width = Math.max(1, Math.round(image.width * tiny)); c.height = Math.max(1, Math.round(image.height * tiny)); const g = c.getContext('2d', { willReadFrequently: true })!; g.setTransform(1, 0, 0, -1, 0, c.height); g.drawImage(image, 0, 0, c.width, c.height)
   const thing = new Group().add(under, new Mesh(flat, paper)); return { thing, paint: a.ride ? mainColour(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height) : undefined, free: () => { image.close(); for (const d of [map, dark, flat, round, paper, spot]) d.dispose() } }
 }
-async function model(a: Asset): Promise<Made> {
-  const [{ GLTFLoader }, bytes] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), a.file.arrayBuffer()]), { scene: thing } = await new GLTFLoader().parseAsync(bytes, '')
-  const lamps: Object3D[] = [], used = new Set<{ dispose: () => void }>()
-  thing.traverse((o) => {
-    // A new lamp would make three.js prepare every material of the land again.
-    if ((o as { isLight?: boolean }).isLight || (o as { isCamera?: boolean }).isCamera) return void lamps.push(o)
-    const m = o as Mesh; if (!m.isMesh) return; m.receiveShadow = true; m.castShadow = !(Array.isArray(m.material) ? m.material : [m.material]).every((k) => k.transparent) /* Glass lets the sun through. */; used.add(m.geometry)
-    for (const k of Array.isArray(m.material) ? m.material : [m.material]) { used.add(k); for (const v of Object.values(k)) if (v instanceof Texture) used.add(v); const metal = k as MeshStandardMaterial; if (metal.metalness > 0.4) metal.metalness = 0.4 }  // There is no picture of the surroundings, so pure metal would be black.
-  })
-  for (const l of lamps) l.removeFromParent()
-  const box = new Box3().setFromObject(thing), size = box.getSize(new Vector3()), middle = box.getCenter(new Vector3()), long = Math.max(size.x, size.z), free = () => { for (const d of used) d.dispose() }
-  if (!(long > 0) || !Number.isFinite(long)) { free(); throw new Error('nothing in it') }
-  // It comes in its real size, and turns around its zero while one rides.
-  if (a.rider) return { thing: new Group().add(thing), free, front: 0, seat: a.rider.seat }
-  const k = a.wide / long; const whole = new Group().add(thing); whole.scale.setScalar(k); whole.position.set(-middle.x * k, -box.min.y * k, -middle.z * k); return { thing: whole, free, ...(a.ride ? seatOf(whole) : {}) }
-}
+const model = async (a: Asset): Promise<Made> => readModel(await a.file.arrayBuffer(), { wide: a.wide, ride: a.ride, rider: a.rider ?? null })

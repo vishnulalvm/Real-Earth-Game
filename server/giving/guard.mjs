@@ -10,7 +10,7 @@ export const isSecret = v => typeof v === 'string' && /^[\w-]{32}$/.test(v)
 const LOCAL = /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/, HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i
 const PASSED = ['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'via', 'cf-connecting-ip']
 /// True for a program or page on this machine itself. A proxy on this machine comes from the same address, and a foreign page can reach it through the owner's browser: neither may count.
-const fromHere = req => LOCAL.test(req.socket.remoteAddress ?? '') && HOST.test(req.headers.host ?? '') && !PASSED.some(h => h in req.headers) && req.httpVersion !== '1.0' && process.env.TRUST_PROXY !== '1'
+export const fromHere = req => LOCAL.test(req.socket.remoteAddress ?? '') && HOST.test(req.headers.host ?? '') && !PASSED.some(h => h in req.headers) && req.httpVersion !== '1.0' && process.env.TRUST_PROXY !== '1'
 
 /// Requests that change something are taken only from our own pages, or from a program that is no browser.
 export function sameSite(req) {

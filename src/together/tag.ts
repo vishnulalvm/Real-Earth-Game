@@ -2,7 +2,7 @@
 import { CanvasTexture, LinearFilter, SRGBColorSpace, Sprite, SpriteMaterial } from 'three'
 
 /** Points of the screen, and points of the picture. */
-export const TAG = 25
+export const TAG = 22
 const FINE = 64
 export function createTag() {
   const canvas = document.createElement('canvas'), texture = new CanvasTexture(canvas), material = new SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, fog: false, sizeAttenuation: false, toneMapped: false }), sprite = new Sprite(material); let shown = '', wide = 1

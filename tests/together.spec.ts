@@ -3,10 +3,10 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
 import { ready, skipped } from './page.help'
 
 interface Someone { id: number; name: string; far: number | null; away: boolean; friend: boolean; colour: string }
-interface State { room: { line: string; link: string | null; colour: string; friends: Someone[] } | null; mode: string; mic: string; heard: string | null; view: string }
+interface State { room: { line: string; link: string | null; colour: string; friends: Someone[] } | null; mode: string; mic: string; heard: string | null; view: string; kmh: number | null; guest: string | null; offer: { name: string } | null; bike: boolean }
 interface Sprite { isSprite?: boolean; visible: boolean; renderOrder: number; material: { opacity: number } }
 type Place = { lat: number; lon: number }
-type Win = typeof window & { said: (words: string, final?: boolean) => void; page: { back: () => void; fly: (p: Place) => void; visit: () => { jeep: () => void; ride: () => void; here: () => Place; nextView: () => void; scene: { children: Sprite[]; traverseVisible: (see: (o: { isSkinnedMesh?: boolean }) => void) => void } } | null; ui: { get: () => State; set: (s: Record<string, unknown>) => void } } }
+type Win = typeof window & { said: (words: string, final?: boolean) => void; page: { back: () => void; fly: (p: Place) => void; visit: () => { jeep: () => void; ride: () => void; here: () => Place; nextView: () => void; beside: (id: number) => boolean; scene: { children: Sprite[]; traverseVisible: (see: (o: { isSkinnedMesh?: boolean }) => void) => void } } | null; ui: { get: () => State; set: (s: Record<string, unknown>) => void } } }
 const state = (p: Page) => p.evaluate(() => (window as Win).page.ui.get()), people = async (p: Page) => (await state(p)).room?.friends ?? [], here = (p: Page) => p.evaluate(() => (window as Win).page.visit()!.here())
 /** So many speech bubbles one can read just now. Names are drawn in an order below theirs. */
 const bubbles = (p: Page) => p.evaluate(() => (window as Win).page.visit()!.scene.children.filter((o) => o.isSprite && o.visible && o.renderOrder > 8 && o.material.opacity > 0.9).length)
@@ -68,5 +68,28 @@ test('friends meet by a link, see each other walk and drive, and leave again', a
   const [, lat, lon, code] = /at=([\d.]+),([\d.]+)&with=(\w+)/.exec(link)!; for (const u of [...a.asked, ...b.asked].map((s) => s.split('#')[0])) for (const secret of [code, lat.slice(0, -1), lon.slice(0, -1)]) expect(u).not.toContain(secret)
   // Without the room they are two people who stand near each other.
   await b.page.evaluate(() => (window as Win).page.ui.set({ panel: 'friends' })); await b.page.getByRole('button', { name: 'Leave your friends' }).click(); await expect.poll(async () => (await people(a.page)).map((f) => f.friend)).toEqual([false]); expect((await state(b.page)).room!.link).toBeNull(); expect(new URL(b.page.url()).hash).toBe('')
+  expect([a.wrong, b.wrong]).toEqual([[], []]); await a.page.context().close(); await b.page.context().close()
+})
+
+test('one drives the jeep and the other rides along: gets in, sees the way, talks, and gets out', async ({ browser }) => {
+  test.setTimeout(150_000); const at = { lat: 10.77392, lon: 76.65531 }, [a, b] = await Promise.all([open(browser, '/', 'Ravi'), open(browser, '/', 'Mia')]); await down(a, at); await down(b, at); await expect.poll(async () => (await people(b.page)).map((f) => f.name)).toEqual(['Ravi'])
+  const join = b.page.getByRole('button', { name: 'Ride with Ravi' }), hint = (o: Open, words: string) => expect(o.page.getByText(words)).toBeVisible({ timeout: 5000 }), apart = async () => metres(await here(a.page), await here(b.page)), goTo = (id: number) => b.page.evaluate((id) => (window as Win).page.visit()!.beside(id), id)
+  // Nobody can sit with who walks. In the jeep there is a seat.
+  await b.page.waitForTimeout(500); await expect(join).toHaveCount(0); await a.page.evaluate(() => (window as Win).page.visit()!.jeep()); await expect.poll(async () => (await state(a.page)).kmh).toBe(0); await b.page.waitForTimeout(1200); await goTo((await people(b.page))[0].id)
+  await expect(join).toBeVisible(); await b.page.screenshot({ path: 'shots/ride-offer.png' })
+  // A sign without words. It belongs to the seat: when one looks to another side, it goes along with the jeep.
+  expect(await join.innerText()).toBe('E'); const sign = async () => { const q = (await join.boundingBox())!; return q.x + q.width / 2 }, old = await sign(); await b.page.mouse.move(420, 200); await b.page.mouse.down(); await b.page.mouse.move(820, 200, { steps: 12 }); await b.page.mouse.up(); await expect.poll(async () => Math.abs((await sign()) - old)).toBeGreaterThan(60)
+  await join.click(); await hint(a, 'Mia rides with you.'); await expect.poll(async () => (await state(b.page)).guest).toBe('Ravi'); await expect(join).toHaveCount(0)
+  for (const p of [a.page, b.page]) await expect.poll(() => bodies(p), { timeout: 15_000 }).toBe(2)
+
+  // The driver drives, and the other one goes along. Their own keys move nothing.
+  const from = await here(a.page); await b.page.keyboard.down('s'); await a.page.keyboard.down('w'); await a.page.waitForTimeout(3500); expect((await state(b.page)).kmh!).toBeGreaterThan(8); expect(await apart()).toBeLessThan(9); await Promise.all([a, b].map((o, i) => o.page.screenshot({ path: `shots/ride-${i ? 'guest' : 'driver'}.png` })))
+  await a.page.keyboard.up('w'); await b.page.keyboard.up('s'); await a.page.keyboard.down(' '); await expect.poll(async () => (await state(a.page)).kmh, { timeout: 10_000 }).toBe(0); await a.page.keyboard.up(' '); await expect.poll(apart).toBeLessThan(1.5); expect(metres(from, await here(b.page))).toBeGreaterThan(8)
+  for (const o of [a, b]) { await o.page.getByRole('button', { name: 'Speak', exact: true }).click(); await expect.poll(async () => (await state(o.page)).mic).toBe('on') } await say(a.page, 'hi bro what\'s up, where are you going?', true); await say(b.page, 'To the river, let us go', true); await expect.poll(() => bubbles(a.page)).toBe(2); await expect.poll(() => bubbles(b.page)).toBe(2)
+  await a.page.waitForTimeout(700); await Promise.all([a, b].map((o, i) => o.page.screenshot({ path: `shots/ride-talk-${i ? 'guest' : 'driver'}.png` }))); await b.page.evaluate(() => (window as Win).page.visit()!.nextView()); await b.page.waitForTimeout(1300); await b.page.screenshot({ path: 'shots/ride-eyes.png' }); await b.page.evaluate(() => (window as Win).page.visit()!.nextView())
+
+  // Out again beside it, and in again. When the driver gets out, the ride is over for both.
+  await b.page.keyboard.press('e'); await hint(a, 'Mia has got out.'); await expect.poll(async () => (await state(b.page)).kmh).toBeNull(); const gap = await apart(); expect(gap).toBeGreaterThan(1); expect(gap).toBeLessThan(6)
+  await expect(join).toBeVisible(); await b.page.keyboard.press('e'); await expect.poll(async () => (await state(b.page)).guest).toBe('Ravi'); await a.page.keyboard.press('e'); await hint(b, 'The ride with Ravi is over.'); await expect.poll(async () => (await state(b.page)).kmh).toBeNull(); await expect(join).toHaveCount(0); for (const p of [a.page, b.page]) await expect.poll(() => bodies(p)).toBe(2)
   expect([a.wrong, b.wrong]).toEqual([[], []]); await a.page.context().close(); await b.page.context().close()
 })

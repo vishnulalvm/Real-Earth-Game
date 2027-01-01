@@ -4,7 +4,7 @@ import { act, say, ui, type RoomShown } from '../ui/store'
 import { colourOf } from './bodies'
 import { nameFor, type Friend } from './others'
 import { createTogether, type Together } from './together'
-import { hashFor, newRoom, onlyHere } from './wire'
+import { hashFor, linkFrom, newRoom, onlyHere } from './wire'
 
 /** Milliseconds between two words that a stranger has come. */
 const SELDOM = 60_000
@@ -21,23 +21,29 @@ export interface Meeting {
 }
 /** `here`: where the visitor is on the ground, or null. `beside`: goes to somebody who is not far. `go`: flies to a place. */
 export function createMeeting({ here, beside, go }: { here: () => Place | null; beside: (id: number) => boolean; go: (p: Place) => void }): Meeting {
-  let link: string | null = null, greeted = false, told = -Infinity
+  let link: string | null = null, reach: RoomShown['reach'] = 'all', greeted = false, told = -Infinity
   const together = createTogether({ url: `${location.origin.replace(/^http/, 'ws')}/api/live`, on: {
     changed: show,
     came: (f) => { if (!here()) return; if (f.friend) return say(`${nameFor(f)} is here now.`, { stays: 4 }); if (!greeted || ui.get().hint || performance.now() - told < SELDOM || together.people().length > 1) return; told = performance.now(); say(`${nameFor(f)} is near.`, { stays: 5 }) },
     left: (f) => { if (here() && f.friend) say(`${nameFor(f)} has left.`, { stays: 4 }) },
     state: (s) => { if (s === 'lost' && here() && ui.get().room?.friends.length) say('The connection to the others is lost. It is tried again.', { stays: 6 }) },
+    guest: (f, on) => { if (here()) say(on ? `${nameFor(f)} rides with you.` : `${nameFor(f)} has got out.`, { stays: 4 }) },
     full: () => say('The room of your friends is full. You still meet who is near.', { stays: 8 }),
   } })
   const away = (f: Friend, me: Place): number | null => { const w = f.track.last, at = tileAt(me); return w && w.what !== 'nowhere' ? metres(Math.hypot(w.x - at.x, w.y - at.y) * (EQUATOR / 2 ** ZOOM) * Math.cos((me.lat * Math.PI) / 180)) : null }
   function show(): void {
     const me = here(); if (!me && !link) return ui.set({ room: null })
-    const room: RoomShown = { line: together.full ? 'full' : (together.state ?? 'joining'), link, onlyHere: onlyHere(location.hostname), colour: together.colour === null ? null : colourOf(together.colour),
+    const room: RoomShown = { line: together.full ? 'full' : (together.state ?? 'joining'), link, reach, colour: together.colour === null ? null : colourOf(together.colour),
       friends: me ? together.people().map((f) => ({ id: f.id, name: nameFor(f), colour: colourOf(f.colour), friend: f.friend, away: !!f.track.last?.away, far: away(f, me) })).sort((a, b) => +b.friend - +a.friend || (a.far ?? Infinity) - (b.far ?? Infinity) || a.id - b.id) : [] }
     if (JSON.stringify(room) !== JSON.stringify(ui.get().room)) ui.set({ room })
   }
   setInterval(show, 1000)
-  const open = (room: string, place: Place) => { link = location.origin + location.pathname + hashFor(place, room); together.meet(room); show() }
+  const open = (room: string, place: Place) => {
+    const from = (origin: string) => origin + location.pathname + hashFor(place, room), mine = from(location.origin), local = onlyHere(location.hostname)
+    link = mine; reach = local ? 'here' : 'all'; together.meet(room); show()
+    // Asked each time: the address changes with the network the computer is in.
+    if (local) fetch('/api/world').then((r) => r.json()).then((w: { wifi?: unknown }) => { const origin = linkFrom(location.origin, w.wifi); if (link !== mine || origin === location.origin) return; link = from(origin); reach = 'wifi'; show() }).catch(() => {})
+  }
 
   act.invite = () => { const p = here(); if (!p) return; const room = newRoom(); history.replaceState(null, '', hashFor(p, room)); open(room, p) }
   act.leaveRoom = () => { link = null; together.meet(null); history.replaceState(null, '', location.pathname + location.search); show(); say('You have left your friends. People near you still see you.', { stays: 4 }) }

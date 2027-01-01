@@ -15,6 +15,9 @@ import { openSaves } from './saving/saving'
 import { welcome } from './assets/arrive'
 import { ai } from './assets/link'
 import { openAssets } from './assets/shelf'
+import { keeping, whenShown } from './assets/keeping'
+import { mine as things } from './assets/mine'
+import { dressed } from './assets/wardrobe'
 import { createSound } from './sound/sound'
 import { clockAt, isNight, sunHigh } from './visit/hour'
 import { createMeeting } from './together/meeting'
@@ -55,8 +58,8 @@ function start(): void {
   document.querySelector('#ui')!.addEventListener('click', (e) => { if ((e.target as Element).closest('button')) sound.click() })
   const showKept = async () => { const kept = await saves.places(); ui.set({ kept }) }
   /** The visitor's own things: in the menu, and in the world. */
-  const own = openAssets(), showOwn = async () => { const list = await own.all(); ui.set({ assets: list.map((a) => ({ id: a.id, name: a.name, small: a.small, placed: !!a.at })) }); visit?.assets(list); return list }
-  own.onChange(() => void showOwn()); welcome(own, showOwn)
+  const own = openAssets(), showOwn = async () => { const list = await keeping.show(); visit?.assets(list); return list }
+  whenShown(showOwn); own.onChange(() => void showOwn()); keeping.start({ shelf: own, visit: () => visit, go: (p) => void go(p) }); welcome(own, showOwn, () => (visit && ui.get().mode === 'ground' ? { ...visit.here(), heading: visit.heading() } : null))
   /** Everybody who is near, and friends who have the same link. And what one says, for them to read. */
   const meeting = createMeeting({ here: () => (visit && ui.get().mode === 'ground' ? visit.here() : null), beside: (id) => !!visit?.beside(id), go: (p) => void go(p) }), together = meeting.together; createSpeech({ tell: together.say })
   const newEarth = () => { const e = createEarth({ renderer, dom: canvas, calm: ui.get().calm }); e.resize(innerWidth, innerHeight); e.onTap(tapped); return e }
@@ -88,7 +91,7 @@ function start(): void {
     if (mine !== going || !earth) return
     ui.set({ mode: 'flying', making: null }); from = p
     // The land is asked for at once, so that most of the waiting happens during the flight.
-    const loading = Promise.all([import('./visit/visit'), prepare()]).then(([m]) => (mine === going ? m.openVisit({ renderer, dom: canvas, place: p, sound, parked: (id, at) => void own.place(id, at), together }) : null))
+    let wore = ''; const loading = Promise.all([import('./visit/visit'), prepare()]).then(([m]) => (mine === going ? m.openVisit({ renderer, dom: canvas, place: p, sound, parked: (id, at) => void own.place(id, at), file: things.file, moved: (spot, at) => void things.put({ spot }, at).then(() => keeping.changed()).catch(() => {}), together, dressed }) : null)).then((v) => { wore = ui.get().look; if (v) void dressed(wore).then((d) => { if (d) v.wear(d) }); return v })
     loading.catch(() => {})
     // By night one falls through dark clouds.
     const light = byDay() ? 1 : Math.min(1, Math.max(0, (sunHigh(p, Date.now()) + 0.2) / 0.3)); veil.style.background = `rgb(${[24 + 196 * light, 32 + 199 * light, 45 + 193 * light].map(Math.round).join(' ')})`
@@ -96,10 +99,10 @@ function start(): void {
     let next: Visit | null = null; try { next = await loading } catch { /* said below */ }
     if (mine !== going) return next?.dispose()
     if (!next) { say('The land could not be loaded. Is the internet there?', { stays: 8 }); return void (await up(p)) }
-    visit = next; next.resize(innerWidth, innerHeight); earth.dispose(); earth = null; open = 1; ui.set({ mode: 'making' }); sound.scene('making')
+    visit = next; if (ui.get().look !== wore) void keeping.dress(); next.resize(innerWidth, innerHeight); earth.dispose(); earth = null; open = 1; ui.set({ mode: 'making' }); sound.scene('making')
     const making = next.begin(); if (quick) next.skip(); const how = await making; if (mine !== going) return
     if (how !== 'landed') { await back(); return say(how === 'water' ? 'Only water here. Tap a place on land.' : 'There is no land to show here now. Tap another place, or try again later.', { stays: 10 }) }
-    ui.set({ mode: 'ground', making: null }); sound.scene('ground'); document.documentElement.dataset.landed = '1'; void showOwn()
+    ui.set({ mode: 'ground', making: null }); sound.scene('ground'); document.documentElement.dataset.landed = '1'; void showOwn(); keeping.landed()
     setTimeout(() => { if (visit === next) void saves.setLast({ name: ui.get().name ?? 'the last place', ...next.here() }) }, 2500)
     const first = !localStorage.getItem('walked'), touch = matchMedia('(pointer: coarse)').matches
     if (first) { say(touch ? 'Left thumb walks, right thumb looks around' : 'W A S D to walk, drag to look around', { stays: 6 }); try { localStorage.setItem('walked', '1') } catch { /* fine */ } }
@@ -123,21 +126,15 @@ function start(): void {
   act.zoom = (by) => { earth?.zoom(by); visit?.zoom(by) }
   act.jeep = () => visit?.jeep()
   act.ride = () => visit?.ride()
-  act.jump = () => visit?.jump(); act.lie = (on) => visit?.lie(on); act.brake = (on) => visit?.brake(on); act.horn = () => visit?.horn(); act.lamps = () => visit?.lamps(); act.lift = () => visit?.lift()
-  act.asset = (id, put) => void (async () => {
-    const a = (await own.all()).find((o) => o.id === id); if (!a) return void showOwn()
-    if (!put) { await own.place(id, null); await showOwn(); return say(`${a.name} is taken away.`, { stays: 3 }) }
-    if (!visit || ui.get().mode !== 'ground') { if (a.at) return void go(a.at); return say('Go to a place first. There you can put it on the ground.', { stays: 5 }) }
-    if (visit.rides() === id) return say(`You are sitting on ${a.name}.`, { stays: 4 })
-    const at = visit.ahead(a.wide); if (!at) return say(`There is no room for ${a.name} here. Go a few steps and try again.`, { stays: 5 })
-    ui.set({ panel: null }); const ok = await own.place(id, at); await showOwn(); say(ok ? `${a.name} stands here now.${a.ride ? matchMedia('(pointer: coarse)').matches ? ' Tap the bike button to ride it.' : ' Press E to ride it.' : ''}` : 'It could not be saved. Please try again.', { stays: 5 })
-  })()
+  act.jump = () => visit?.jump(); act.gesture = (name) => visit?.gesture(name); act.lie = (on) => visit?.lie(on); act.brake = (on) => visit?.brake(on); act.horn = () => visit?.horn(); act.lamps = () => visit?.lamps(); act.lift = () => visit?.lift()
+  act.asset = (id, put) => void (put ? keeping.put(id) : keeping.unplace(id))
   act.keep = () => { if (!visit) return; const name = ui.get().name ?? 'My place'; void saves.keepPlace({ name, ...visit.here() }).then((p) => { say(p ? `${p.name} is saved in this browser.` : saves.trouble(), { stays: 4 }); void showKept() }) }
   act.forget = (id) => void saves.forgetPlace(id).then(showKept)
-  act.forgetAll = () => void saves.forgetEverything().then((ok) => { ai.end(); ui.set(FRESH); try { localStorage.clear() } catch { /* fine */ } say(ok ? 'Everything is forgotten.' : saves.trouble(), { stays: 4 }); void showKept() })
+  act.forgetAll = () => void saves.forgetEverything().then((ok) => { ai.end(); ui.set(FRESH); try { localStorage.clear() } catch { /* fine */ } const stays = keeping.stays(); say(!ok ? saves.trouble() : stays ? 'Everything is forgotten. What you put into the world stays there, and this browser can still take it away.' : 'Everything is forgotten.', { stays: stays ? 9 : 4 }); void showKept() })
   act.stick = (x, y, run) => visit?.stick(x, y, run)
   act.view = () => visit?.nextView()
   act.map = (c, big) => visit?.map(c, big)
+  act.seat = (sign) => visit?.seat(sign)
   act.correct = (x, y) => visit?.correct(x, y)
   /** The place is asked for only after a tap, stays in this browser, and is not kept. */
   act.locate = () => {
@@ -152,7 +149,7 @@ function start(): void {
     )
   }
   // While the phone is held upright nothing is seen, so nothing is heard either.
-  const wanted = () => (ui.get().upright ? 0 : ui.get().sound * hush()); let loud = ui.get().sound; ui.on(() => { sizes.set(ui.get().quality); if (loud !== wanted()) sound.volume(loud = wanted()) }); void showKept(); void showOwn()
+  const wanted = () => (ui.get().upright ? 0 : ui.get().sound * hush()); let loud = ui.get().sound; together.look(ui.get().look); ui.on(() => { sizes.set(ui.get().quality); together.look(ui.get().look); if (loud !== wanted()) sound.volume(loud = wanted()) }); void showKept(); void showOwn()
 
   /** What the address says: a place, and perhaps the room of a friend. */
   const opened = (): boolean => { const room = roomFrom(location.hash), p = placeFrom(location.hash); if (p) void go(p, false, () => { if (room && room !== together.room) meeting.open(room, p) }); return !!p }

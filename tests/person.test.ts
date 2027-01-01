@@ -7,6 +7,12 @@ import { cornerOf, frameAt, squareAt, toMetres, type Place } from '../src/world/
 import type { Ground, Piece } from '../src/world/parts'
 import { createPhysics, STEP, type Physics } from '../src/person/physics'
 import { createWalker, type Walker, type Wish } from '../src/person/walker'
+import { BufferGeometry, Vector3 } from 'three'
+import { BAGS, BEARDS, BOTTOMS, GLASSES, HAIR, HATS, PATTERNS, PLAIN, READY, SHAPES, SHOES, SLEEVES, TOPS, readLook, type Look } from '../src/person/avatar'
+import { fill, type Body } from '../src/person/body'
+import { createFigure } from '../src/person/figure'
+import { GESTURES } from '../src/person/gestures'
+import { JOINTS, personShape } from '../src/person/shape'
 
 const store = fileURLToPath(new URL('../store/squares/15/', import.meta.url)), server = process.env.EARTH ?? 'http://localhost:8787'
 async function square(x: number, y: number): Promise<ArrayBuffer> {
@@ -142,3 +148,61 @@ test('trunks of trees are solid, only near the person, and they go again', async
   const many = physics.world.colliders.len(); piece.x = ox = -side; walker.at.x -= side; for (const c of shifts) c(-side, 0)
   expect(Math.abs(physics.world.colliders.len() - many)).toBeLessThan(12); walker.haste = 1; walker.stand(400 - side, 402); near = 1e9; run(physics, walker, go(0, true), 3, gap); expect(near).toBeGreaterThan(0.44); physics.dispose()
 })
+
+// ---- the figure
+/** A body without the worker. The movement does not ask how fine it is. */
+const bodyFor = (look: Look): Body => ({ look, colour: null, geometry: fill(new BufferGeometry(), personShape(3, look)), worn: [], ready: Promise.resolve(), dispose() {} })
+const bodies = new Map<Look, Body>(), worn = (look: Look) => bodies.get(look) ?? bodies.set(look, bodyFor(look)).get(look)!
+/** Somebody walks straight ahead on `floor`. Calls back for each picture. */
+async function stroll(speed: number, seconds: number, each: (t: number) => void, { look = PLAIN, floor = () => 0, does = 0 }: { look?: Look; floor?: (x: number, z: number) => number; does?: number } = {}) {
+  const f = createFigure(worn(look)); await f.ready; const place = new Vector3(0, floor(0, 0), 0), m = { place, heading: 0, vx: 0, vz: -speed, grounded: true, up: 0, look: 0, deep: 0, does, floor }; f.reset(m)
+  return { f, go() { for (let t = 0; t < seconds; t += 1 / 60) { place.z -= speed / 60; place.y = floor(place.x, place.z); f.update(m, 1 / 60); f.group.updateMatrixWorld(true); each(t) } } }
+}
+const knee = (f: ReturnType<typeof createFigure>, side: string) => (2 * Math.acos(Math.min(Math.abs(f.bones[`shin${side}`].quaternion.w), 1)) * 180) / Math.PI
+
+test('a foot that stands does not slide, slow or fast, uphill too, small or tall', async () => {
+  const small = readLook({ body: { height: 1.3 } }), tall = readLook({ body: { height: 2.05 } })
+  for (const [speed, slope, look] of [[0.3, 0, PLAIN], [0.8, 0, PLAIN], [1.5, 0, PLAIN], [3, 0, PLAIN], [5, 0, PLAIN], [1.5, 0.25, PLAIN], [1.5, -0.25, PLAIN], [1.5, 0, small], [1.5, 0, tall], [5, 0, small]] as const) {
+    let slid = 0, ball = 0, steps = 0; const p = new Vector3(), heel = new Vector3(), was = [new Vector3(), new Vector3()], before = [{ x: 0, z: 0, down: false }, { x: 0, z: 0, down: false }], size = look.body.height / 1.74
+    const { f, go } = await stroll(speed, 6, (t) => f.feet.forEach((q, i) => {
+      const b = before[i]; f.bones[i ? 'toesR' : 'toesL'].getWorldPosition(p); f.bones[i ? 'footR' : 'footL'].getWorldPosition(heel); if (q.down && !b.down) steps++
+      // The ball of the foot itself: from when the sole is flat until one goes over the tips of the toes. On a slope the sole is tilted, and its heights say nothing.
+      if (t > 1.5 && q.down && b.down) { slid = Math.max(slid, Math.hypot(q.x - b.x, q.z - b.z)); if (!slope && p.y < 0.032 * size && heel.y < 0.118 * size) ball = Math.max(ball, Math.hypot(p.x - was[i].x, p.z - was[i].z)) }
+      was[i].copy(p); Object.assign(b, { x: q.x, z: q.z, down: q.down })
+    }), { look, floor: (_x, z) => -z * slope })
+    go(); console.log('speed', speed, 'slope', slope, 'height', look.body.height, 'steps', steps, 'slid', slid.toFixed(5), 'ball', ball.toFixed(4)); expect(slid).toBeLessThan(1e-6); expect(ball).toBeLessThan(Math.max((speed / 60) * 0.13, 0.0035)); expect(steps).toBeGreaterThan(speed < 0.5 ? 3 : 6); f.dispose()
+  }
+})
+test('the knee is nearly straight when the heel comes down and in the middle of the step, and bends in the air', async () => {
+  for (const speed of [1.2, 1.5]) {
+    const strike: number[] = [], middle: number[] = []; let most = 0; const down = [false, false], a = new Vector3(), h = new Vector3()
+    const { f, go } = await stroll(speed, 8, (t) => f.feet.forEach((q, i) => {
+      const s = i ? 'R' : 'L', k = knee(f, s); if (t > 2) { if (q.down && !down[i]) strike.push(k); f.bones[`foot${s}`].getWorldPosition(a); f.bones[`thigh${s}`].getWorldPosition(h); if (q.down && Math.abs(a.z - h.z) < 0.02) middle.push(k); most = Math.max(most, k) } down[i] = q.down
+    })); go(); console.log('speed', speed, 'knee at the heel', Math.max(...strike).toFixed(1), 'in the middle', Math.max(...middle).toFixed(1), 'in the air', most.toFixed(1))
+    expect(strike.length).toBeGreaterThan(6); expect(Math.max(...strike)).toBeLessThan(14); expect(Math.max(...middle)).toBeLessThan(20); expect(most).toBeGreaterThan(50); expect(most).toBeLessThan(75); f.dispose()
+  }
+})
+test('gestures come and go without a jerk, and an unknown one is none', async () => {
+  const skirt = READY.find((r) => r.look.bottom.kind === 'long_skirt')!.look
+  for (const look of [PLAIN, skirt]) for (let does = 0; does <= GESTURES.length + 1; does++) {
+    const f = createFigure(worn(look)); await f.ready; const m = { place: new Vector3(), heading: 0, vx: 0, vz: 0, grounded: true, up: 0, look: 0, deep: 0, does: 0, floor: () => 0 }; f.reset(m); const was = new Map<string, Vector3>(), p = new Vector3(); let far = 0, moved = 0
+    for (let i = 0; i < 300; i++) { m.does = i > 30 && i < 200 ? does : 0; f.update(m, 1 / 60); f.group.updateMatrixWorld(true); for (const n of ['handL', 'handR', 'head', 'hips', 'footL', 'footR']) { f.bones[n].getWorldPosition(p); expect(Number.isFinite(p.x + p.y + p.z)).toBe(true); const w = was.get(n); if (w) { far = Math.max(far, w.distanceTo(p)); moved += w.distanceTo(p) } was.set(n, p.clone()) } }
+    expect(far).toBeLessThan(0.11); if (does && does <= GESTURES.length) expect(moved).toBeGreaterThan(1); f.dispose()
+  }
+})
+/** Everything there, and nothing that cannot be drawn. */
+function whole(look: Look, rough: number): number {
+  const s = personShape(rough, look), n = s.position.length / 3; for (const list of [s.position, s.normal, s.color]) { expect(list.length).toBe(n * 3); expect(list.every(Number.isFinite)).toBe(true) }
+  expect([s.skinIndex.length, s.skinWeight.length, s.stuff.length]).toEqual([n * 4, n * 4, n * 4]); let worst = 0, flat = 0, low = Infinity, high = -Infinity
+  for (let i = 0; i < n; i++) { const w = s.skinWeight.subarray(i * 4, i * 4 + 4); worst = Math.max(worst, Math.abs(w[0] + w[1] + w[2] + w[3] - 1)); if (Math.abs(Math.hypot(s.normal[i * 3], s.normal[i * 3 + 1], s.normal[i * 3 + 2]) - 1) > 0.01) flat++; low = Math.min(low, s.position[i * 3 + 1]); high = Math.max(high, s.position[i * 3 + 1]) }
+  expect(worst).toBeLessThan(0.001); expect(flat).toBe(0); expect(low).toBeGreaterThan(-0.02); expect(low).toBeLessThan(0.02); expect(high).toBeGreaterThan(1.72); expect(high).toBeLessThan(1.95)
+  expect(s.index.length % 3).toBe(0); expect(s.index.every((i) => i < n)).toBe(true); expect(s.skinIndex.every((b) => b < JOINTS.length)).toBe(true); return s.index.length / 3
+}
+test('every ready look is a whole body, and not too heavy', () => {
+  for (const { code, look } of READY) { const t = [1, 1.7, 3].map((r) => whole(look, r)); console.log(code, t.join(' / '), 'triangles'); expect(t[0]).toBeLessThan(32_000); expect(t[1]).toBeLessThan(14_500); expect(t[2]).toBeLessThan(13_500) }
+}, 60_000)
+test('every single choice of a look makes a whole body', () => {
+  const all: unknown[] = [...SHAPES.flatMap((shape) => [-1, 0, 1].map((build) => ({ body: { shape, build } }))), ...BEARDS.map((beard) => ({ face: { beard } })), ...GLASSES.map((glasses) => ({ face: { glasses } })), ...HAIR.flatMap((style) => HATS.map((kind) => ({ hair: { style }, hat: { kind } }))), ...TOPS.flatMap((kind) => SLEEVES.map((sleeves) => ({ top: { kind, sleeves } }))), ...TOPS.map((kind) => ({ top: { kind }, body: { shape: 'woman', build: 1 } })), ...PATTERNS.map((pattern) => ({ top: { pattern }, bottom: { pattern } })), ...BOTTOMS.flatMap((kind) => SHOES.map((shoes) => ({ bottom: { kind }, shoes: { kind: shoes } }))), ...BAGS.map((kind) => ({ bag: { kind } }))]; let most = 0
+  for (const raw of all) { const wrong: string[] = [], look = readLook(raw, { wrong: (w) => wrong.push(w) }); expect(wrong).toEqual([]); const t = whole(look, 3); expect(t, JSON.stringify(raw)).toBeLessThan(15_000); most = Math.max(most, t) }
+  console.log(all.length, 'choices, at most', most, 'triangles')
+}, 60_000)
