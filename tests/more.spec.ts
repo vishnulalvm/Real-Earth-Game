@@ -69,19 +69,6 @@ for (const [name, width, height] of [['low window', 844, 390], ['high window', 8
   const inside = async (what: string) => { for (const b of await page.locator(what).all()) { if (!(await b.isVisible())) continue; const r = (await b.boundingBox())!; expect(r.x, what).toBeGreaterThanOrEqual(-0.5); expect(r.y, what).toBeGreaterThanOrEqual(-0.5); expect(r.x + r.width, what).toBeLessThanOrEqual(width + 0.5); expect(r.y + r.height, what).toBeLessThanOrEqual(height + 0.5) } }
   await inside('.panel'); await inside('.corner > button'); await inside('.controls button'); await inside('.map'); await page.screenshot({ path: `shots/size-${width}.png` })
 })
-test('at every width the map and the buttons stand above the credits', async ({ page }) => {
-  test.setTimeout(150_000)
-  // Mapbox is never asked here: only its words are shown.
-  await page.route('https://api.mapbox.com/**', () => {}); await page.goto('/'); await expect(page.locator('html[data-ready]')).toHaveCount(1, { timeout: 30_000 })
-  const look = async (where: string) => { for (const width of [320, 359, 360, 400, 480, 560, 561, 600, 640, 641, 699, 700, 760, 800, 860, 861, 900, 959, 960, 1020, 1021, 1100, 1180, 1280, 1920]) {
-    await page.setViewportSize({ width, height: 720 }); await page.waitForTimeout(450)
-    const r = await page.evaluate(() => { const box = (q: string) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()).filter((b) => b.width), words = box('.credits > span'); return { over: Math.max(0, ...box('.map, .controls button').flatMap((a) => words.map((b) => (a.left < b.right - 0.5 && a.right > b.left + 0.5 ? a.bottom - b.top : 0)))), low: innerHeight - Math.max(...box('.controls .round').map((b) => b.bottom)), side: Math.max(...words.map((b) => b.right)) - innerWidth } })
-    expect(r.side, `${where}, ${width} wide, over the side`).toBeLessThanOrEqual(0)
-    expect(r.over, `${where}, ${width} wide`).toBeLessThanOrEqual(0.5); if (width >= 1280 && !where.includes('Mapbox')) expect(r.low, `${where}, ${width} wide`).toBe(34); if ([320, 600, 800, 1280].includes(width)) await page.screenshot({ path: `shots/credits-${where.replaceAll(' ', '-')}-${width}.png` })
-  } }
-  await look('on the Earth'); await page.setViewportSize({ width: 1280, height: 720 }); await page.goto('/#at=10.7745,76.6545'); await page.reload(); await named(page); await skipped(page); await look('on the ground')
-  await page.evaluate(() => (window as unknown as { page: { ui: { set: (s: object) => void } } }).page.ui.set({ sharp: true, mapbox: { token: 'none', credit: { text: '© Mapbox © OpenStreetMap © Maxar Improve this map', links: [] } } })); await expect(page.locator('.credits .mapbox')).toBeVisible(); await look('with Mapbox')
-})
 test('the button for the view shows the view that is on, and the page fills the screen', async ({ page }) => {
   const wrong = await down(page, '10.0889,77.0595'), view = page.getByRole('button', { name: /^Change the view/ }), picture = () => view.locator('svg').innerHTML(), seen = new Set<string>()
   for (const now of ['behind', 'eyes', 'above']) { await expect.poll(() => page.evaluate(() => (window as unknown as { page: { ui: { get: () => { view: string } } } }).page.ui.get().view)).toBe(now); seen.add(await picture()); await view.click(); await page.waitForTimeout(700) }

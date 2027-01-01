@@ -1,47 +1,58 @@
-/* Phones and tablets, held sideways. The same quiet look as in style.css, only in other places: the left thumb has the joystick, the right one the large buttons, and the middle stays free. */
+/* Phones and tablets, held sideways. The same quiet look as in style.css, only in other places: the left thumb has the joystick or the pedals, the right one the large buttons, the map is at the upper right, and the middle stays free. */
 @media (pointer: coarse) {
   :root {
     --round: 44px; --gap: 8px; --thumb: 52px; --large: 64px;
     --edge: max(16px, env(safe-area-inset-right)); --left: max(16px, env(safe-area-inset-left)); --top: calc(12px + env(safe-area-inset-top)); --low: calc(38px + env(safe-area-inset-bottom));
-    --map: clamp(84px, 24dvh, 132px); --ring: clamp(108px, 31dvh, 140px);
-    /* The middle of the large button, over which the menu and the microphone stand too. */
+    --map: clamp(84px, 24dvh, 132px); --ring: clamp(108px, 31dvh, 140px); --arrow: clamp(60px, 18dvh, 72px); --on: #ffd44a;
+    /* The middle of the large button, over which the menu of the Earth stands too. */
     --axis: calc(var(--edge) + var(--large) / 2);
   }
   /* A finger does here only what the page wants. */
   html, body { overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
   input { user-select: text; -webkit-user-select: text; } button, a, label, canvas { -webkit-tap-highlight-color: transparent; }
 
-  /* top: the map on the left, the hint in the middle, the menu on the right */
-  .all { --from-left: var(--left); --from-right: calc(var(--axis) + 32px); } .earth { --low: calc(50px + env(safe-area-inset-bottom)); } .ground { --from-left: calc(var(--left) + var(--map) + 12px); --from-right: calc(var(--axis) + 172px); } .wide { --from-left: calc(var(--left) + min(560px, 100dvh - var(--top) - var(--low)) + 12px); --from-right: var(--edge); }
-  .map { left: var(--left); top: var(--top); bottom: auto; width: var(--map); height: var(--map); transform-origin: 0 0; }
-  .map.big { width: min(560px, 100dvh - var(--top) - var(--low)); height: min(560px, 100dvh - var(--top) - var(--low)); } .map .close { width: 44px; height: 44px; }
-  .corner { top: var(--top); right: calc(var(--axis) - var(--round) / 2); } .weather { padding: 0 13px 0 9px; }
+  /* top: the speed on the left, the hint in the middle, the map on the right and the menu beside it */
+  .all { --from-left: var(--left); --from-right: calc(var(--axis) + 32px); } .ground { --from-right: calc(var(--edge) + var(--map) + 208px); } .ground:has(.speed) { --from-left: calc(var(--left) + 116px); } .all.wide { --from-left: var(--left); --from-right: calc(var(--edge) + min(560px, 100dvh - var(--top) - var(--low)) + 66px); }
+  .map { left: auto; right: var(--edge); top: var(--top); bottom: auto; width: var(--map); height: var(--map); transform-origin: 100% 0; }
+  /* Beside the microphone, which stays where it is. */
+  .map.big { right: calc(var(--edge) + 54px); width: min(560px, 100dvh - var(--top) - var(--low)); height: min(560px, 100dvh - var(--top) - var(--low)); } .map .close { width: 44px; height: 44px; }
+  .corner { top: var(--top); right: calc(var(--axis) - var(--round) / 2); } .ground .corner { right: calc(var(--edge) + var(--map) + 10px); } .weather { padding: 0 13px 0 9px; }
   /* In the middle of the screen while there is room for that, else in the middle of what is free. */
-  .hints { top: var(--top); left: 0; right: 0; grid-template-columns: minmax(var(--from-left), 1fr) auto minmax(var(--from-right), 1fr); } .hint { grid-column: 2; padding: 8px 16px; border-radius: 22px; line-height: 1.35; }
+  .hints { z-index: 1; top: var(--top); left: 0; right: 0; grid-template-columns: minmax(var(--from-left), 1fr) auto minmax(var(--from-right), 1fr); } .hint { grid-column: 2; padding: 8px 16px; border-radius: 22px; line-height: 1.35; }
   .hint button { min-height: 44px; margin: -12px -10px -12px 4px; padding: 0 10px; }
-  .name { top: calc(var(--top) + 62px); } .panels .name { visibility: hidden; }
+  .name { top: calc(var(--top) + 62px); } :is(.panels, .wide) .name { visibility: hidden; }
 
   /* lower left */
-  .stick { top: calc(var(--top) + var(--map) + 8px); bottom: 0; height: auto; width: 40vw; }
+  .stick { top: calc(var(--top) + 48px); bottom: 0; height: auto; width: 40vw; }
   .stick .base { left: calc(var(--left) + 10px); top: auto; bottom: calc(var(--low) + 6px); width: var(--ring); height: var(--ring); opacity: .82; animation: grow var(--soft) var(--out) backwards; } .stick .knob { width: 42%; height: 42%; margin: -21%; background: rgb(255 255 255 / .62); }
-  .quiet .stick:not(.held) .base { opacity: .5; transition-duration: .6s, .3s, .2s; }
+  .stick .ways { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .6; } .stick .knob { display: grid; place-items: center; color: #14181d; } .stick .knob svg { width: 64%; height: 64%; opacity: 0; transition: opacity .15s; }
+  /* Over the ring: who lets go here, or taps it, goes on running. */
+  .stick .sprint { position: absolute; left: calc(50% - 22px); bottom: calc(100% + 14px); width: 44px; height: 44px; transition: background .15s, color .15s, transform .15s var(--out); } .stick .sprint svg { width: 26px; height: 26px; }
+  .stick.over .sprint, .stick[data-locked] .sprint { background: var(--on); color: #14181d; } .stick.over .sprint { transform: scale(1.14); }
+  .stick.runs .knob, .stick[data-locked] .knob { background: var(--on); } .stick:is(.runs, [data-locked]) .knob svg { opacity: 1; } .stick.runs .base, .stick[data-locked] .base { border-color: var(--on); } .stick[data-locked] .knob { --y: calc(var(--ring) * -.27); }
+  .quiet .stick:not(.held, [data-locked]) .base { opacity: .5; transition-duration: .6s, .3s, .2s; }
 
-  /* lower right */
-  .thumbs { position: absolute; right: var(--edge); bottom: var(--low); display: grid; grid-template-columns: var(--thumb) var(--large); grid-template-rows: var(--thumb) var(--large); gap: 10px; place-items: center; pointer-events: none; }
-  .thumbs .round { width: var(--thumb); height: var(--thumb); } .thumbs .round svg { width: 26px; height: 26px; } .thumbs .large { grid-area: 2 / 2; width: var(--large); height: var(--large); } .thumbs .large svg { width: 30px; height: 30px; }
-  .talk { grid-area: 1 / 2; } .thumbs .ride { grid-area: 2 / 1; } .thumbs .horn { grid-area: 1 / 1; } .thumbs .down { transform: scale(.92); background: var(--glass-up); }
+  /* The buttons for the thumbs. Their box is the screen, and touches go through it. */
+  .thumbs { position: absolute; inset: 0; pointer-events: none; } .feet, .pedals, .wheel { position: absolute; bottom: var(--low); display: flex; align-items: flex-end; gap: 10px; } .feet, .wheel { right: var(--edge); } .pedals { left: var(--left); align-items: center; gap: 8px; } .pedals > div { display: grid; gap: 22px; }
+  /* The two arrows stand apart. The small ones are around them: lights and exit above, the horn at the edge. */
+  .wheel { display: grid; grid-template-columns: var(--arrow) 20px var(--arrow) 44px; gap: 8px; place-items: center; } .wheel > :is(.left, .lamps, .lift) { grid-column: 1; } .wheel > .ride { grid-area: 1 / 3; } .wheel > .lamps { grid-row: 1; } .wheel > .arrow { grid-row: 2; } .wheel > .right { grid-column: 3; } .wheel > .horn { grid-area: 2 / 4; }
+  .thumbs .round { width: var(--thumb); height: var(--thumb); } .thumbs .round svg { width: 27px; height: 27px; } .thumbs .large { width: var(--large); height: var(--large); } .thumbs .large svg { width: 38px; height: 38px; }
+  .thumbs .arrow { width: var(--arrow); height: var(--arrow); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .42), 0 1px 6px rgb(0 0 0 / .25); } .thumbs .arrow svg { width: 50%; height: 50%; } .down.arrow svg { transform: rotate(180deg); } .left.arrow svg { transform: rotate(-90deg); } .right.arrow svg { transform: rotate(90deg); }
+  .thumbs .held { transform: scale(.92); background: rgb(255 255 255 / .3); } .thumbs [aria-pressed='true']:is(.lie, .lamps) { background: var(--on); color: #14181d; }
+  /* Small signs: the microphone under the map, and what one needs now and then while driving. The place around each is as large as a fingertip. */
+  .talk { position: absolute; right: var(--edge); top: calc(var(--top) + var(--map) + 8px); } .thumbs :is(.mic, .tiny) { width: 44px; height: 44px; padding: 5px; background-clip: content-box !important; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; } .thumbs :is(.mic, .tiny) svg { width: 19px; height: 19px; } .talk .mic .ring { inset: 2px; }
   .controls { right: calc(var(--axis) - 28px); bottom: var(--low); gap: 12px; } .controls .locate { width: 56px; height: 56px; } .controls .locate svg:not(.ring) { width: 26px; height: 26px; }
-  /* Under the map, for in the middle it would stand on the jeep. */
-  .speed { left: calc(var(--left) + var(--map) / 2); top: calc(var(--top) + var(--map) + 10px); bottom: auto; padding: 3px 13px; } .speed b { font-size: 19px; }
-  /* Sideways with all the bars of Chrome a page is only 268 points high: there the joystick is right under the map, and the speed goes beside it. */
-  @media (max-height: 320px) { .speed { left: calc(var(--left) + var(--map) + 10px); top: calc(var(--top) + 6px); translate: none; transform: none; } .ground:has(.speed):not(.wide) { --from-left: calc(var(--left) + var(--map) + 116px); } }
+  /* Upper left, for in the middle it would stand on the jeep. */
+  .speed { left: var(--left); top: var(--top); bottom: auto; transform: none; padding: 3px 13px; } .speed b { font-size: 19px; }
   .making { bottom: var(--low); gap: 2px; } .making button { min-width: 96px; min-height: 44px; padding: 0 20px; font-size: var(--text); }
 
   /* A panel stands beside the buttons on the outside, so that one can still talk and stop. What would lie under it goes away for so long. */
   .panel { top: 0; right: calc(var(--round) / 2 + var(--large) / 2 + 10px); width: min(330px, 100vw - var(--left) - var(--edge) - var(--ring) - var(--large) - 40px); max-height: min(520px, 100dvh - var(--top) - var(--low)); padding: 8px; background: rgb(20 24 29 / 0.93); transform-origin: calc(100% + 42px) 22px; touch-action: pan-y; }
   .panel.menus { width: min(376px, 100vw - var(--left) - var(--edge) - var(--ring) - var(--large) - 40px); } .rows { display: grid; grid-template-columns: 1fr 1fr; } .rows .row { padding: 6px 8px; gap: 10px; } .rows .row > span { min-width: 0; }
-  .corner > :not(.panel, .menu), .thumbs > :not(.talk, .large), .compass { transition: opacity var(--short), visibility var(--short), transform var(--press) ease-out; }
-  .corner.open > :not(.panel, .menu), .panels .thumbs > :not(.talk, .large), .panels .compass, .wide .corner, .wide .speed, .wide .thumbs > :not(.talk) { opacity: 0 !important; visibility: hidden; }
+  /* On the ground it stands beside the map and the menu, and leaves the left thumb its place. The arrows to the sides lie under it, so they go for so long: one can still drive on, and brake. */
+  .ground .panel { --room: calc(100vw - var(--left) - var(--edge) - var(--ring) - var(--map) - 84px); right: calc(var(--round) + 10px); width: min(330px, var(--room)); } .ground .panel.menus { width: min(376px, var(--room)); } .rows .row > span { white-space: normal; line-height: 1.25; }
+  .corner > :not(.panel, .menu), .feet > :not(.large), .wheel > *, .compass { transition: opacity var(--short), visibility var(--short), transform var(--press) ease-out; }
+  .corner.open > :not(.panel, .menu), .panels .feet > :not(.large), .panels .wheel > *, .panels .compass, .wide .corner, .wide .speed { opacity: 0 !important; visibility: hidden; }
   .panel .hints { position: static; display: block; } .panel .hint { max-width: none; margin-bottom: 8px; border-radius: 12px; background: rgb(255 255 255 / .1); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .panel h2 { position: sticky; top: -8px; z-index: 1; min-height: 46px; margin: -8px -8px 2px; padding: 2px 16px 0; background: rgb(20 24 29); } .panel h2 button { width: 44px; height: 44px; margin: 0 2px 0 -12px; }
   /* Its lower edge is soft, so that one sees that there is more. */
@@ -51,8 +62,6 @@
   .row:hover:not(:active), .bin:hover:not(:active), .panel h2 button:hover:not(:active) { background: none; } .row:active { background: rgb(255 255 255 / .1); } .row:hover svg { transform: none; }
   .choice span { height: 44px; } .slide { padding-bottom: 2px; } .slide input { height: 44px; margin-top: 0; touch-action: none; }
 
-  /* The links stand in the menu, under "Credits": here the thumb would only open them by mistake. */
-  .credits { display: block; font-size: clamp(8.5px, 1.22vw, 9.5px); padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); } .credits span + span { margin-left: 10px; } .all .credits a { pointer-events: none; text-decoration: none; } /* Mapbox wants links that work right there. */ .all .credits .mapbox a { pointer-events: auto; text-decoration: underline; }
   .links { display: flex; flex-wrap: wrap; gap: 0 20px; } .links a { display: grid; align-items: center; min-width: 44px; min-height: 44px; color: var(--ink); }
 }
 

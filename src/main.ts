@@ -123,7 +123,7 @@ function start(): void {
   act.zoom = (by) => { earth?.zoom(by); visit?.zoom(by) }
   act.jeep = () => visit?.jeep()
   act.ride = () => visit?.ride()
-  act.jump = () => visit?.jump(); act.brake = (on) => visit?.brake(on); act.horn = () => visit?.horn(); act.lamps = () => visit?.lamps(); act.lift = () => visit?.lift()
+  act.jump = () => visit?.jump(); act.lie = (on) => visit?.lie(on); act.brake = (on) => visit?.brake(on); act.horn = () => visit?.horn(); act.lamps = () => visit?.lamps(); act.lift = () => visit?.lift()
   act.asset = (id, put) => void (async () => {
     const a = (await own.all()).find((o) => o.id === id); if (!a) return void showOwn()
     if (!put) { await own.place(id, null); await showOwn(); return say(`${a.name} is taken away.`, { stays: 3 }) }

@@ -39,7 +39,16 @@ export function Weather({ symbol }: { symbol: string }) {
   return <Svg><g transform={wet ? 'translate(0 -3)' : undefined}><path className="drift" d={cloud} /></g>{wet && <g className="drops"><path d="m9 17-1 3M13 17l-1 3M17 17l-1 3" /></g>}{symbol === 'storm' && <path className="bolt" d="m12.5 13-2 3.5h3l-2 3.5" />}</Svg>
 }
 /* For the thumbs */
-export const Jump = () => <Svg><path d="M12 15.500V5M7.500 9.300 12 4.800l4.500 4.500M6.500 19.500h11" /></Svg>
+/** People, drawn stronger than the other signs: one sees them from the corner of the eye. */
+const Body = ({ head: [x, y], children, ground }: { head: [number, number]; children: string; ground?: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx={x} cy={y} r="2.3" fill="currentColor" stroke="none" /><path d={children} />{ground && <path d={ground} strokeWidth="1.4" opacity=".7" />}</svg>
+export const Jump = () => <Body head={[12.4, 4.6]} ground="M6.500 21.600h3M12 21.600h5.500">{'M12 8.800 11.400 13l4 1.400-1 3.800M11.400 13l-3.200 2.200-3.400-1M12 8.800l4 .2 2.800-3.600M12 8.800 8 8.600 5.400 5.600'}</Body>
+export const Run = () => <Body head={[15.2, 4.2]}>{'M13.400 8.200 10.800 13.200l3.800 2.400-1 5M10.800 13.200 8.800 17.200l-5 .2M13.400 8.200l3.200 3.200 3.200-1M13.400 8.200 9 8.200 6.800 11.400'}</Body>
+export const Lie = () => <Body head={[19, 9.8]} ground="M2.500 20.400h19">{'M15.600 12.400 9 15l-6.400 1.600M15.600 12.400l.6 4.400h4M9 15l-2.400-2.200-3 .6'}</Body>
+export const Stand = () => <Body head={[12, 4.2]} ground="M6.500 22h11">{'M12 8.400v5.200L9.800 19.400M12 13.600l2.200 5.800M12 8.600 8.600 12.600M12 8.600l3.400 4'}</Body>
+/** Points up. phone.css turns it. */
+export const Arrow = () => <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.400 20 11.600h-4.400V20H8.400v-8.400H4z" /></svg>
+/** The four ways of the joystick. */
+export const Ways = () => <svg className="ways" viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m45 11 5-4 5 4M45 89l5 4 5-4M11 45l-4 5 4 5M89 45l4 5-4 5" /></svg>
 /** As on the dashboard of a car. */
 export const Brake = () => <Svg><circle cx="12" cy="12" r="5.600" /><path d="M4.900 6.600a9 9 0 0 0 0 10.800M19.100 6.600a9 9 0 0 1 0 10.800M12 9.200v3.400M12 14.900v.1" /></Svg>
 export const Horn = () => <Svg><path d="M4 10.200h3.600L15 6v12l-7.400-4.200H4zM18 9.200c1.400 1.700 1.400 3.900 0 5.600" /></Svg>

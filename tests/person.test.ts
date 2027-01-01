@@ -63,6 +63,12 @@ test('jumps half a metre and comes down again', () => {
   expect(high).toBeGreaterThan(0.4); expect(high).toBeLessThan(0.6); expect(walker.grounded).toBe(true); expect(Math.abs(walker.at.y - y)).toBeLessThan(0.01)
 })
 
+test('who lies crawls slowly, also when told to run, and does not jump', () => {
+  const { ground, physics, walker } = fields; walker.stand(ground.start.x, ground.start.z); walker.lies = true; const a = { ...walker.at }; let high = 0
+  run(physics, walker, { ...go(0, true), jump: true }, 5, (off) => { high = Math.max(high, off) }); walker.lies = false
+  const far = Math.hypot(walker.at.x - a.x, walker.at.z - a.z); expect(far).toBeGreaterThan(2); expect(far).toBeLessThan(3.3); expect(high).toBeLessThan(0.1)
+})
+
 test('when the zero point moves, everything moves with it', () => {
   const { ground, physics, walker } = fields, side = ground.frame.side; walker.stand(ground.start.x, ground.start.z)
   ground.move(-side, side); walker.at.x -= side; walker.at.z += side

@@ -16,6 +16,8 @@ export interface Moves {
   /** The direction in which the visitor looks, for the head. */
   look: number
   deep: number
+  /** On the belly, leaning on the elbows. */
+  lies?: boolean
   /** Height of what one stands on. */
   floor: (x: number, z: number) => number
 }
@@ -41,13 +43,13 @@ export function createFigure(body_?: Body) {
   const ready = !worker ? body_!.ready.then(() => { mesh.visible = !gone }) : new Promise<void>((done) => { worker.onmessage = ({ data }: MessageEvent<Shape>) => { worker.terminate(); if (!gone) { for (const [name, each] of [['position', 3], ['normal', 3], ['color', 3], ['skinIndex', 4], ['skinWeight', 4]] as const) geometry.setAttribute(name, new BufferAttribute(data[name], each)); geometry.setIndex(new BufferAttribute(data.index, 1)); mesh.visible = true } done() } })
 
   const feet: Foot[] = ([-1, 1] as const).map((side) => ({ side, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, lift: 0, fx: 0, fy: 0, fz: 0, fyaw: 0, fpitch: 0, down: true, step: 1, hit: false }))
-  let phase = 0, moving = false, active = 0, run = 0, time = 0, body = 0, lower = 0, dip = 0, dipping = 0, was = true, yaw = 0, turning = 0, glance = 0, glanceTo = 0, glanceAt = 4, air = 0, lean = 0, bank = 0
+  let phase = 0, moving = false, active = 0, run = 0, time = 0, body = 0, lower = 0, dip = 0, dipping = 0, was = true, yaw = 0, turning = 0, glance = 0, glanceTo = 0, glanceAt = 4, air = 0, lean = 0, bank = 0, low = 0, crawl = 0, crawls = 0
   const q = new Quaternion(), qp = new Quaternion(), qa = new Quaternion(), qb = new Quaternion(), e = new Euler(), m = new Matrix4(), v = new Vector3(), hip = new Vector3(), ankle = new Vector3(), knee = new Vector3(), right = new Vector3(), upv = new Vector3(), back = new Vector3(), dir = new Vector3()
   const set = (name: string, x: number, y: number, z: number) => by[name].quaternion.setFromEuler(e.set(x, y, z, 'YXZ'))
   /** Where the feet belong when standing. */
   const home = (f: Foot, o: Moves) => { const c = Math.cos(o.heading), s = Math.sin(o.heading), a = f.side * 0.098, b = f.side * 0.018; return { x: o.place.x + c * a + s * b, z: o.place.z + s * a - c * b, yaw: o.heading + f.side * 0.13 } }
   /** Puts both feet under the body at once. */
-  function reset(o: Moves): void { for (const f of feet) { const h = home(f, o); Object.assign(f, { ...h, y: o.floor(h.x, h.z), pitch: 0, lift: 0, down: true, step: 1 }) } body = o.place.y; yaw = o.heading; moving = false; active = 0; dip = dipping = 0 }
+  function reset(o: Moves): void { for (const f of feet) { const h = home(f, o); Object.assign(f, { ...h, y: o.floor(h.x, h.z), pitch: 0, lift: 0, down: true, step: 1 }) } body = o.place.y; yaw = o.heading; moving = false; active = 0; dip = dipping = 0; low = o.lies ? 1 : 0 }
   const lift = (f: Foot) => { f.down = false; f.fx = f.x; f.fy = f.y + f.lift; f.fz = f.z; f.fyaw = f.yaw; f.fpitch = f.pitch }
 
   function walk(o: Moves, dt: number, speed: number): void {
@@ -94,6 +96,22 @@ export function createFigure(body_?: Body) {
   function ankleOf(f: Foot, pitch: number, out: Vector3): Vector3 {
     const arm = pitch > 0 ? BALL : -HEEL, c = Math.cos(pitch), s = Math.sin(pitch), far = arm - arm * c + ANKLE * s, high = arm * s + ANKLE * c
     return out.set(f.x + Math.sin(f.yaw) * far, f.y + f.lift + high, f.z - Math.cos(f.yaw) * far)
+  }
+
+  /** Bends a joint from where it is now towards lying, and a little more on the way there: nobody falls over like a board. */
+  const bend = (name: string, x: number, y: number, z: number, between = 0) => { const b = by[name].quaternion; b.slerp(qa.setFromEuler(e.set(x, y, z, 'YXZ')), soft(0, 1, low)); if (between) b.multiply(qb.setFromEuler(e.set(between * Math.sin(Math.PI * soft(0, 1, low)), 0, 0))) }
+  /** On the belly: the chest stands on the elbows, the legs lie behind. Arms and legs take turns while one crawls. */
+  function lie(o: Moves, dt: number, speed: number): void {
+    const k = soft(0, 1, low), s = Math.sin(o.heading), c = Math.cos(o.heading), hill = (x: number, z: number) => clamp((o.floor(o.place.x + x * 0.6, o.place.z + z * 0.6) - o.floor(o.place.x - x * 0.6, o.place.z - z * 0.6)) / 1.2, -1, 1)
+    crawl = (crawl + (speed * dt) / 0.75) % 1; crawls += (soft(0.05, 0.35, speed) - crawls) * (1 - Math.exp(-dt * 6)); const way = Math.sin(crawl * TAU) * crawls
+    by.hips.position.lerp(v.set(0, 0.165, 0.05), k)
+    q.setFromEuler(e.set(Math.atan(hill(s, -c)), 0, Math.atan(hill(c, s)), 'YXZ')).multiply(qa.setFromEuler(e.set(-Math.PI / 2, 0, way * 0.1, 'YXZ'))); by.hips.quaternion.slerp(q, k)
+    bend('spine', 0.24, 0, way * -0.08); bend('chest', 0.28, 0, way * -0.08); bend('neck', 0.36, -glance * 0.35, 0); bend('head', 0.34, -glance * 0.5, 0)
+    for (const side of [-1, 1] as const) {
+      const n = side < 0 ? 'L' : 'R', reach = way * side, pull = Math.max(-reach, 0)
+      bend(`arm${n}`, 1.48 + reach * 0.32, 0, side * 0.1); bend(`fore${n}`, 1.08 - reach * 0.2, side * 0.35, 0); bend(`hand${n}`, 0, 0, 0)
+      bend(`thigh${n}`, 0.08, 0, side * (0.14 + pull * 0.6), 0.9); bend(`shin${n}`, 0, 0, side * -pull * 0.85, -1.6); bend(`foot${n}`, -1.2, 0, 0); bend(`toes${n}`, 0, 0, 0)
+    }
   }
 
   function update(o: Moves, dt: number): void {
@@ -172,11 +190,14 @@ export function createFigure(body_?: Body) {
       q.setFromEuler(e.set(-pitch + Math.atan(flat) * (1 - air), foot, 0, 'YXZ')); by[`foot${n}`].quaternion.copy(qb.invert().multiply(q))
       by[`toes${n}`].quaternion.setFromEuler(e.set(clamp(pitch, 0, 0.95) * (f.down ? 1 : 0.35), 0, 0))
     }
+    low = clamp(low + (o.lies ? dt : -dt) / 0.7); if (low > 0) { lie(o, dt, speed); if (low > 0.3) for (const f of feet) f.hit = false }
   }
   return {
     group, mesh, feet, update, reset, ready,
     /** Height of the eyes over the ground, with the movement of the hips. */
-    eyes: () => 1.625 + (by.hips.position.y - 0.95) * 0.8,
+    eyes: () => mix(1.625 + (by.hips.position.y - 0.95) * 0.8, 0.46, soft(0, 1, low)),
+    /** 0 standing .. 1 lying on the ground. */
+    low: () => soft(0, 1, low),
     /** Seen or not: the shadow stays, for through one's own eyes one still sees that. */
     show(on: boolean) { material.colorWrite = material.depthWrite = on },
     shift(x: number, z: number) { for (const f of feet) { f.x += x; f.z += z; f.fx += x; f.fz += z } },

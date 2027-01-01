@@ -222,7 +222,7 @@ TOGETHER
     {"said":ID,"text":TEXT,"end":true/false}   only to those who have the speaker in their list
     PERSON is {"id","name","parked","colour","friend"}. ID is a number from 0 to 255 that only this page uses for them, and only until "gone". "colour", 0 to 7, belongs to the person: everybody sees the same one (src/together/bodies.ts). "friend": in the same room.
   Where one is: 28 bytes, little-endian, from the page at most 10 times a second, and once a second from somebody who stands.
-    0  u8   1 walks, 2 jeep, 3 bicycle, 4 motorbike, 0 on the way down to x, y; +8 on the ground, +16 lamps, +32 brakes, +64 nobody looks at the page. What is larger than 4 is left out by the server
+    0  u8   1 walks, 2 jeep, 3 bicycle, 4 motorbike, 0 on the way down to x, y; +8 on the ground, +16 lamps, +32 brakes, +64 nobody looks at the page, +128 lies on the belly. What is larger than 4 is left out by the server
     1  u8   depth in water, cm        2  i16  heading, 32768 = half a turn, 0 = north, clockwise
     4  u32  x, 8 u32 y                on the map tiles of zoom 15, times 131072 (about 1 cm). Not metres near zero: those are different for everybody
     12 i32  height over the sea, cm   16 i16  speed to the east, 18 i16 to the south, cm/s      20 i16  where the eyes look, like the heading

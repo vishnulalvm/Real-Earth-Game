@@ -5,7 +5,7 @@
   --glass: rgb(18 22 27 / 0.72); --glass-up: rgb(34 40 47 / 0.86); --line: rgb(255 255 255 / 0.12);
   --ink: #f3f5f7; --ink-2: #b6bec7; --here: #4c9bff;
   --small: 12px; --text: 14px; --round: 44px; --gap: 10px;
-  --edge: max(14px, env(safe-area-inset-right)); /* Above the credits, however many lines they need: the page measures them. */ --low: max(34px + env(safe-area-inset-bottom), var(--credits, 0px) - 5px);
+  --edge: max(14px, env(safe-area-inset-right)); --low: calc(34px + env(safe-area-inset-bottom));
   color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; }
@@ -82,23 +82,13 @@ fieldset { border: 0; padding: 4px 10px 12px; } .choice { display: flex; margin-
 .slide { display: block; padding: 6px 10px 12px; font-size: var(--small); color: var(--ink-2); } .slide input { width: 100%; margin-top: 10px; accent-color: #fff; display: block; } .switch { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 10px; cursor: pointer; } .switch input { appearance: none; width: 40px; height: 24px; border-radius: 12px; background: rgb(255 255 255 / 0.18); position: relative; cursor: pointer; transition: background var(--short); } .switch input::after { content: ''; position: absolute; inset: 3px auto auto 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform var(--short) var(--out); } .switch input:checked { background: var(--here); } .switch input:checked::after { transform: translateX(16px); }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; padding: 4px 10px 12px; } dt { color: var(--ink-2); } dd { font-variant-numeric: tabular-nums; } .note { padding: 4px 10px 12px; color: var(--ink-2); } .panel ul { list-style: none; padding: 0 10px 10px; display: grid; gap: 10px; font-size: var(--small); color: var(--ink-2); }
 
-/* For seven seconds on the Earth and after each landing, then only in the menu. */
-.credits { position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 14px calc(5px + env(safe-area-inset-bottom)); font-size: 10.5px; line-height: 1.35; color: rgb(255 255 255 / 0.72); text-shadow: 0 0 4px rgb(0 0 0 / 0.9), 0 0 2px rgb(0 0 0 / 0.8); display: flex; flex-wrap: wrap; gap: 0 14px; animation: fade 1.2s 0.6s backwards; }
-/* Mapbox wants its sign with its pictures, and its words in the lower right corner. */
-.credits .mapbox { float: right; margin-left: auto; white-space: nowrap; } .credits .mapbox img { width: 65px; height: 17px; margin: -2px 6px -1px 0; vertical-align: middle; } #sharp-note { margin-top: -6px; font-size: var(--small); }
-/* The words of Mapbox need a line more where there is little room: all that stands above them moves up. In a window --credits does that, on a phone this. */
-@media (max-width: 359px) { .credits .mapbox { font-size: 8.5px; } } @media (pointer: coarse) { .ground:has(.mapbox) { --low: calc(52px + env(safe-area-inset-bottom)); } }
-/* The makers of all this are named when the Earth comes and after each landing. Then the picture is free, and they stand in the menu under "Credits". Two names for the same thing, so that it begins anew after a landing. Its room stays, so no button moves. */
-@keyframes told { to { opacity: 0; visibility: hidden; } } @keyframes told-again { to { opacity: 0; visibility: hidden; } }
-.credits > span:not(.mapbox) { animation: told 0.8s 7s forwards; } .ground .credits > span:not(.mapbox) { animation-name: told-again; } .calm .credits > span:not(.mapbox) { animation-delay: 7s !important; }
-/* Seven seconds of being seen: they do not run before the Earth is there, nor behind the name box and the page that asks to turn the phone. */
-html:not([data-ready]) .credits > span:not(.mapbox), .all[inert] .credits > span:not(.mapbox) { animation-play-state: paused; }
-/* untouched for a while: everything but the credits steps back */
+#sharp-note { margin-top: -6px; font-size: var(--small); }
+/* untouched for a while: everything steps back */
 :where(.controls, .thumbs) > * { transition: opacity 0.6s, background var(--short), transform var(--press) ease-out; } .corner, .hints { transition: opacity 0.6s; } .map { transition: opacity 0.6s, width var(--soft) var(--out), height var(--soft) var(--out); } .quiet :is(.controls, .thumbs) > :not(.talk.on), .quiet .corner, .quiet .map { opacity: 0.34; } .quiet :is(.controls, .thumbs) > :focus-within, .quiet :is(.controls, .thumbs) > :focus-visible, .quiet :is(.corner, .map):focus-within { opacity: 1; }
 
-@media (max-width: 560px) { .credits { font-size: 9px; gap: 0 9px; padding-inline: 10px; } :root { --low: max(58px + env(safe-area-inset-bottom), var(--credits, 0px) - 5px); --round: 48px; } .map { width: 112px; height: 112px; } .controls { flex-direction: column-reverse; align-items: center; } .pair { flex-direction: column-reverse; } .panel { width: min(300px, calc(100vw - 28px)); } .hints { left: 14px; right: 120px; justify-items: start; } .hint { border-radius: 18px; text-align: left; } }
+@media (max-width: 560px) { :root { --round: 48px; } .map { width: 112px; height: 112px; } .controls { flex-direction: column-reverse; align-items: center; } .pair { flex-direction: column-reverse; } .panel { width: min(300px, calc(100vw - 28px)); } .hints { left: 14px; right: 120px; justify-items: start; } .hint { border-radius: 18px; text-align: left; } }
 /* Before the first flight: the name. Everything else steps back. */
-:where(.all > *) { transition: opacity var(--soft); } .asking > :not(.credits) { opacity: 0; }
+:where(.all > *) { transition: opacity var(--soft); } .asking > * { opacity: 0; }
 .asks { position: fixed; inset: 0; z-index: 5; touch-action: none; background: linear-gradient(rgb(0 0 0 / .5), rgb(0 0 0 / .12)); animation: fade var(--soft); }
 .ask { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 0; right: 0; margin-inline: auto; width: min(440px, calc(100vw - 2 * var(--edge))); display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 10px; border-radius: 20px; background: rgb(20 24 29 / 0.9); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); box-shadow: 0 8px 32px rgb(0 0 0 / 0.35), inset 0 0 0 1px var(--line); animation: drop var(--soft) var(--out); }
 .ask label { position: relative; height: 52px; border-radius: 12px; background: rgb(0 0 0 / 0.3); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow var(--short); } .ask label:focus-within { box-shadow: inset 0 0 0 1.5px var(--here); } .ask label span { position: absolute; left: 14px; top: 7px; font-size: var(--small); line-height: 1.2; color: var(--ink-2); pointer-events: none; }

@@ -40,12 +40,13 @@ export function createCamera(camera: PerspectiveCamera, ground: Ground, physics:
     /** The way to go: walking to the side turns the view slowly along, so that keys alone are enough. */
     follow(rad: number, dt: number) { if (rest > 1.2 && view === 'behind' && face === null) { const d = turn(rad - wantYaw); if (Math.abs(d) < 2.4) wantYaw += d * (1 - Math.exp(-dt * 0.55)) } },
     shift(x: number, z: number) { pivot.x += x; pivot.z += z },
-    update(place: Vector3, eyes: number, dt: number) {
+    /** `low`: 0 standing .. 1 lying on the ground. */
+    update(place: Vector3, eyes: number, dt: number, low = 0) {
       const ease = (k: number) => 1 - Math.exp(-dt * k); rest += dt
       if (face !== null) { const d = turn(face - wantYaw); wantYaw += d * ease(5); if (Math.abs(d) < 0.003) face = null }
       if (view === 'above' && rest > REST && !calm) wantYaw += CIRCLE * dt * Math.min((rest - REST) / 2, 1)
       yaw += (wantYaw - yaw) * ease(28); pitch[view] += (wantPitch[view] - pitch[view]) * ease(28); far[view] += (wantFar[view] - far[view]) * ease(7)
-      const goal: Rig = { yaw, pitch: pitch[view], far: far[view], high: view === 'behind' ? 1.42 : view === 'eyes' ? eyes : 1 }
+      const goal: Rig = { yaw, pitch: pitch[view], far: far[view], high: view === 'behind' ? mix(1.42, 0.62, low) : view === 'eyes' ? eyes : 1 }
       if (from && t < 1) {
         t = long > 0 ? Math.min(t + dt / long, 1) : 1; const k = glide(t), d0 = from.far + 1, d1 = goal.far + 1
         // The distance shrinks by the same share in each moment, so that coming down from high feels even.

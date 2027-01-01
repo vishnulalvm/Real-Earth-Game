@@ -73,7 +73,7 @@ export function createOthers({ scene, look, ground, physics, calm, people, level
       const w = walkOf(f.colour, b), floor = care ? (x: number, z: number) => { const y = physics.under(x, p.y + 0.6, z)?.y; return y !== undefined && Math.abs(y - p.y) < 0.8 ? y : p.y } : () => p.y
       // The land can be a little higher or lower here than there, when one of the two has a newer piece of it.
       if (care && s!.grounded) p.y = floor(p.x, p.z)
-      const moves = { place: p, heading: s!.heading, vx: s!.vx, vz: s!.vz, grounded: s!.grounded, up: 0, look: s!.look, deep: s!.deep, floor }
+      const moves = { place: p, heading: s!.heading, vx: s!.vx, vz: s!.vz, grounded: s!.grounded, up: 0, look: s!.look, deep: s!.deep, lies: s!.lies, floor }
       if (b.jumps !== s!.jumps || !w.thing.visible) w.figure.reset(moves); w.figure.update(moves, dt); shade(w.thing, far < SHADOW)
     }
     if (here) b.jumps = s.jumps
@@ -103,7 +103,7 @@ export function createOthers({ scene, look, ground, physics, calm, people, level
     if (old(b.walk)) freeWalk(b); if (old(b.jeep)) freeJeep(b); if (old(b.bike)) freeBike(b)
 
     const t = b.tag.sprite; t.visible = here && far < (f.friend ? FRIEND : NAMED) && far > 1.2
-    if (t.visible) { b.tag.write(`${nameFor(f)}${s!.away ? ' (away)' : ''}`, colourOf(f.colour)); t.position.set(p.x, p.y + (drives ? 2.15 : 1.98), p.z); t.material.opacity = s!.away ? 0.5 : far < 40 ? 0.95 : 0.65; b.tag.size(TAG * (far < 60 ? 1 : 0.85) * point) }
+    if (t.visible) { b.tag.write(`${nameFor(f)}${s!.away ? ' (away)' : ''}`, colourOf(f.colour)); t.position.set(p.x, p.y + (drives ? 2.15 : s!.lies ? 0.95 : 1.98), p.z); t.material.opacity = s!.away ? 0.5 : far < 40 ? 0.95 : 0.65; b.tag.size(TAG * (far < 60 ? 1 : 0.85) * point) }
     return here ? { id: f.id, x: p.x, y: p.y, z: p.z, heading: s.heading, colour: colourOf(f.colour) } : null
   }
   interface Said { bubble: Bubble; head: Vector3; /** Points between the head and the words: the name stands there. */ over: number; far: number }

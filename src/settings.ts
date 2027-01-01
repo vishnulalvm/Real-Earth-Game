@@ -29,5 +29,5 @@ export const SETTINGS = {
     grow: 0.8,
     melt: 1.5,
   },
-  walk: { slow: 1.5, fast: 5, steepest: 45, physics: 150 },
+  walk: { crawl: 0.6, slow: 1.5, fast: 5, steepest: 45, physics: 150 },
 }

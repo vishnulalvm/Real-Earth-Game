@@ -16,6 +16,8 @@ export interface Where {
   /** How deep one stands in water, in metres. */
   deep: number
   grounded: boolean; lights: boolean; brakes: boolean
+  /** On the belly. */
+  lies: boolean
   /** The page is there, but nobody looks at it. */
   away: boolean
   /** Milliseconds by the clock of who sends, from 0 to 65535 and around again. */
@@ -28,7 +30,7 @@ const short = (v: number) => clamp(Math.round(v), -32768, 32767), tiny = (v: num
 
 export function write(w: Where): Uint8Array<ArrayBuffer> {
   const b = new Uint8Array(SIZE), v = new DataView(b.buffer)
-  v.setUint8(0, WHATS.indexOf(w.what) | (w.grounded ? 8 : 0) | (w.lights ? 16 : 0) | (w.brakes ? 32 : 0) | (w.away ? 64 : 0)); v.setUint8(1, clamp(Math.round(w.deep * 100), 0, 255))
+  v.setUint8(0, WHATS.indexOf(w.what) | (w.grounded ? 8 : 0) | (w.lights ? 16 : 0) | (w.brakes ? 32 : 0) | (w.away ? 64 : 0) | (w.lies ? 128 : 0)); v.setUint8(1, clamp(Math.round(w.deep * 100), 0, 255))
   v.setInt16(2, short(round(w.heading) * TURN), true); v.setUint32(4, clamp(Math.round(w.x * FINE), 0, 2 ** 32 - 1), true); v.setUint32(8, clamp(Math.round(w.y * FINE), 0, 2 ** 32 - 1), true); v.setInt32(12, clamp(Math.round(w.high * 100), -2e6, 2e6), true)
   v.setInt16(16, short(w.vx * 100), true); v.setInt16(18, short(w.vz * 100), true); v.setInt16(20, short(round(w.look) * TURN), true)
   v.setInt8(22, tiny(w.pitch * STEEP)); v.setInt8(23, tiny(w.roll * STEEP)); v.setInt8(24, tiny(w.bar * STEEP)); v.setUint16(26, w.time & 65535, true); return b
@@ -38,7 +40,7 @@ export function read(v: DataView, at = 0): Where | null {
   if (at < 0 || at + SIZE > v.byteLength) return null
   const first = v.getUint8(at), what = WHATS[first & 7]; if (!what) return null
   return {
-    what, grounded: !!(first & 8), lights: !!(first & 16), brakes: !!(first & 32), away: !!(first & 64), deep: v.getUint8(at + 1) / 100, heading: v.getInt16(at + 2, true) / TURN, x: v.getUint32(at + 4, true) / FINE, y: v.getUint32(at + 8, true) / FINE, high: clamp(v.getInt32(at + 12, true) / 100, -12000, 20000),
+    what, grounded: !!(first & 8), lights: !!(first & 16), brakes: !!(first & 32), away: !!(first & 64), lies: !!(first & 128), deep: v.getUint8(at + 1) / 100, heading: v.getInt16(at + 2, true) / TURN, x: v.getUint32(at + 4, true) / FINE, y: v.getUint32(at + 8, true) / FINE, high: clamp(v.getInt32(at + 12, true) / 100, -12000, 20000),
     vx: v.getInt16(at + 16, true) / 100, vz: v.getInt16(at + 18, true) / 100, look: v.getInt16(at + 20, true) / TURN, pitch: v.getInt8(at + 22) / STEEP, roll: v.getInt8(at + 23) / STEEP, bar: v.getInt8(at + 24) / STEEP, time: v.getUint16(at + 26, true),
   }
 }

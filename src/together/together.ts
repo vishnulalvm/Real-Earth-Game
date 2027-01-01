@@ -36,8 +36,8 @@ export function createTogether({ url, on, clock = () => performance.now(), begin
   const all = new Map<number, Friend>(); let line: Talk | null = null, room: string | null = null, full = false, state: State | null = null, colour: number | null = null, card: Card = { name: '', parked: null }, sent = -Infinity, before: Here | null = null, know = () => {}
   const friend = (p: Someone): Friend => ({ ...p, track: createTrack(), said: null })
   const send = (w: Here, now: number, away: boolean) => { sent = now; line?.where(write({ ...w, away, time: Math.round(now) & 65535 })) }
-  const coming = (at: At): Here => ({ what: 'nowhere', ...at, heading: 0, look: 0, vx: 0, vz: 0, pitch: 0, roll: 0, bar: 0, deep: 0, grounded: true, lights: false, brakes: false })
-  const same = (a: Here | null, b: Here) => !!a && a.what === b.what && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 1e-5 && Math.abs(a.high - b.high) < 0.02 && Math.abs(a.heading - b.heading) + Math.abs(a.look - b.look) + Math.abs(a.bar - b.bar) < 0.03 && Math.abs(a.vx) + Math.abs(a.vz) + Math.abs(b.vx) + Math.abs(b.vz) < 0.05 && a.lights === b.lights && a.brakes === b.brakes && a.grounded === b.grounded
+  const coming = (at: At): Here => ({ what: 'nowhere', ...at, heading: 0, look: 0, vx: 0, vz: 0, pitch: 0, roll: 0, bar: 0, deep: 0, grounded: true, lights: false, brakes: false, lies: false })
+  const same = (a: Here | null, b: Here) => !!a && a.what === b.what && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 1e-5 && Math.abs(a.high - b.high) < 0.02 && Math.abs(a.heading - b.heading) + Math.abs(a.look - b.look) + Math.abs(a.bar - b.bar) < 0.03 && Math.abs(a.vx) + Math.abs(a.vz) + Math.abs(b.vx) + Math.abs(b.vz) < 0.05 && a.lights === b.lights && a.brakes === b.brakes && a.grounded === b.grounded && a.lies === b.lies
   // Nobody draws a page that is hidden, so it says once that nobody looks at it.
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!line || !before) return; if (document.hidden) send({ ...before, vx: 0, vz: 0 }, clock(), true); else sent = -Infinity })
 

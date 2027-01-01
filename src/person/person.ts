@@ -23,6 +23,8 @@ export interface Person {
   readonly walker: Walker
   /** `hit` is true in the one frame in which a foot comes down. For the sound of the steps. */
   readonly feet: readonly { hit: boolean }[]
+  /** One lies on the belly. It ends by itself in water, in the air, with a jump, and when one goes somewhere else. */
+  lies: boolean
   /** False while menus or the jeep have the controls. The person then only breathes. */
   enabled: boolean
   /** False: the figure is not there, does not move, and leaves the camera to somebody else. When it comes back, the camera flies to it from where it is. */
@@ -49,7 +51,8 @@ export function createPerson({ scene, camera, ground, look, dom, calm, physics }
   // From high above a person is smaller than a point of the screen: a blue ring says "you are here", always equally large on the screen.
   const here = new Mesh(new RingGeometry(0.62, 1, 40).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#4c9bf5', transparent: true, depthTest: false, depthWrite: false, fog: false })); here.renderOrder = 9; here.visible = false; scene.add(here)
   const active = () => enabled && visible && !landing
-  const SENSE = 0.0024
+  /** Metres of water in which nobody lies down. */
+  const SENSE = 0.0024, WET = 0.25
   const controls = createControls(dom, { active, look: (dx, dy) => eye.turn(dx * SENSE, dy * SENSE), zoom: (by) => eye.zoom(by), view: () => person.nextView(), skip: () => { if (landing) eye.skip() } })
   let want = { x: 0, y: 0, run: false, jump: false }
   /** One step of the physics. */
@@ -60,35 +63,38 @@ export function createPerson({ scene, camera, ground, look, dom, calm, physics }
   }
   const off = physics.every(tick), offShift = ground.onShift((x, z) => { for (const p of [walker.at, walker.before]) { p.x += x; p.z += z } place.x += x; place.z += z; figure.shift(x, z); traces.shift(x, z); eye.shift(x, z) })
   const floor = (x: number, z: number) => physics.under(x, walker.at.y + 0.5, z)?.y ?? walker.at.y
-  const moves = { place, heading: 0, vx: 0, vz: 0, grounded: true, up: 0, look: 0, deep: 0, floor }
+  const moves = { place, heading: 0, vx: 0, vz: 0, grounded: true, up: 0, look: 0, deep: 0, lies: false, floor }
   const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
   const person: Person = {
     place, get heading() { return heading }, get look() { return eye.yaw }, get speed() { return speed }, get view() { return eye.view }, input: controls.input, walker, feet: figure.feet,
     get enabled() { return enabled }, set enabled(on) { enabled = on; if (!on) controls.free() },
-    get visible() { return visible }, set visible(on) { if (on === visible) return; visible = on; figure.group.visible = on; here.visible = false; if (!on) controls.free(); else { figure.reset(moves); if (!landing) eye.land(place, camera.position.clone(), 1.2, heading, () => {}) } },
+    get lies() { return walker.lies }, set lies(on) { walker.lies = on && active() && walker.grounded && walker.deep < WET },
+    get visible() { return visible }, set visible(on) { if (on === visible) return; visible = on; walker.lies = moves.lies = false; figure.group.visible = on; here.visible = false; if (!on) controls.free(); else { figure.reset(moves); if (!landing) eye.land(place, camera.position.clone(), 1.2, heading, () => {}) } },
     stand(x, z, to = heading, near) {
       if (!walker.stand(x, z, near)) return false
-      heading = to; place.copy(walker.at as Vector3); Object.assign(moves, { heading, vx: 0, vz: 0, grounded: true, deep: walker.deep }); speed = 0; figure.reset(moves); eye.jump(heading, place); return true
+      heading = to; walker.lies = false; place.copy(walker.at as Vector3); Object.assign(moves, { heading, lies: false, vx: 0, vz: 0, grounded: true, deep: walker.deep }); speed = 0; figure.reset(moves); eye.jump(heading, place); return true
     },
     update(dt) {
       dt = Math.min(Math.max(dt, 0), 0.1); want = { ...(active() ? controls.read() : { x: 0, y: 0, run: false, jump: false }) }; controls.zoom()
+      // Who lies gets up first, and jumps with the next one.
+      if (walker.lies && (want.jump || !walker.grounded || walker.deep > WET)) walker.lies = want.jump = false
       physics.step(dt); traces.update(dt); if (!visible) return
       const k = physics.between, a = walker.before, b = walker.at; place.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k)
       // The steps of the walker follow walls and slopes, so take what was really walked.
       speed = Math.hypot(walker.vx, walker.vz)
       if (Math.hypot(want.x, want.y) > 0.05 && speed > 0.05) {
         // Beside a wall one goes along it, and not where one wanted to go: the body faces where it really goes.
-        const wish = Math.atan2(Math.sin(eye.yaw) * want.y + Math.cos(eye.yaw) * want.x, Math.cos(eye.yaw) * want.y - Math.sin(eye.yaw) * want.x), to = speed > 0.6 ? Math.atan2(walker.vx, -walker.vz) : wish, d = turn(to - heading), most = (want.run ? 9 : 7) * dt
+        const wish = Math.atan2(Math.sin(eye.yaw) * want.y + Math.cos(eye.yaw) * want.x, Math.cos(eye.yaw) * want.y - Math.sin(eye.yaw) * want.x), to = speed > 0.6 ? Math.atan2(walker.vx, -walker.vz) : wish, d = turn(to - heading), most = (walker.lies ? 2 : want.run ? 9 : 7) * dt
         heading = turn(heading + Math.min(Math.max(d * (1 - Math.exp(-dt * 11)), -most), most)); if (want.x) eye.follow(wish, dt)
       }
-      Object.assign(moves, { heading, vx: walker.vx, vz: walker.vz, grounded: walker.grounded, up: walker.up, look: eye.yaw, deep: walker.deep }); figure.update(moves, dt)
+      Object.assign(moves, { heading, vx: walker.vx, vz: walker.vz, grounded: walker.grounded, up: walker.up, look: eye.yaw, deep: walker.deep, lies: walker.lies }); figure.update(moves, dt)
       for (const f of figure.feet) if (f.hit) {
         const wx = f.x + Math.sin(f.yaw) * 0.05, wz = f.z - Math.cos(f.yaw) * 0.05
         if (walker.deep > 0.03) traces.ring(wx, walker.level, wz, 0.35 + Math.min(walker.deep, 1) * 0.4); else if (walker.on === 'earth' && speed > 0.6) { const dusty = physics.dusty(wx, wz); if (dusty) traces.dust(wx, f.y, wz, Math.min(speed / 5, 1) * dusty) }
       }
       last += dt; if (walker.deep > 0.25 && last > 0.55 && speed > 0.2) { last = 0; traces.ring(place.x, walker.level, place.z, 0.9) }
-      const d = eye.update(place, figure.eyes(), dt); figure.show(d > 0.75)
+      const d = eye.update(place, figure.eyes(), dt, figure.low()); figure.show(d > 0.75)
       const seen = Math.min(Math.max((eye.far - 30) / 50, 0), 1); here.visible = seen > 0; if (seen) { here.position.copy(place); here.position.y += 0.3; here.scale.setScalar(eye.far * 0.017); here.material.opacity = seen * 0.9 }
     },
     nextView() { eye.set(VIEWS[(VIEWS.indexOf(eye.view) + 1) % VIEWS.length]) },

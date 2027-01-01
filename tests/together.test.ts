@@ -7,7 +7,7 @@ import { talk, type Card, type Hear, type Socket, type State } from '../src/toge
 import { createTogether } from '../src/together/together'
 import { SIZE, hashFor, newRoom, onlyHere, read, readAll, roomFrom, write, type Where } from '../src/together/wire'
 
-const SIDE = 1200, base: Where = { what: 'walks', x: 23369.123456, y: 15397.654321, high: 83.27, heading: 1.2, look: -2.9, vx: 1.5, vz: -0.4, pitch: 0.2, roll: -0.1, bar: 0.3, deep: 0.42, grounded: true, lights: false, brakes: true, away: false, time: 1234 }
+const SIDE = 1200, base: Where = { what: 'walks', x: 23369.123456, y: 15397.654321, high: 83.27, heading: 1.2, look: -2.9, vx: 1.5, vz: -0.4, pitch: 0.2, roll: -0.1, bar: 0.3, deep: 0.42, grounded: true, lights: false, brakes: true, away: false, lies: false, time: 1234 }
 const view = (w: Where) => new DataView(write(w).buffer)
 
 test('a place goes through 28 bytes and comes out the same', () => {
@@ -15,6 +15,7 @@ test('a place goes through 28 bytes and comes out the same', () => {
   expect(Math.abs(w.x - base.x) * SIDE).toBeLessThan(0.01); expect(Math.abs(w.y - base.y) * SIDE).toBeLessThan(0.01); expect(w.high).toBeCloseTo(83.27, 2)
   for (const k of ['heading', 'look', 'vx', 'vz'] as const) expect(w[k]).toBeCloseTo(base[k], 2); for (const k of ['pitch', 'roll', 'bar'] as const) expect(Math.abs(w[k] - base[k])).toBeLessThan(0.007)
   expect([w.what, w.grounded, w.lights, w.brakes, w.away, w.time, w.deep]).toEqual(['walks', true, false, true, false, 1234, 0.42]); for (const what of ['nowhere', 'jeep', 'bicycle', 'motorbike'] as const) expect(read(view({ ...base, what }))!.what).toBe(what)
+  expect(w.lies).toBe(false); expect(read(view({ ...base, lies: true }))).toMatchObject({ what: 'walks', lies: true, away: false, grounded: true })
 })
 test('no bytes make a number that cannot be drawn', () => {
   let seed = 7; const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 8 & 255

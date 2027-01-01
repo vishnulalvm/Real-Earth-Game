@@ -135,15 +135,6 @@ function CreditText({ credit }: { credit: Credit }) {
   return <>{parts}</>
 }
 const EARTH: Credit = { text: 'Earth: NASA Earth Observatory', links: [{ words: 'NASA Earth Observatory', url: 'https://science.nasa.gov/earth/earth-observatory/' }] }
-/** Mapbox wants its sign and its words wherever its pictures are seen, and nowhere else. */
-const sharpCredit = (s: ReturnType<typeof ui.get>): Credit | null => (s.sharp && s.mode === 'ground' ? s.mapbox?.credit ?? null : null)
-function CreditLine() {
-  const credits = useUI((s) => s.credits), mode = useUI((s) => s.mode), sharp = useUI(sharpCredit), line = useRef<HTMLElement>(null)
-  // A narrow window needs more lines for them. What stands at the lower edge goes up by as much.
-  useEffect(() => { const e = line.current!, seen = new ResizeObserver(() => document.documentElement.style.setProperty('--credits', `${e.offsetHeight}px`)); seen.observe(e, { box: 'border-box' }); return () => seen.disconnect() }, [])
-  return <footer className="credits" ref={line}>{(mode === 'earth' || mode === 'flying' ? [EARTH, ...credits] : /* only the Earth shows its clouds from above */ credits.filter((c) => c.layer !== 'clouds')).map((c, i) => <span key={i}><CreditText credit={c} /></span>)}{sharp && <span className="mapbox"><a href="https://www.mapbox.com/" target="_blank" rel="noreferrer"><img src="/mapbox-logo.svg" alt="Mapbox" width="65" height="17" /></a><CreditText credit={sharp} /></span>}</footer>
-}
-
 const Row = ({ icon, children, onClick, note }: { icon: ReactNode; children: ReactNode; onClick: () => void; note?: string }) => <button type="button" className="row" onClick={onClick}>{icon}<span>{children}{note && <small>{note}</small>}</span></button>
 const open = (panel: Panel) => ui.set({ panel })
 
@@ -224,7 +215,7 @@ function WeatherPanel() {
 const TITLES = { menu: '', places: 'Places', settings: 'Settings', credits: 'Credits', weather: 'Weather here', assets: 'My assets', friends: 'People near you' }
 
 function Corner() {
-  const panel = useUI((s) => s.panel), mode = useUI((s) => s.mode), weather = useUI((s) => s.weather), credits = useUI((s) => s.credits), sharp = useUI(sharpCredit), kmh = useUI((s) => s.kmh === null ? null : 1), bike = useUI((s) => s.bike), lamps = useUI((s) => s.lamps), friends = useUI((s) => (s.room ? s.room.friends.length : null)), box = useRef<HTMLElement>(null)
+  const panel = useUI((s) => s.panel), mode = useUI((s) => s.mode), weather = useUI((s) => s.weather), credits = useUI((s) => s.credits), sharp = useUI((s) => (s.sharp ? s.mapbox?.credit ?? null : null)), kmh = useUI((s) => s.kmh === null ? null : 1), bike = useUI((s) => s.bike), friends = useUI((s) => (s.room ? s.room.friends.length : null)), box = useRef<HTMLElement>(null)
   useEffect(() => { if (panel) box.current?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true }) }, [panel])
   if (mode === 'flying' || mode === 'making') return null
   return (
@@ -246,7 +237,6 @@ function Corner() {
             <Row icon={<Icon.Heart />} onClick={() => window.open('/give', '_blank', 'noopener')}>Make a place better</Row>
             <Row icon={<Icon.Tune />} onClick={() => open('settings')}>Settings</Row>
             <Row icon={<Icon.Info />} onClick={() => open('credits')}>Credits</Row>
-            {HANDHELD && kmh !== null && <Row icon={<Icon.Lamp />} onClick={() => { open(null); act.lamps() }}>{lamps ? 'Lamps off' : 'Lamps on'}</Row>}
             {HANDHELD && <FullRow />}
           </div>}
           {panel === 'places' && <Places />}
@@ -285,7 +275,7 @@ export function App() {
   const all = `all ${mode}${quiet ? ' quiet' : ''}${calm ? ' calm' : ''}${panel ? ' panels' : ''}${big ? ' wide' : ''}${asking ? ' asking' : ''}`
   return (
     <>
-      <div className={all} inert={asking || upright}>{!(HANDHELD && panel) && <HintLine />}<NameLine /><MakingLine /><Stick /><Corner /><Speed /><RoundMap /><Controls /><CreditLine /></div>
+      <div className={all} inert={asking || upright}>{!(HANDHELD && panel) && <HintLine />}<NameLine /><MakingLine /><Stick /><Corner /><Speed /><RoundMap /><Controls /></div>
       <div className={calm ? 'calm' : undefined}><AskName /><TurnPage /></div>
     </>
   )

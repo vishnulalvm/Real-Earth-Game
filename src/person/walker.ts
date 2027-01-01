@@ -17,6 +17,8 @@ export interface Walker {
   on: Under
   /** Makes everything faster, only for tests. */
   haste: number
+  /** One lies on the belly and crawls: slowly, and without a jump. */
+  lies: boolean
   tick: (wish: Wish) => void
   /** Puts the feet on the road or the ground there, or beside it, when there is a house or deep water. `near`: over or under a bridge, see `level` in the physics. False: no land yet. */
   stand: (x: number, z: number, near?: number) => boolean
@@ -41,14 +43,14 @@ export function createWalker(ground: Ground, physics: Physics): Walker {
     if (world.intersectionWithShape({ x, y: h + middle, z }, still, shape, undefined, touches(0xffff, TOUCH.WALL | TOUCH.TRUNK))) return false; const r = rise(x, h + 0.3, z); return Math.hypot(r.x, r.z) < STEEP }
 
   const w: Walker = {
-    at: { x: 0, y: 0, z: 0 }, before: { x: 0, y: 0, z: 0 }, vx: 0, vz: 0, up: 0, grounded: true, deep: 0, level: -Infinity, on: 'earth', haste: 1,
+    at: { x: 0, y: 0, z: 0 }, before: { x: 0, y: 0, z: 0 }, vx: 0, vz: 0, up: 0, grounded: true, deep: 0, level: -Infinity, on: 'earth', haste: 1, lies: false,
     tick(wish) {
       const p = w.at; if (laid !== physics.laid) { laid = physics.laid; if (w.grounded) p.y += physics.over(p.x, p.y, p.z) }
       w.before = { ...p }
       const r = rise(p.x, p.y, p.z), steep = Math.hypot(r.x, r.z), long = Math.min(Math.hypot(wish.x, wish.z), 1), wl = Math.hypot(wish.x, wish.z) || 1, dx = wish.x / wl, dz = wish.z / wl
       slope += ((r.x * dx + r.z * dz) - slope) * 0.15
       // Uphill takes strength, steep downhill takes care, and water holds the legs.
-      const pace = (wish.run ? SETTINGS.walk.fast : SETTINGS.walk.slow) * long * w.haste / (1 + (slope > 0 ? 1.7 * slope : Math.max(-slope - 0.25, 0))) * (1 - 0.6 * Math.min(w.deep / DEEPEST, 1))
+      const pace = (w.lies ? SETTINGS.walk.crawl : wish.run ? SETTINGS.walk.fast : SETTINGS.walk.slow) * long * w.haste / (1 + (slope > 0 ? 1.7 * slope : Math.max(-slope - 0.25, 0))) * (1 - 0.6 * Math.min(w.deep / DEEPEST, 1))
       let tx = dx * pace, tz = dz * pace
       if (w.grounded && steep > STEEP) {
         // Too steep: nothing goes up any more, and one slides down slowly.
@@ -56,7 +58,7 @@ export function createWalker(ground: Ground, physics: Physics): Walker {
       }
       const hold = 1 - Math.exp(-STEP * (w.grounded ? (wish.run ? 7 : 9) : 1.2)); w.vx += (tx - w.vx) * hold; w.vz += (tz - w.vz) * hold
       if (Math.hypot(w.vx, w.vz) < 0.01 && !long) w.vx = w.vz = 0
-      if (wish.jump && w.grounded && w.deep < 0.5 && steep < STEEP) { w.up = JUMP; w.grounded = false }
+      if (wish.jump && !w.lies && w.grounded && w.deep < 0.5 && steep < STEEP) { w.up = JUMP; w.grounded = false }
 
       let mx = w.vx * STEP, mz = w.vz * STEP
       if (mx || mz) {
