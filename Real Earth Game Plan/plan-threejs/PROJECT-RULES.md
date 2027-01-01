@@ -102,11 +102,12 @@ The services behind it, all tested on 31 December 2026:
 | Heights | `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png` | Metres = red × 256 + green + blue ÷ 256 − 32768. In the browser read it with `colorSpaceConversion: 'none'` and `premultiplyAlpha: 'none'`. In India the real detail is about 30 m. Under the sea it has the sea floor |
 | Satellite picture | `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg` | **y comes before x.** About 10 m for one point. From 2016. It is dark, so brighten it. From very far away it shows stripes and white blocks at the poles, so do not use it for the whole Earth, only from zoom 5 on |
 | Roads, buildings, water, land use | `https://tiles.openfreemap.org/planet` | Only the server reads it |
-| Weather now and in the past | Open-Meteo | Only the server reads it |
+| Weather now and in the past | Open-Meteo | Only the server reads it. More than ten values in one question count as more than one call |
+| The clouds on the Earth, now | `https://data.ecmwf.int/forecasts` | The open forecast of ECMWF, every third hour, CC BY 4.0. Only the server reads it: 1.3 MB each time, `server/sources/ecmwf.mjs`. Most of the weather on the ground follows the same forecast, so both fit together (checked at 20 places on 1 January 2027) |
 | The Earth of the home page | `https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/april/world.topo.bathy.200404.3x5400x2700.jpg` | 5400 × 2700 points, 2.5 MB. There is one for each month: `/january/`…`200401` to `/december/`…`200412`. |
 | The Earth at night | `https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_01deg.jpg` | 3600 × 1800 points, 0.8 MB |
 
-NASA's older addresses at `eoimages.gsfc.nasa.gov`, which many guides name, did not answer. We found no cloud picture of NASA any more, so the clouds of the Earth are drawn in code. Load the NASA pictures **once**, make them smaller, and keep them in the project.
+NASA's older addresses at `eoimages.gsfc.nasa.gov`, which many guides name, did not answer. We found no cloud picture of NASA any more. So the clouds of the Earth come from ECMWF, and ones that are drawn in code stand in when those do not come. Load the NASA pictures **once**, make them smaller, and keep them in the project.
 
 These services are free gifts. Load only what is needed, a few requests at a time, and keep what was loaded.
 
@@ -200,6 +201,7 @@ Take the texts and links from `/api/world` and show every one of them. Today the
 - Map: OpenFreeMap © OpenMapTiles, data from OpenStreetMap
 - Picture: EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017), CC BY 4.0, changed
 - Weather: Weather data by Open-Meteo.com, with a link
+- Clouds from space: © (year) ECMWF, CC BY 4.0, changed. Only on the Earth, and in the menu
 
 On the home page also: Earth: NASA Earth Observatory. The names of people who gave data come with the squares, in the section `SRC `.
 

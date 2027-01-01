@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { landed, named, skipped } from './page.help'
 
-type State = { mode: string; kmh: number | null; beside: boolean; day: boolean; kept: { name: string }[] }
+type State = { mode: string; kmh: number | null; beside: boolean; day: boolean; dayHere: boolean; kept: { name: string }[] }
 type Win = typeof window & { page: { visit: () => { numbers: () => Record<string, string>; here: () => { lat: number; lon: number } } | null; ui: { get: () => State; set: (s: Partial<State>) => void } } }
 const state = (page: Page) => page.evaluate(() => { const { mode, kmh, beside, day, kept } = (window as Win).page.ui.get(); return { mode, kmh, beside, day, kept: kept.length } })
 const here = (page: Page) => page.evaluate(() => (window as Win).page.visit()!.here())
@@ -29,6 +29,22 @@ test('a saved place and the last place are there after a reload, and can be forg
   await page.getByRole('button', { name: 'Forget my places and settings' }).click(); await page.getByRole('button', { name: 'Tap again to forget it all' }).click(); await expect.poll(async () => (await state(page)).day).toBe(false)
   await page.reload(); await page.waitForFunction(() => 'ready' in document.documentElement.dataset); await page.waitForTimeout(800); await expect(page.getByRole('button', { name: 'Go on', exact: true })).toHaveCount(0)
 })
+test('where it is night one lands at night, and the light of day from the button is only for that visit', async ({ page }) => {
+  test.setTimeout(100_000); const wrong: string[] = []; page.on('pageerror', (e) => wrong.push(e.message))
+  // Eight in the evening in Kerala, whenever this is run. The button of an older page had left "day" behind in the settings.
+  await page.clock.setFixedTime(new Date('2027-01-01T14:30:00Z')); await page.route('**/api/weather?*', (r) => r.fulfill({ json: { temperature: 27, humidity: 60, rain: 0, wind: 8, from: 90, clouds: 0.1, time: '2027-01-01T14:30:00.000Z', zone: 330, source: 'a test', age: 0 } }))
+  await page.addInitScript(() => { localStorage.setItem('walked', '1'); if (!localStorage.getItem('settings')) localStorage.setItem('settings', JSON.stringify({ day: true })) })
+  const light = () => page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const x = c.getContext('2d')!; await new Promise((f) => requestAnimationFrame(f)); x.drawImage(document.querySelector<HTMLCanvasElement>('#world')!, 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] * 0.21 + d[i + 1] * 0.72 + d[i + 2] * 0.07; return n / (d.length / 4) })
+  const night = page.getByText(/^It is night here now, 8:00\sPM\./)
+  await page.goto('/#at=10.7745,76.6545'); await named(page); await skipped(page); await expect(night).toBeVisible({ timeout: 10_000 }); const dark = await light(); expect(dark).toBeLessThan(60); await page.screenshot({ path: 'shots/night.png' })
+  await page.getByRole('button', { name: 'Show it by day' }).click(); await expect(page.getByText('By day, only for this visit.')).toBeVisible(); await expect.poll(light, { timeout: 10_000 }).toBeGreaterThan(dark + 40)
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('settings')!).always)).not.toBe(true); await page.getByRole('button', { name: /^Weather: / }).click(); await expect(page.locator('.panel dl')).toContainText(/Time here8:00\sPM/); await page.screenshot({ path: 'shots/night-by-day.png' })
+  // The next landing: what the clock of the place says.
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'Back to the Earth' }).click(); await expect(page.getByRole('button', { name: 'Your location' })).toBeVisible({ timeout: 15_000 })
+  await page.evaluate(() => { location.hash = '#at=10.7745,76.6545&again' }); await skipped(page); await expect(night).toBeVisible({ timeout: 10_000 }); expect(await light()).toBeLessThan(60)
+  // And back to night at once, for who changes their mind.
+  await page.getByRole('button', { name: 'Show it by day' }).click(); await page.getByRole('button', { name: 'Back to night' }).click(); await expect.poll(light, { timeout: 10_000 }).toBeLessThan(60); expect(wrong).toEqual([])
+})
 test.describe('with fingers', () => {
   test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
   test('on a tablet too the left thumb walks, and nothing hangs over the edge', async ({ page }) => {
@@ -40,8 +56,10 @@ test.describe('with fingers', () => {
   })
 })
 test('when the graphics card takes a break, the page comes back by itself', async ({ page }) => {
-  await down(page, '10.7745,76.6545'); await page.evaluate(() => { delete document.documentElement.dataset.landed; const gl = document.querySelector<HTMLCanvasElement>('#world')!.getContext('webgl2')!, x = gl.getExtension('WEBGL_lose_context')!; x.loseContext(); setTimeout(() => x.restoreContext(), 600) })
+  await down(page, '10.7745,76.6545'); await page.evaluate(() => { (window as Win).page.ui.set({ dayHere: true }); delete document.documentElement.dataset.landed; const gl = document.querySelector<HTMLCanvasElement>('#world')!.getContext('webgl2')!, x = gl.getExtension('WEBGL_lose_context')!; x.loseContext(); setTimeout(() => x.restoreContext(), 600) })
   await expect(page.getByText('The graphics card took a break')).toBeVisible(); await page.waitForFunction(() => 'landed' in document.documentElement.dataset, null, { timeout: 45_000 }); expect((await state(page)).mode).toBe('ground')
+  // It is still the same visit.
+  expect(await page.evaluate(() => (window as Win).page.ui.get().dayHere)).toBe(true)
   const lively = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const x = c.getContext('2d')!; await new Promise((f) => requestAnimationFrame(f)); x.drawImage(document.querySelector<HTMLCanvasElement>('#world')!, 0, 0, 64, 36); return new Set(x.getImageData(0, 0, 64, 36).data).size })
   expect(lively).toBeGreaterThan(20)
 })

@@ -20,12 +20,28 @@ export interface Weather {
   /** Metres above the sea: where the air is at 0 degrees, and the height for which the service worked out these values. */
   freezing?: number
   elevation?: number
+  /** The clock of the place: so many minutes it is ahead of UTC, summer time counted. */
+  zone?: number
+  /** Shares of the sky, 0..1, all three or none: heaps and grey layers up to 2 km, those up to 6 km, and the thin ice clouds above. */
+  low?: number
+  middle?: number
+  high?: number
+  /** Metres that one can see. Less than 1000 is fog. */
+  sight?: number
+  /** km/h that the gusts of the wind reach. */
+  gusts?: number
+  /** Whether it thunders. Left out where nobody knows: then it follows from rain and wind. */
+  thunder?: boolean
+  /** mm of rain in each of the last hours, the oldest first: the ground can still be wet from it. */
+  rained?: readonly number[]
 }
 export type WeatherSymbol = 'snow' | 'sun' | 'sunCloud' | 'cloud' | 'rain' | 'storm' | 'mist' | 'moon' | 'moonCloud'
 export interface Reading {
   weather: Weather
   /** Nothing is known: `weather` is a friendly sunny day. */
   missing: boolean
+  /** It was asked for and did not come. Before the first answer nothing is known either, but that is no failure. */
+  failed: boolean
   /** Seconds since it was read. */
   age: number
   source: string
@@ -37,7 +53,9 @@ export interface Reading {
 export const FRIENDLY: Weather = { temperature: 29, humidity: 60, rain: 0, wind: 9, from: 290, clouds: 0.25 }
 /** From this much rain (mm an hour) with this much wind (km/h) on, there is thunder. */
 export const STORM = { rain: 7.5, wind: 25 }
-export const isStorm = (w: Weather): boolean => w.rain > STORM.rain && w.wind >= STORM.wind && snowShare(w) < 0.5
+export const isStorm = (w: Weather): boolean => w.thunder ?? (w.rain > STORM.rain && w.wind >= STORM.wind && snowShare(w) < 0.5)
+/** How much of the sky is behind clouds that hide the sun. The thin ones high up do not. */
+export const thickOf = (w: Weather): number => w.low === undefined ? w.clouds : 1 - (1 - w.low) * (1 - 0.8 * (w.middle ?? 0))
 
 const ramp = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 /** How much of what falls is snow: 0 rain .. 1 snow, sleet in between. Below about 1 degree it is mostly flakes. Where the service says that it snows, big flakes can still come down at 3 degrees. */
@@ -51,33 +69,50 @@ export function atHeight(w: Weather, metres: number): Weather {
   const up = w.elevation === undefined ? 0 : metres - w.elevation
   return Math.abs(up) < 25 ? w : { ...w, temperature: w.temperature - Math.min(16, Math.max(-16, up * 0.0065)) }
 }
-/** 0 clear air .. 1 thick mist: very damp air, and no wind that carries it away. The sun lifts it: `up` is the sine of the height of the sun. */
-export const mistOf = (w: Weather, up = 0): number => ramp(93, 99, w.humidity) * (1 - ramp(6, 18, w.wind)) * (1 - 0.85 * ramp(0.3, 0.65, up)) * (1 - ramp(0.2, 3, w.rain))
+/** Metres that one sees, and how much mist that is. Less than 1000 m is called fog. */
+const MIST = [[150, 1], [400, 0.8], [1000, 0.5], [2000, 0.22], [5000, 0.05], [10_000, 0]] as const
+function mistFrom(sight: number): number {
+  if (sight <= MIST[0][0]) return 1
+  for (let i = 1; i < MIST.length; i++) { const [a, from] = MIST[i - 1]!, [b, to] = MIST[i]!; if (sight <= b) return from + ((to - from) * Math.log(sight / a)) / Math.log(b / a) }
+  return 0
+}
+/** 0 clear air .. 1 thick fog. It follows from how far one sees; in rain and snow it is these that take the sight, not mist. Where nobody knows the sight: very damp air, and no wind that carries it away. The sun lifts that: `up` is the sine of the height of the sun. */
+export const mistOf = (w: Weather, up = 0): number => w.sight !== undefined ? mistFrom(w.sight) * (1 - ramp(0.4, 4, w.rain))
+  : ramp(93, 99, w.humidity) * (1 - ramp(6, 18, w.wind)) * (1 - 0.85 * ramp(0.3, 0.65, up)) * (1 - ramp(0.2, 3, w.rain))
 
 /* words */
 const rainWord = (mm: number) => (mm < 0.5 ? 'a few drops' : mm < 2.5 ? 'light rain' : mm < 7.6 ? 'rain' : mm < 50 ? 'heavy rain' : 'very heavy rain')
 const snowWord = (mm: number, wind: number) => (wind >= 50 ? 'snow storm' : mm < 0.3 ? 'a few flakes' : mm < 1 ? 'light snow' : mm < 3 ? 'snow' : 'heavy snow')
 const wetWord = (w: Weather) => { const s = snowShare(w); return s > 0.7 ? snowWord(w.rain, w.wind) : s > 0.25 ? 'sleet' : rainWord(w.rain) }
-const skyWord = (w: Weather, night: boolean, up?: number) => isStorm(w) ? 'thunderstorm' : w.rain >= 0.1 ? wetWord(w) : mistOf(w, up) > 0.5 ? 'mist'
-  : w.clouds > 0.85 ? 'cloudy' : w.clouds > 0.6 ? 'mostly cloudy' : w.clouds > 0.25 ? (night ? 'some clouds' : 'sun and clouds') : night ? 'clear night' : w.wind >= 30 ? 'sunny and windy' : 'sunny'
+/** What takes the sight. Dry air with dust or smoke in it is not mist. */
+const airWord = (w: Weather, up?: number) => { const m = mistOf(w, up), known = w.sight !== undefined; return m <= (known ? 0.2 : 0.5) ? '' : known && w.humidity < 75 ? 'haze' : known && m >= 0.5 ? 'fog' : 'mist' }
+/** What one sees of the clouds: also a sky full of thin ones is not a grey day. */
+const cloudy = (w: Weather) => Math.max(thickOf(w), 0.6 * (w.high ?? 0))
+const skyWord = (w: Weather, night: boolean, up?: number) => isStorm(w) ? 'thunderstorm' : w.rain >= 0.1 ? wetWord(w) : airWord(w, up) || ((w.high ?? 0) > 0.5 && thickOf(w) <= 0.25 ? 'thin high clouds'
+  : cloudy(w) > 0.85 ? 'cloudy' : cloudy(w) > 0.6 ? 'mostly cloudy' : cloudy(w) > 0.25 ? (night ? 'some clouds' : 'sun and clouds') : night ? 'clear night' : w.wind >= 30 ? 'sunny and windy' : 'sunny')
 export const wordsFor = (w: Weather, night = false, up?: number): string => `${Math.round(w.temperature)} degrees, ${skyWord(w, night, up)}`
-export const symbolFor = (w: Weather, night = false, up?: number): WeatherSymbol => isStorm(w) ? 'storm' : w.rain >= 0.1 ? (snowShare(w) > 0.5 ? 'snow' : 'rain') : mistOf(w, up) > 0.5 ? 'mist'
-  : w.clouds > 0.85 ? 'cloud' : w.clouds > 0.25 ? (night ? 'moonCloud' : 'sunCloud') : night ? 'moon' : 'sun'
+export const symbolFor = (w: Weather, night = false, up?: number): WeatherSymbol => isStorm(w) ? 'storm' : w.rain >= 0.1 ? (snowShare(w) > 0.5 ? 'snow' : 'rain') : airWord(w, up) ? 'mist'
+  : cloudy(w) > 0.85 ? 'cloud' : cloudy(w) > 0.25 ? (night ? 'moonCloud' : 'sunCloud') : night ? 'moon' : 'sun'
 const SIDES = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
 /** "north-west": where the wind comes from. */
 export const sideOf = (from: number): string => SIDES[((Math.round(from / 45) % 8) + 8) % 8]!
 export const ageWords = (seconds: number): string => seconds < 90 ? 'just now' : seconds < 5400 ? `${Math.round(seconds / 60)} minutes ago` : `${Math.round(seconds / 3600)} hours ago`
 
 /* asking */
-export const AGAIN = 15 * 60, AFTER_FAILURE = 5 * 60
+/** Seconds. After the first failure it is asked for again soon: the real weather is what one came for. The server leaves a service that failed alone for a minute. */
+export const AGAIN = 15 * 60, SOON = 65, AFTER_FAILURE = 5 * 60
 /** The answer of the server, checked: a number that is missing or impossible takes the friendly one, so that nothing further on has to think of it. */
 export function readWeather(raw: unknown): { weather: Weather; age: number; source: string } {
   const r = raw as Record<string, unknown> | null
   if (!r || typeof r !== 'object' || typeof r.temperature !== 'number') throw Error('This is not a weather.')
   const n = (key: 'temperature' | 'humidity' | 'rain' | 'wind' | 'from' | 'clouds', low: number, high: number) => { const v = r[key]; return typeof v === 'number' && Number.isFinite(v) ? Math.min(high, Math.max(low, v)) : FRIENDLY[key] }
-  const more = (key: 'snowfall' | 'snowDepth' | 'freezing' | 'elevation', low: number, high: number) => { const v = r[key]; return typeof v === 'number' && v >= low && v <= high ? { [key]: v } : {} }
+  const more = (key: 'snowfall' | 'snowDepth' | 'freezing' | 'elevation' | 'zone' | 'low' | 'middle' | 'high' | 'sight' | 'gusts', low: number, high: number) => { const v = r[key]; return typeof v === 'number' && v >= low && v <= high ? { [key]: v } : {} }
+  const layers = { ...more('low', 0, 1), ...more('middle', 0, 1), ...more('high', 0, 1) }, thunder = typeof r.thunder === 'boolean' ? { thunder: r.thunder } : {}
+  // there is no thunder without its cloud, also when the shares of the clouds do not know of it
+  if (r.thunder === true && typeof layers.low === 'number') layers.low = Math.max(layers.low, 0.8)
+  const rained = Array.isArray(r.rained) && r.rained.length <= 24 && r.rained.every((v) => typeof v === 'number' && v >= 0 && v <= 400) ? { rained: r.rained as number[] } : {}
   return {
-    weather: { ...more('snowfall', 0, 100), ...more('snowDepth', 0, 50), ...more('freezing', -5000, 9000), ...more('elevation', -500, 9000), temperature: n('temperature', -90, 60), humidity: n('humidity', 0, 100), rain: n('rain', 0, 200), wind: n('wind', 0, 300), from: n('from', 0, 360), clouds: n('clouds', 0, 1) },
+    weather: { ...Object.keys(layers).length === 3 ? layers : {}, ...more('sight', 0, 200_000), ...more('gusts', 0, 400), ...thunder, ...rained, ...more('snowfall', 0, 100), ...more('snowDepth', 0, 50), ...more('freezing', -5000, 9000), ...more('elevation', -500, 9000), ...more('zone', -840, 840), temperature: n('temperature', -90, 60), humidity: n('humidity', 0, 100), rain: n('rain', 0, 200), wind: n('wind', 0, 300), from: n('from', 0, 360), clouds: n('clouds', 0, 1) },
     age: typeof r.age === 'number' ? Math.max(0, r.age) : 0, source: typeof r.source === 'string' ? r.source : '',
   }
 }
@@ -96,10 +131,10 @@ const askServer: Ask = async (path, signal) => { const r = await fetch(path, { s
 export function createWeather({ ask = askServer, clock = Date.now }: { ask?: Ask; /** Milliseconds. */ clock?: () => number } = {}): WeatherSource {
   interface Known { weather: Weather; source: string; read: number }
   // each region of 0.1 degrees with its own times, so that somebody who walks along an edge does not ask at every step
-  const next = new Map<string, number>(), known = new Map<string, Known>(), reading: Reading = { weather: FRIENDLY, missing: true, age: 0, source: '', symbol: 'sun', words: '' }
-  let region = '', square = '', shown: Known | null = null, high: number | null = null, going: AbortController | null = null, last: Place | null = null, since = 1e9
+  const next = new Map<string, number>(), known = new Map<string, Known>(), reading: Reading = { weather: FRIENDLY, missing: true, failed: false, age: 0, source: '', symbol: 'sun', words: '' }
+  let fails = 0, region = '', square = '', shown: Known | null = null, high: number | null = null, going: AbortController | null = null, last: Place | null = null, since = 1e9
   const tell = () => {
-    if (shown) { reading.weather = high === null ? shown.weather : atHeight(shown.weather, high); reading.source = shown.source; reading.missing = false }
+    if (shown) { reading.weather = high === null ? shown.weather : atHeight(shown.weather, high); reading.source = shown.source; reading.missing = reading.failed = false }
     const up = last ? sunFrom(last, new Date(clock())).y : 1, night = up < -0.05
     reading.words = wordsFor(reading.weather, night, up); reading.symbol = symbolFor(reading.weather, night, up); since = 0
   }
@@ -127,8 +162,8 @@ export function createWeather({ ask = askServer, clock = Date.now }: { ask?: Ask
       ask(`/api/weather?lat=${last.lat}&lon=${last.lon}`, own.signal).then(readWeather).then((r) => {
         if (own.signal.aborted) return
         if (known.size > 40) { known.clear(); next.clear() }
-        done(AGAIN); shown = { weather: r.weather, source: r.source, read: clock() - r.age * 1000 }; known.set(here, shown); tell()
-      }).catch(() => { if (!own.signal.aborted) done(AFTER_FAILURE) })
+        fails = 0; done(AGAIN); shown = { weather: r.weather, source: r.source, read: clock() - r.age * 1000 }; known.set(here, shown); tell()
+      }).catch(() => { if (!own.signal.aborted) { reading.failed = !shown; done(fails++ ? AFTER_FAILURE : SOON) } })
     },
   }
 }

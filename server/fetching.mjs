@@ -11,14 +11,16 @@ const turn = async line => { if (line.running >= line.most) await new Promise(go
 const done = line => { const next = line.waiting.shift(); if (next) next(); else line.running-- }
 
 /// The bytes at an address. `.missing` on the error means: there is nothing there, so asking again is of no use.
-export async function get(url, { most = 8 << 20, ms = 15000, tries = 3, fetch: ask = fetch } = {}) {
+export async function get(url, { most = 8 << 20, ms = 15000, tries = 3, headers, fetch: ask = fetch } = {}) {
   const line = lineOf(url); await turn(line)
   try {
     for (let go = 0; ; go++) {
       try {
-        const r = await ask(url, { signal: AbortSignal.timeout(ms) })
+        const r = await ask(url, { signal: AbortSignal.timeout(ms), ...headers && { headers } })
         if (r.status === 404 || r.status === 204) throw Object.assign(Error('there is nothing'), { missing: true })
         if (!r.ok) throw Error(`the service answered with ${r.status}`)
+        // who asks for a piece must not get all of a file that is a hundred times larger
+        if (headers?.Range && r.status !== 206) { await r.body?.cancel(); throw Error('the service did not give a piece of the file') }
         const b = Buffer.from(await r.arrayBuffer()); if (b.length > most) throw Error('the answer is too large'); return b
       } catch (e) { if (e.missing || go + 1 >= tries) throw e; await new Promise(f => setTimeout(f, 400 * 3 ** go)) }
     }

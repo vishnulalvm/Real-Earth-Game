@@ -12,14 +12,14 @@ const uniformsFor = (air: DataTexture, haze: { value: Color }) => ({
   /** Two paintings of the heaped clouds, where the camera was among the clouds in each, and how far the second one has come in. */
   uHeapA: { value: null as Texture | null }, uHeapB: { value: null as Texture | null }, uWasA: { value: new Vector4() }, uWasB: { value: new Vector4() }, uTurn: { value: 0 },
   /** Where the camera is over the land; height of the clouds' undersides and how thick they are; how far one sees. */
-  uEye: { value: new Vector3() }, uLayer: { value: new Vector2(900, 700) }, uSight: { value: 30_000 }, uHigh: { value: 0.4 }, uThere: { value: 1 },
+  uEye: { value: new Vector3() }, uLayer: { value: new Vector2(900, 700) }, uSight: { value: 30_000 }, uHigh: { value: 0.4 }, /** 0 single threads of high cloud .. 1 they close into one milky sheet. */ uVeil: { value: 0 }, uThere: { value: 1 },
   uFlash: { value: 0 }, uFlashAt: { value: new Vector3(0, 0, 1) }, uTime: { value: 0 },
 })
 export interface Dome { mesh: Mesh; uniforms: ReturnType<typeof uniformsFor>; /** Puts a new table of the air into the picture. */ air: (table: Float32Array) => void; dispose: () => void }
 
 const FRAGMENT = /* glsl */ `varying vec3 vDir;
 uniform sampler2D uAir; uniform vec3 uHaze, uSun, uMoon, uDisc, uLit, uSoft, uEye, uFlashAt; uniform sampler2D uHeapA, uHeapB; uniform vec4 uWasA, uWasB; uniform float uTurn; uniform mat3 uStars; uniform vec2 uLayer;
-uniform float uStarry, uMoonlit, uSight, uHigh, uThere, uFlash, uTime; ${SHADE_GLSL}
+uniform float uStarry, uMoonlit, uSight, uHigh, uVeil, uThere, uFlash, uTime; ${SHADE_GLSL}
 vec3 airAt(vec3 d){
   float side = acos(clamp(dot(normalize(d.xz + 1e-5), normalize(uSun.xz + 1e-5)), -1., 1.)) * .3183099, h = sqrt(asin(clamp(d.y, 0., 1.)) * .6366198);
   return texture2D(uAir, (vec2(side, h) * vec2(${WIDE - 1}., ${HIGH - 1}.) + .5) / vec2(${WIDE}., ${HIGH}.)).rgb; }
@@ -64,7 +64,7 @@ void main(){
     if (uThere > .01) {
       float far = exp(-max(uLayer.x - uEye.y, 60.) * k / uSight);
       float thin = textureLod(uCloudMap, (uEye.xz - uCloudAt.xy * .6 + d.xz * k * 7000.) / 34000., clamp(log2(k * .12), 0., 5.)).b;
-      float a = smoothstep(.34, 1.05, thin) * uHigh * uThere * smoothstep(.02, .16, d.y) * sqrt(far); c = mix(c, max(c, uLit * (.85 + .5 * pow(s, 8.)) + uSoft * .6), a * .8);
+      float a = smoothstep(.34 - .5 * uVeil, 1.05 - .35 * uVeil, thin) * uHigh * uThere * smoothstep(.02, .16, d.y) * sqrt(far); c = mix(c, max(c, uLit * (.85 + .5 * pow(s, 8.)) + uSoft * .6), a * .8);
       vec4 heap = heaped(d) * uThere; heap.rgb += vec3(.75, .82, 1.) * uFlash * (.25 * heap.a + 1.4 * heap.r) * exp(-3.2 * (1. - dot(d, uFlashAt))); c = c * (1. - heap.a) + mix(air * heap.a, heap.rgb, far);
       // a flash also lights the air under the clouds
       c += vec3(.6, .7, 1.) * uFlash * .22 * exp(-2.2 * (1. - dot(d, uFlashAt)));

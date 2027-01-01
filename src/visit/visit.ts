@@ -25,7 +25,7 @@ import { drawMap } from '../built/map'
 import { dryPlace } from './dry'
 import { createHour } from './hour'
 import { HANDHELD } from './device'
-import { say, ui } from '../ui/store'
+import { byDay, say, ui } from '../ui/store'
 import { createAssets } from '../assets/assets'
 import type { Asset, Spot } from '../assets/shelf'
 import { freeSpots } from '../together/beside'
@@ -90,9 +90,9 @@ export function openVisit({ renderer, dom, place, sound, parked, together }: { r
   look.from.value.set(at.x, at.z); for (const l of LAYERS) look.made[l].value = 0
   let roof = false, jeep: Jeep | null = null, bike: Bike | null = null, others: Others | null = null, rides: string | null = null, thumb = false, remember = 0, mine: Asset[] = [], heard: Part | null = null, look2 = 0; const air = { wind: 0, rain: 0, night: 0, trees: 0, warm: 0, water: 0, morning: 0 }
   const land = createLand({ scene, look, place }), sky = createSky({ scene, renderer, look, calm, height: land.height, covered: () => roof, thunder: (m) => sound.thunder(m) }), weather = createWeather({}), making = createMaking({ calm })
-  const hour = createHour(ui.get().day), life = createLife({ scene, look, calm, height: land.height, region: () => ({ lat: place.lat, lon: place.lon, green: 0.35 + 0.65 * air.trees }), ground: land }), grass = createGrass({ scene, look, ground: land }), animals = createAnimals({ scene, look, ground: land, calm, place })
+  const hour = createHour(byDay()), life = createLife({ scene, look, calm, height: land.height, region: () => ({ lat: place.lat, lon: place.lon, green: 0.35 + 0.65 * air.trees }), ground: land }), grass = createGrass({ scene, look, ground: land }), animals = createAnimals({ scene, look, ground: land, calm, place })
   let person: Awaited<ReturnType<typeof createPerson>> | null = null, physics: Awaited<ReturnType<typeof createPhysics>> | null = null, gone = false
-  let phase: 'waiting' | 'making' | 'landing' | 'walking' = 'waiting', turn = -0.6, since = 0, waited = 0, high = FALL, ended: ((e: Ending) => void) | null = null, heightKnown = false, named = '', nameAgain = 0
+  let phase: 'waiting' | 'making' | 'landing' | 'walking' = 'waiting', turn = -0.6, since = 0, waited = 0, high = FALL, ended: ((e: Ending) => void) | null = null, heightKnown = false, named = '', nameAgain = 0, unknown = false, free = 0
   // Lines of light before any land is there. Each real square takes the place of one.
   const w = land.frame.side, plain = makingPlain(look, w, Math.floor(at.x / w) * w, Math.floor(at.z / w) * w); scene.add(plain.group); let made = false, told2 = false, veil = 0, level = -1
   const listen = [land.onPieces(() => { if (!made) for (const p of land.pieces()) plain.take(p.x, p.z) }), land.onShift((x, z) => { home.x += x; home.z += z; at.x += x; at.z += z; sky.moved(x, z); life.moved(x, z); animals.moved(x, z) })]
@@ -224,14 +224,16 @@ export function openVisit({ renderer, dom, place, sound, parked, together }: { r
       }
       const here = toPlace(land.frame, focus.x, focus.z); weather.update(here, dt, walks ? focus.y : undefined)
       const w = weather.now(); own.update(camera, focus, dt)
-      sky.set(w.weather, since < 4 ? 0 : 6); const light = hour.at(here, Date.now(), ui.get().day, dt, ui.get().calm); sky.update({ camera, focus, place: here, at: light, dt })
+      sky.set(w.weather, since < 4 ? 0 : 6); const light = hour.at(here, Date.now(), byDay(), dt, ui.get().calm); sky.update({ camera, focus, place: here, at: light, dt })
       if (walks) life.update(camera, focus, dt, sky.now, sunFrom(here, light).y)
       // Already while the land is made, so that the bodies are there when the visitor is.
       animals.update(camera, focus, dt, { night: look.night.value, jeep: bike?.driving ? bike : jeep }); if (jeep) jeep.input.brake = (animals.brake || thumb) && jeep.driving; if (bike) bike.input.brake = (animals.brake || thumb) && bike.driving
-      if (walks) { air.wind = Math.min(1, w.weather.wind / 55); air.rain = Math.min(1, Math.sqrt(w.weather.rain / 18)) * (roof ? 0.6 : 1) * (1 - snowShare(w.weather)); air.night = look.night.value; air.warm = Math.min(1, Math.max(0, (w.weather.temperature - 6) / 20)); sound.air(air) }
+      if (walks) { air.wind = Math.min(1, sky.wind() / 55); air.rain = Math.min(1, Math.sqrt(w.weather.rain / 18)) * (roof ? 0.6 : 1) * (1 - snowShare(w.weather)); air.night = look.night.value; air.warm = Math.min(1, Math.max(0, (w.weather.temperature - 6) / 20)); sound.air(air) }
       look.hazeTo.value *= 0.35 + 0.65 * ui.get().sees; look.hazeFrom.value *= 0.35 + 0.65 * ui.get().sees
       grass.update(camera, focus, dt)
-      ui.set({ weather: ((o) => { const a = ui.get().weather; return a && a.symbol === o.symbol && a.words === o.words && a.missing === o.missing && Math.abs(a.age - o.age) < 60 ? a : o })({ symbol: ui.get().day ? (w.symbol === 'moon' ? 'sun' : w.symbol === 'moonCloud' ? 'sunCloud' : w.symbol) : w.symbol, words: w.words, temperature: w.weather.temperature, wind: w.weather.wind, rain: w.weather.rain, humidity: w.weather.humidity, age: w.age, missing: w.missing }) })
+      ui.set({ weather: ((o) => { const a = ui.get().weather; return a && a.symbol === o.symbol && a.words === o.words && a.missing === o.missing && a.failed === o.failed && a.zone === o.zone && Math.abs(a.age - o.age) < 60 ? a : o })({ symbol: byDay() ? (w.symbol === 'moon' ? 'sun' : w.symbol === 'moonCloud' ? 'sunCloud' : w.symbol) : w.symbol, words: w.words, temperature: w.weather.temperature, wind: w.weather.wind, rain: w.weather.rain, humidity: w.weather.humidity, age: w.age, missing: w.missing, failed: w.failed, zone: w.weather.zone, gusts: w.weather.gusts, sight: w.weather.sight }) })
+      // A made-up day must not pass for the real one. Said once, and not over something that waits for an answer.
+      free = walks && !ui.get().hint ? free + dt : 0; if (w.failed !== unknown && (!w.failed || free > 3)) { unknown = w.failed; if (unknown) say('The real weather is not known just now. It is asked for again soon.', { stays: 7 }) }
       if (walks && since > nameAgain) { nameAgain = since + 1; const n = nameAt(land.pieces(), land.frame, focus.x, focus.z); if (n && n !== named) { named = n; ui.set({ name: n }) } }
       const m = land.message(); if (phase === 'walking' && m !== told) { told = m; say(m) }
     },

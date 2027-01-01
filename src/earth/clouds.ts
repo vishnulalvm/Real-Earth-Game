@@ -1,5 +1,6 @@
 /**
- * The clouds of the Earth, painted once at the start into a cube of pictures by the graphics card, a few pieces a frame. We found no free cloud picture of NASA any more.
+ * The clouds of the Earth, painted once at the start into a cube of pictures by the graphics card, a few pieces a frame.
+ * The real ones of now come from the server, see realClouds below. Where they cannot be had, these made-up ones stand in.
  * The card of a phone would need more than a minute for it. Phones, and computers that are too slow, take a small picture that tools/earth-clouds.mjs has painted with this same shader.
  */
 import * as THREE from 'three'
@@ -19,10 +20,14 @@ const USUAL: Four[] = [
 ]
 const list = (all: Four[]) => all.map(([lat, lon, size]) => new THREE.Vector4(...spot({ lat, lon }), size))
 
-const PAINT = /* glsl */`
+/** From the middle of the Earth through this point of the face that is painted. */
+const OUTWARD = /* glsl */`
 precision highp float; precision highp int;
-varying vec2 vAt; uniform int uFace; uniform vec4 uLow[${LOWS.length}], uUsual[${USUAL.length}]; uniform float uLowPower[${LOWS.length}], uUsualPower[${USUAL.length}];
-${NOISE}
+varying vec2 vAt; uniform int uFace;
+vec3 outward(){ float a = vAt.x, b = vAt.y; return normalize(uFace == 0 ? vec3(1., -b, -a) : uFace == 1 ? vec3(-1., -b, a) : uFace == 2 ? vec3(a, 1., b) : uFace == 3 ? vec3(a, -1., -b) : uFace == 4 ? vec3(a, -b, 1.) : vec3(-a, -b, -1.)); }
+${NOISE}`
+const PAINT = /* glsl */`${OUTWARD}
+uniform vec4 uLow[${LOWS.length}], uUsual[${USUAL.length}]; uniform float uLowPower[${LOWS.length}], uUsualPower[${USUAL.length}];
 float bell(float x){ return exp(-x * x); }
 /** The wind, as a flow without sources: noise, lows, and the bands of the west and east winds. */
 vec3 wind(vec3 n){
@@ -54,8 +59,7 @@ float carried(vec3 n){
   return max(max(sheet, veil), max(cells, storm));
 }
 void main(){
-  float a = vAt.x, b = vAt.y;
-  vec3 n = normalize(uFace == 0 ? vec3(1., -b, -a) : uFace == 1 ? vec3(-1., -b, a) : uFace == 2 ? vec3(a, 1., b) : uFace == 3 ? vec3(a, -1., -b) : uFace == 4 ? vec3(a, -b, 1.) : vec3(-a, -b, -1.));
+  vec3 n = outward();
   gl_FragColor = vec4(clamp(carried(n), 0., 1.), 0., 0., 1.);
 }`
 
@@ -64,19 +68,12 @@ export interface Clouds { texture: THREE.CubeTexture; /** Paints the next pieces
 const CUT = 8, MOST = 64
 /** How many pieces come next: twice as many when the last ones were soon there, fewer when they took longer than three frames. Any card then works without long pauses, and never for long at a stretch. `frames`: for how long they were waited for. */
 export const morePieces = (last: number, frames: number): number => (frames <= 2 ? Math.min(MOST, last * 2) : Math.max(1, Math.floor((last * 3) / frames)))
-export function createClouds(size = 1536): Clouds {
+function paintCube(size: number, fragmentShader: string, uniforms: Record<string, THREE.IUniform>, done?: () => void): Clouds {
   const target = new THREE.WebGLCubeRenderTarget(size, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 })
-  const material = new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, fragmentShader: PAINT, vertexShader: 'varying vec2 vAt; void main(){ vAt = position.xy; gl_Position = vec4(position.xy, 0., 1.); }',
-    uniforms: {
-      uFace: { value: 0 }, uLow: { value: list(LOWS) }, uUsual: { value: list(USUAL) }, uUsualPower: { value: USUAL.map((u) => u[3]) },
-      // North of the equator they turn against the clock, south of it with the clock.
-      uLowPower: { value: LOWS.map(([lat, , wide, p]) => Math.sign(lat) * p * wide * 3.7) },
-    },
-  })
+  const material = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, fragmentShader, vertexShader: 'varying vec2 vAt; void main(){ vAt = position.xy; gl_Position = vec4(position.xy, 0., 1.); }', uniforms: { uFace: { value: 0 }, ...uniforms } })
   const scene = new THREE.Scene(), camera = new THREE.Camera(), sheet = new THREE.Mesh(screenSheet(), material); sheet.frustumCulled = false; scene.add(sheet)
   const all = 6 * CUT * CUT; let next = 0, many = 8, frames = 0, sent: WebGLSync | null = null, ready = false, asked = false, gone = false
-  const free = () => { material.dispose(); sheet.geometry.dispose() }
+  const free = () => { material.dispose(); sheet.geometry.dispose(); done?.() }
   return {
     texture: target.texture,
     paint(renderer) {
@@ -100,7 +97,33 @@ export function createClouds(size = 1536): Clouds {
     dispose() { gone = true; target.dispose(); free() },
   }
 }
-/** The same clouds as a finished picture: six faces, one below the other. Each row lies as the graphics card has it. */
+export const createClouds = (size = 1536): Clouds => paintCube(size, PAINT, {
+  uLow: { value: list(LOWS) }, uUsual: { value: list(USUAL) }, uUsualPower: { value: USUAL.map((u) => u[3]) },
+  // North of the equator they turn against the clock, south of it with the clock.
+  uLowPower: { value: LOWS.map(([lat, , wide, p]) => Math.sign(lat) * p * wide * 3.7) },
+})
+
+/**
+ * The picture of the server has a point every 28 km, and its greys say how much of the ground is hidden. Painted as it is one would see its squares,
+ * and a closed cloud would be a flat grey sheet. So it is bent a little, and gets the small shapes that it has no room for. What is clear stays clear.
+ */
+const REAL = /* glsl */`${OUTWARD}
+uniform sampler2D uWorld; uniform vec2 uSize;
+float known(vec3 n){ return textureLod(uWorld, vec2(atan(-n.z, n.x) * .15915494 + .5 + .5 / uSize.x, ((.5 - asin(clamp(n.y, -1., 1.)) * .31830989) * (uSize.y - 1.) + .5) / uSize.y), 0.).r; }
+void main(){
+  vec3 n = outward(), m = normalize(n + noised(n * 62. + 9.).yzw * .0016 + noised(n * 190. + 4.).yzw * .0009);
+  float c = known(m), fine = layers(m * 46. + 3., 6), small = layers(m * 260. + 20., 4), thin = 4. * c * (1. - c);
+  c = c * (1. + .34 * fine + .16 * small) + thin * (.62 * fine + .38 * small);
+  gl_FragColor = vec4(clamp(c, 0., 1.), 0., 0., 1.);
+}`
+/** The clouds as they are now over the whole Earth. `size` as above. */
+export async function realClouds(url: string, size: number, signal?: AbortSignal): Promise<Clouds> {
+  const r = await fetch(url, { signal }); if (!r.ok) throw new Error(`${url}: ${r.status}`)
+  const picture = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), t = new THREE.Texture(picture)
+  t.format = THREE.RedFormat; t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true
+  return paintCube(size, REAL, { uWorld: { value: t }, uSize: { value: new THREE.Vector2(picture.width, picture.height) } }, () => { t.dispose(); picture.close() })
+}
+/** The made-up clouds as a finished picture: six faces, one below the other. Each row lies as the graphics card has it. */
 export async function loadClouds(url: string, signal?: AbortSignal): Promise<THREE.CubeTexture> {
   const r = await fetch(url, { signal }); if (!r.ok) throw new Error(`${url}: ${r.status}`)
   const sheet = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), side = sheet.width, faces = await Promise.all([0, 1, 2, 3, 4, 5].map((f) => createImageBitmap(sheet, 0, f * side, side, side))); sheet.close()

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { Weather } from '../src/data/weather'
 import { clearAir, dress, HIGH, readAir, WIDE, type Dressed } from '../src/sky/air'
 import { moonFrom, starsFrom } from '../src/sky/moon'
-import { createSlow, skyNumbers, wetAfter } from '../src/sky/numbers'
+import { createSlow, skyNumbers, soakedBy, wetAfter, windAt } from '../src/sky/numbers'
 import { Vector3 } from 'three'
 import { dropsFor, DROPS, makeLightning } from '../src/sky/rain'
 import { levelFor } from '../src/sky/shade'
@@ -38,6 +38,33 @@ test('weather changes slowly: clouds before rain, and the wind turns the short w
   const s = createSlow({ ...CLEAR, from: 350 }); expect(s.set({ ...STORM, from: 20 }, 20)).toBe(true); expect(s.now.rain).toBe(0)
   let last = s.now.clouds; for (let i = 0; i < 20 * 60; i++) { s.step(1 / 60); expect(Math.abs(s.now.clouds - last)).toBeLessThan(0.002); last = s.now.clouds; expect(s.now.from > 345 || s.now.from <= 20.001).toBe(true); if (i === 7 * 60) { expect(s.now.rain).toBe(0); expect(s.now.clouds).toBeGreaterThan(0.3) } }
   s.step(0.1); expect(s.now).toEqual({ ...STORM, from: 20 })
+})
+/** Singapore on 1 January 2027: a shut sheet of ice clouds, hardly a low one, rain in the last hours. */
+const SHEET: Weather = { ...CLEAR, temperature: 26, humidity: 94, rain: 0, wind: 7.8, clouds: 0.99, low: 0.14, middle: 0.12, high: 0.99, sight: 7460, gusts: 18.7, thunder: false, rained: [0.03, 1.05, 3.95, 2.7, 1.78, 0.67] }
+test('thin clouds high up let the sun through, heaps do not', () => {
+  const thin = skyNumbers(SHEET, up(50)), none = skyNumbers({ ...SHEET, high: 0 }, up(50)), shut = skyNumbers({ ...SHEET, low: 1 }, up(50)), old = skyNumbers({ ...CLEAR, clouds: 0.99 }, up(50))
+  expect(thin.cover).toBeLessThan(0.3); expect(thin.veil).toBeCloseTo(1, 1); expect(thin.sun).toBeGreaterThan(1.8); expect(thin.sun).toBeLessThan(none.sun); expect(none.veil).toBe(0); expect(none.high).toBeCloseTo(0.1); expect(shut.sun).toBeLessThan(0.4); expect(old.sun).toBeLessThan(0.4)
+  const middle = skyNumbers({ ...SHEET, low: 0, middle: 1, high: 0 }, up(50)); expect(middle.middle).toBeCloseTo(1); expect(middle.cover).toBeCloseTo(0.8); expect(shut.middle).toBe(0)
+})
+test('one sees as far as the service says, but never less than one needs to walk', () => {
+  expect(skyNumbers(SHEET, up(50)).hazeTo).toBeCloseTo(7460, -2); expect(skyNumbers({ ...SHEET, sight: 60_000, humidity: 50 }, up(50)).hazeTo).toBe(14_000); expect(skyNumbers({ ...SHEET, sight: 400 }, up(50)).hazeTo).toBeLessThanOrEqual(400); expect(skyNumbers({ ...SHEET, sight: 10 }, up(50)).hazeTo).toBe(90)
+  // also with the noon sun, and in wind: it was seen, not guessed
+  expect(skyNumbers({ ...SHEET, sight: 400, wind: 40 }, up(70)).mist).toBeGreaterThan(0.7)
+})
+test('what was not known goes over slowly too', () => {
+  const s = createSlow(CLEAR); s.set(SHEET, 20); let n = skyNumbers(s.now, up(50)), most = 0
+  for (let i = 0; i < 20 * 60 + 5; i++) { s.step(1 / 60); const m = skyNumbers(s.now, up(50)); most = Math.max(most, Math.abs(m.cover - n.cover), Math.abs(m.high - n.high), Math.abs(m.grey - n.grey), Math.abs(m.hazeTo - n.hazeTo) / 14_000); n = m } expect(most).toBeLessThan(0.006); expect(s.now).toEqual(SHEET)
+  // nobody sees anything at all, and back
+  s.set({ ...SHEET, sight: 0 }, 1); for (let i = 0; i < 11; i++) { s.step(0.1); expect(s.now.sight).toBeGreaterThanOrEqual(0) } s.set(SHEET, 1); for (let i = 0; i < 11; i++) { s.step(0.1); expect(s.now.sight).toBeGreaterThan(0) }
+  s.set(CLEAR, 5); for (let i = 0; i < 51; i++) s.step(0.1); for (const k of ['low', 'middle', 'high', 'sight', 'gusts', 'thunder'] as const) expect(s.now[k]).toBeUndefined()
+})
+test('the ground is wet from the rain of the last hours, and dry where that was long ago', () => {
+  const after = (rained: number[], more: Partial<Weather> = {}) => soakedBy({ ...SHEET, rained, ...more }); expect(soakedBy(SHEET)).toBeGreaterThan(0.25); expect(after([0, 0, 0, 0, 0, 0])).toBe(0); expect(soakedBy(CLEAR)).toBe(0)
+  expect(after([0, 0, 0, 0, 0, 5])).toBeGreaterThan(0.95); expect(after([9, 0, 0, 0, 0, 0])).toBe(0); expect(after([0, 0, 0, 0, 5, 0], { humidity: 40, wind: 30 })).toBeLessThan(after([0, 0, 0, 0, 5, 0])); expect(after([0, 0, 0, 0, 0, 5], { temperature: -6 })).toBe(0)
+})
+test('the wind breathes, its gusts come and go, and on the whole it stays the wind that was measured', () => {
+  const w = { ...CLEAR, wind: 22.3, gusts: 50.8 }; let most = 0, least = 99, sum = 0, step = 0, last = windAt(w, 0); const n = 60_000; for (let i = 0; i < n; i++) { const v = windAt(w, i / 50); most = Math.max(most, v); least = Math.min(least, v); sum += v; step = Math.max(step, Math.abs(v - last)); last = v }
+  expect(most).toBeGreaterThan(45); expect(most).toBeLessThanOrEqual(50.81); expect(least).toBeGreaterThan(15); expect(sum / n).toBeGreaterThan(19); expect(sum / n).toBeLessThan(28); expect(step).toBeLessThan(1); expect(windAt(CLEAR, 7)).toBe(CLEAR.wind); expect(windAt({ ...CLEAR, gusts: 2 }, 7)).toBe(CLEAR.wind)
 })
 test('the same weather in each frame does not start the change again', () => {
   const s = createSlow(CLEAR); s.set(STORM, 10); for (let i = 0; i < 101; i++) { expect(i === 0 || s.set({ ...STORM }, 10)).toBe(i === 0); s.step(0.1) } expect(s.now.rain).toBe(45)

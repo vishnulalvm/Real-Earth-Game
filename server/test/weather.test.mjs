@@ -5,7 +5,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { blend, openWeather } from '../weather.mjs'
-import { readNow, readSeason, HOURS } from '../sources/openmeteo.mjs'
+import { COST, readNow, readSeason, HOURS } from '../sources/openmeteo.mjs'
 import { gate, visitor } from '../visitors.mjs'
 import { serve } from '../main.mjs'
 
@@ -30,7 +30,7 @@ const snow = (over = {}, elevation = 1641) => ({ ...current({ temperature_2m: -3
 test('snow comes beside the rain: what falls in an hour, what lies, where it freezes, and for which height all of it is', async t => {
   const w = readNow(snow()); assert.equal(w.snowfall, 1.4); assert.equal(w.snowDepth, 0.42); assert.equal(w.freezing, 1610); assert.equal(w.elevation, 1641); assert.equal(w.rain, 2, 'rain stays all that falls, as water')
   assert.equal(readNow(snow({ freezing_level_height: -930 }, -2)).freezing, -930); assert.equal(readNow(snow({}, -2)).elevation, -2)
-  const { go, state } = world(t); state.answer = snow(); const got = await go('/api/weather?lat=46.02&lon=7.75'); assert.deepEqual([got.snowfall, got.snowDepth, got.freezing, got.elevation], [1.4, 0.42, 1610, 1641]); assert.match(decodeURIComponent(state.asked[0]), /cloud_cover,snowfall,snow_depth,freezing_level_height&/)
+  const { go, state } = world(t); state.answer = snow(); const got = await go('/api/weather?lat=46.02&lon=7.75'); assert.deepEqual([got.snowfall, got.snowDepth, got.freezing, got.elevation], [1.4, 0.42, 1610, 1641]); assert.match(decodeURIComponent(state.asked[0]), /cloud_cover,snowfall,snow_depth,freezing_level_height,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_gusts_10m,weather_code&hourly=precipitation&past_hours=6&/)
 })
 test('missing or impossible snow is left out and never stops the weather', () => {
   for (const [bad, elevation] of [[{ snowfall: null, snow_depth: null, freezing_level_height: null }, null], [{ snowfall: undefined, snow_depth: 'much', freezing_level_height: NaN }, 'high'], [{ snowfall: -1, snow_depth: -0.1, freezing_level_height: 99999 }, 1e6]]) {
@@ -38,6 +38,25 @@ test('missing or impossible snow is left out and never stops the weather', () =>
   }
   const some = readNow(snow({ snowfall: null })); assert(!('snowfall' in some)); assert.equal(some.snowDepth, 0.42)
 })
+test('the clock of the place comes along, also half hours and beside a station, and a wrong one is left out', async t => {
+  for (const [seconds, zone] of [[19800, 330], [0, 0], [-34200, -570], [45900, 765]]) assert.equal(readNow({ ...current(), utc_offset_seconds: seconds }).zone, zone)
+  for (const bad of [undefined, null, '19800', NaN, 1e6]) assert(!('zone' in readNow({ ...current(), utc_offset_seconds: bad })))
+  const { go, state } = world(t); state.answer = { ...current(), utc_offset_seconds: 19800 }; const got = await go(HERE); assert.equal(got.zone, 330); assert.equal(got.time, '2026-12-31T10:00:00.000Z', 'the time itself stays universal'); assert.match(state.asked[0], /timezone=auto/)
+  assert.equal(blend({ ...open, zone: 330 }, [station(1, { temperature: 20 })], AT, NOW).zone, 330)
+})
+const kinds = (over = {}) => current({ cloud_cover_low: 14, cloud_cover_mid: 12, cloud_cover_high: 99, visibility: 7460, wind_gusts_10m: 18.7, weather_code: 51, ...over })
+test('the kinds of cloud, the sight, the gusts and the thunder come along, and what is missing or wrong is left out', () => {
+  const w = readNow(kinds()); assert.deepEqual([w.low, w.middle, w.high, w.sight, w.gusts, w.thunder], [0.14, 0.12, 0.99, 7460, 18.7, false])
+  for (const code of [95, 96, 99]) assert.equal(readNow(kinds({ weather_code: code })).thunder, true); assert.equal(readNow(kinds({ weather_code: 45 })).sight, 800, 'in fog nobody sees 7 km'); assert.equal(readNow(kinds({ weather_code: 48, visibility: 120 })).sight, 120); assert.equal(readNow(kinds({ weather_code: 45, visibility: null })).sight, 800)
+  const none = readNow(kinds({ cloud_cover_mid: null, visibility: -5, wind_gusts_10m: 'much', weather_code: null })); for (const k of ['low', 'middle', 'high', 'sight', 'gusts', 'thunder', 'rained']) assert(!(k in none), k); assert.equal(none.clouds, 0.4)
+})
+test('the rain of the last hours: full hours of the clock become hours up to now', () => {
+  const T = NOW / 1000, at = (past, mm, over = {}) => readNow({ ...current(over), hourly: { time: mm.map((_, i) => T - past + (i - 7) * 3600 + 3600), precipitation: mm } }).rained
+  // The last value belongs to the hour that comes. On the full hour the hours are as they are, and at half past one takes half of two.
+  assert.deepEqual(at(0, [9, 1, 2, 3, 4, 5, 6, 99]), [1, 2, 3, 4, 5, 6]); assert.deepEqual(at(1800, [0, 0, 0, 0, 0, 0, 4, 99], { precipitation: 0 }), [0, 0, 0, 0, 2, 2])
+  for (const bad of [undefined, {}, { time: [], precipitation: [] }, { time: [T], precipitation: [1] }, { time: Array.from({ length: 8 }, (_, i) => T + (i - 6) * 3600), precipitation: [0, 0, null, 0, 0, 0, 0, 0] }]) assert(!('rained' in readNow({ ...current(), hourly: bad })))
+})
+test('where a station measures more wind, the gusts grow with it', () => { const w = blend({ ...open, wind: 10, gusts: 24 }, [station(1, { wind: 18 })], AT, NOW); assert.equal(w.wind, 18); assert.equal(w.gusts, 32); assert.equal(blend({ ...open, wind: 20, gusts: 22 }, [station(1, { wind: 4 })], AT, NOW).gusts, 6); assert(!('gusts' in blend(open, [station(1, { wind: 4 })], AT, NOW))) })
 test('a station nearby does not take the snow away', () => { const w = blend({ ...open, snowDepth: 0.3, elevation: 900, freezing: 700 }, [station(1, { temperature: -4 })], AT, NOW); assert.equal(w.temperature, -4); assert.equal(w.snowDepth, 0.3); assert.equal(w.elevation, 900) })
 test('many who ask at one place make one call, for 15 minutes', async t => {
   const { go, state } = world(t); await Promise.all(Array.from({ length: 20 }, (_, i) => go(i % 2 ? HERE : '/api/weather?lat=10.81&lon=76.7'))); assert.equal(state.asked.length, 1); assert.match(state.asked[0], /^https:\/\/api\.open-meteo\.com\/v1\/forecast\?latitude=10\.8&longitude=76\.7&/)
@@ -62,11 +81,11 @@ test('the key is used, and never gets into an answer or a log', async t => {
   assert.match(state.asked[0], /^https:\/\/customer-api\.open-meteo\.com\/.*apikey=SECRET/); assert.match(state.asked[1], /^https:\/\/customer-archive-api\.open-meteo\.com\/.*apikey=SECRET/); assert(said.length >= 2); assert(!/SECRET/.test(JSON.stringify([all, said])))
 })
 test('the free service is not asked more often than it allows', async t => {
-  const { go, state } = world(t); let bad = 0; for (let i = 0; i < 450; i++) await go(`/api/weather?lat=${(i % 60) + 1}&lon=${i / 10}`, `9.9.${i >> 5}.1`).catch(() => bad++); assert.equal(state.asked.length, 400); assert.equal(bad, 50)
+  const { go, state } = world(t); let bad = 0; for (let i = 0; i < 450; i++) await go(`/api/weather?lat=${(i % 60) + 1}&lon=${i / 10}`, `9.9.${i >> 5}.1`).catch(() => bad++); assert.equal(state.asked.length, Math.floor(400 / COST)); assert.equal(bad, 450 - Math.floor(400 / COST))
 })
 test('a season has 120 days, is asked for once, and is kept as a file', async t => {
   const { go, state, root, restart } = world(t), q = '/api/season?lat=10.77&lon=76.74&year=2025', [a] = await Promise.all([go(q), go(q), go(q)])
-  assert(!/snow|freezing/.test(state.asked[0]), 'a season is asked for as ever'); assert.equal(a.hours.length, 2880); assert.deepEqual(a.hours[0], { temperature: 27, humidity: 88, rain: 0.4, wind: 8, from: 0, clouds: 0.75 }); assert.equal(state.asked.length, 1); assert.match(state.asked[0], /start_date=2025-06-01&end_date=2025-09-28&.*timezone=auto/)
+  assert(!/snow|freezing|cloud_cover_|visibility|gusts|weather_code/.test(state.asked[0]), 'a season is asked for as ever'); assert.equal(a.hours.length, 2880); assert.deepEqual(a.hours[0], { temperature: 27, humidity: 88, rain: 0.4, wind: 8, from: 0, clouds: 0.75 }); assert.equal(state.asked.length, 1); assert.match(state.asked[0], /start_date=2025-06-01&end_date=2025-09-28&.*timezone=auto/)
   restart(); state.fail = true; assert.deepEqual(await go(q), a); assert.equal(state.asked.length, 1); assert.deepEqual(readdirSync(join(root, 'raw/season/10.8_76.7')), ['2025.json'])
   await assert.rejects(go('/api/season?lat=10.77&lon=76.74&year=2024'), refused(503)); assert.equal(readdirSync(join(root, 'raw/season/10.8_76.7')).length, 1)
 })

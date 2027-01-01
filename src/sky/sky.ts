@@ -7,7 +7,7 @@ import { clearAir, dress, HIGH, readAir, sunColour, WIDE, type Dressed, type RGB
 import { makeHeaps } from './clouds'
 import { makeDome } from './dome'
 import { moonFrom, starsFrom } from './moon'
-import { clamp01, createSlow, degreesUp, mix, ramp, skyNumbers, wetAfter, type SkyNumbers } from './numbers'
+import { clamp01, createSlow, degreesUp, mix, ramp, skyNumbers, soakedBy, wetAfter, windAt, type SkyNumbers } from './numbers'
 import { makeLightning, makeRain } from './rain'
 import { bakeClouds, levelFor, makeShade, REPEAT, slant, type Shade } from './shade'
 import { sunFrom } from './sun'
@@ -40,6 +40,8 @@ export interface Sky {
   strike: (metres: number, side: number) => void
   /** The weather as it is drawn at this moment, and what follows from it. For sounds and plants. */
   now: Weather; numbers: () => SkyNumbers
+  /** The wind of this moment in km/h, with its gusts. */
+  wind: () => number
   sun: DirectionalLight; fill: HemisphereLight
   dispose: () => void
 }
@@ -64,12 +66,13 @@ export function createSky({ scene, renderer, look, calm = false, covered = () =>
 
   const slow = createSlow(FRIENDLY), table = new Float32Array(WIDE * HIGH * 3), base = new Float32Array(WIDE * HIGH * 3), dressed: Dressed = { table, mean: [0.4, 0.5, 0.6] }
   const toSun = new Vector3(0, 1, 0), toMoon = new Vector3(0, -1, 0), toLight = new Vector3(0, 1, 0), shown = new Vector3(0, 0, 0), ahead = new Vector3(), right = new Vector3(), up = new Vector3(), spot = new Vector3(), UP = new Vector3(0, 1, 0), rainColour = new Color(), c: RGB = [0, 0, 0]
-  let own1 = 1, last = '', upWas = 9, starsAt = 0, first = true, fresh = true, wet = 0, storm = 0, fallen = 0, lineAgain = 0, line = 0, lineThere = false, n = skyNumbers(slow.now, 1)
+  let own1 = 1, last = '', upWas = 9, starsAt = 0, first = true, fresh = true, wet = 0, soaked = 0, blow = 0, storm = 0, fallen = 0, lineAgain = 0, line = 0, lineThere = false, n = skyNumbers(slow.now, 1)
 
   const set = (weather: Weather, seconds = 20) => {
     // the first weather is there at once: nobody saw another one before
-    const now = first || seconds <= 0
-    if ((slow.set(weather, now ? 0 : seconds) || first) && now) { wet = ramp(0, 2, weather.rain * (1 - snowShare(weather))); storm = 0; fresh = true; lineThere = false }
+    const now = first || seconds <= 0; if (!slow.set(weather, now ? 0 : seconds) && !first) return
+    soaked = soakedBy(weather)
+    if (now) { wet = Math.max(soaked, ramp(0, 2, weather.rain * (1 - snowShare(weather)))); storm = 0; fresh = true; lineThere = false }
     first = false
   }
   const update: Sky['update'] = ({ camera, focus, place, at, dt }) => {
@@ -107,13 +110,13 @@ export function createSky({ scene, renderer, look, calm = false, covered = () =>
 
     /* the clouds: up there the wind is stronger than at the ground */
     const drift = shade.uCloudAt.value, layer = u.uLayer.value; drift.x = (drift.x + (n.windX * 1.7 + 1.2) * dt) % REPEAT; drift.y = (drift.y + n.windZ * 1.7 * dt) % REPEAT; drift.z = levelFor(n.cover)
-    layer.set(mix(950, 620, n.dark), mix(520, 950, ramp(0.1, 0.7, n.cover))); slant(shade, shown, layer.x + 150)
+    layer.set(mix(mix(950, 620, n.dark), 2100, n.middle * (1 - n.dark)), mix(520, 950, ramp(0.1, 0.7, n.cover)) * (1 - 0.45 * n.middle)); slant(shade, shown, layer.x + 150)
     drift.w = 0.72 * clamp01(sun.intensity / 1.2) * (1 - ramp(0.8, 0.98, n.cover)) * own1
     const high = sunColour(s.y, 1.6).map((v) => 1 - Math.exp(-2.7 * Math.max(0, v) ** 0.85)) as RGB, dim = (1 - n.dark) * (1 - 0.55 * n.grey)
     u.uLit.value.setRGB(high[0] * 0.86 * dim + 0.05 * moon, high[1] * 0.86 * dim + 0.062 * moon, high[2] * 0.86 * dim + 0.085 * moon)
     // clouds are grey by day, but after sunset they have only the blue of the sky
     const plain = mix(0.62, 0.2, ramp(3, -5, deg)); u.uSoft.value.setRGB(mix(mean[0], l, plain) * 1.05, mix(mean[1], l, plain) * 1.05, mix(mean[2], l, plain) * 1.05); h.uUnder.value.setRGB(mix(mean[0], l, plain + 0.1) * 0.74, mix(mean[1], l, plain + 0.1) * 0.75, mix(mean[2], l, plain + 0.1) * 0.78)
-    u.uSun.value.copy(toSun); u.uMoon.value.copy(toMoon);  u.uHigh.value = n.high * (1 - 0.6 * n.night); u.uThere.value = own1; u.uSight.value = Math.max(mix(5200, 900, n.mist), n.hazeTo * 1.9); u.uTime.value = look.time.value % 1000
+    u.uSun.value.copy(toSun); u.uMoon.value.copy(toMoon);  u.uHigh.value = n.high * (1 - 0.6 * n.night); u.uVeil.value = n.veil; u.uThere.value = own1; u.uSight.value = Math.max(mix(5200, 900, n.mist), n.hazeTo * 1.9); u.uTime.value = look.time.value % 1000
     const disc = clamp01(ramp(-1.2, 1, deg)) * (1 - 0.97 * n.grey) * (1 - 0.8 * n.mist), low = ramp(14, 1, deg); u.uDisc.value.setRGB(disc, disc * mix(0.95, 0.6, low), disc * mix(0.86, 0.26, low)); if (space > 0) u.uDisc.value.lerp(sun.color, space)
     u.uStarry.value = Math.max(ramp(-5, -12, deg) * (1 - 0.95 * n.grey) * (1 - n.mist) * (1 - 0.45 * moon), space); u.uMoonlit.value = ramp(2, -7, deg) * (1 - n.grey) * (1 - 0.9 * n.mist) * ramp(-0.02, 0.05, m.y)
     if (Math.abs(at.getTime() - starsAt) > 500) { u.uStars.value.fromArray(starsFrom(place, at)); starsAt = at.getTime() }
@@ -121,19 +124,22 @@ export function createSky({ scene, renderer, look, calm = false, covered = () =>
 
     h.uLit.value.copy(u.uLit.value); h.uSoft.value.copy(u.uSoft.value); h.uLight.value.copy(toLight); h.uLayer.value.copy(layer); h.uEye.value.copy(u.uEye.value); heaps.update(own.clouds, u, fresh); fresh = false
 
-    /* rain and lightning */
+    /* rain and lightning. The gusts carry the drops and the leaves; the clouds go with the steady wind */
+    blow = calm ? w.wind : windAt(w, look.time.value); const side1 = (w.from * Math.PI) / 180, blowX = (-Math.sin(side1) * blow) / 3.6, blowZ = (Math.cos(side1) * blow) / 3.6
     storm += ((n.storm ? 1 : 0) - storm) * Math.min(1, dt / 4); flash.update(dt, storm * own1, camera.position, focus.y); u.uFlash.value = bright; u.uFlashAt.value.copy(flash.at)
     rainColour.setRGB(mean[0], mean[1], mean[2]).multiplyScalar(1.25).addScalar(0.05 + 0.12 * l + 0.5 * bright + n.snow * (0.05 + 0.1 * l))
-    rain.update({ camera, focus, dt, rain: own1 > 0.5 ? w.rain : 0, snow: n.snow, windX: n.windX, windZ: n.windZ, colour: rainColour, height: height ?? (() => focus.y), covered: covered(), pixels: renderer.domElement.height })
+    rain.update({ camera, focus, dt, rain: own1 > 0.5 ? w.rain : 0, snow: n.snow, windX: blowX, windZ: blowZ, colour: rainColour, height: height ?? (() => focus.y), covered: covered(), pixels: renderer.domElement.height })
 
     /* what all others read. The haze has the colour of the sky low down where the camera looks, so far land goes over into it */
     camera.getWorldDirection(ahead); const flat = Math.hypot(ahead.x, ahead.z) * Math.hypot(s.x, s.z), side = flat < 1e-4 ? 0.5 : Math.acos(Math.min(1, Math.max(-1, (ahead.x * s.x + ahead.z * s.z) / flat))) / Math.PI
     readAir(table, side, 0.03, c); look.haze.value.setRGB(c[0] + bright * 0.1, c[1] + bright * 0.12, c[2] + bright * 0.16)
-    look.hazeFrom.value = n.hazeFrom * (1 + 30 * space); look.hazeTo.value = n.hazeTo * (1 + 30 * space); look.wind.value.set(n.windX, n.windZ); look.night.value = n.night * own1
-    wet = wetAfter(wet, w, dt); look.wet.value = wet
+    look.hazeFrom.value = n.hazeFrom * (1 + 30 * space); look.hazeTo.value = n.hazeTo * (1 + 30 * space); look.wind.value.set(blowX, blowZ); look.night.value = n.night * own1
+    // what fell before one came, where the land was there before its weather
+    wet = wetAfter(wet, w, dt); if (soaked > wet) wet = Math.min(soaked, wet + dt / 8); else soaked = 0
+    look.wet.value = wet
   }
   return {
-    set, update, shade, sun, fill, now: slow.now, numbers: () => n, strike: flash.strike, light: (t) => { own1 = clamp01(t) },
+    set, update, shade, sun, fill, now: slow.now, numbers: () => n, wind: () => blow, strike: flash.strike, light: (t) => { own1 = clamp01(t) },
     moved: (x, z) => { const d = shade.uCloudAt.value; d.x = (d.x + x) % REPEAT; d.y = (d.y + z) % REPEAT },
     quality: (q) => { Object.assign(own, q); useQuality() },
     dispose: () => { scene.remove(group); dome.dispose(); heaps.dispose(); rain.dispose(); flash.dispose(); map.dispose(); sun.dispose(); fill.dispose() },

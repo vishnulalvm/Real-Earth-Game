@@ -115,10 +115,15 @@ THE SERVER, same address as the game
   GET  /api/far/picture/Z/X/Y         the public JPEG of the satellite picture, 256 x 256, as it is. A browser may keep both for 30 days
   GET  /api/changes?since=N           {"now":N,"squares":[[x,y,version],...]}: what got better, so that a running game can load it again
   GET  /api/weather?lat=&lon=         {"temperature","humidity","rain","wind","from","clouds","time","source","age"}: rain in mm an hour (snow counted as water), wind in km/h, clouds 0..1.
-                                      May be there too: "snowfall" cm an hour, "snowDepth" m, "freezing" m above the sea, "elevation" m, the height the values are for
+                                      May be there too: "snowfall" cm an hour, "snowDepth" m, "freezing" m above the sea, "elevation" m, the height the values are for,
+                                      "zone" the clock of the place: minutes that it is ahead of UTC, summer time counted (India 330)
+                                      "low","middle","high" shares of the sky 0..1 with clouds up to 2 km, up to 6 km and above (all three or none), "sight" m that one can see (under 1000 is fog),
+                                      "gusts" km/h, "thunder" true or false, "rained" mm in each of the last 6 hours up to now, the oldest first
           temperature in degrees Celsius, humidity 0..100, from: degrees where the wind comes from (0 north, 90 east), time: universal time as 2026-12-31T10:00:00.000Z.
           source: a text, such as "Open-Meteo and 2 weather stations of players nearby". age: seconds since the public weather was read. Over 900 it is the last known one, for the service does not answer.
           503 when there is no weather. Not more than 60 questions a minute from one visitor, seasons included, then 429.
+  GET  /api/clouds                    a grey PNG, 1440 x 721: the clouds of the whole Earth now, 0 clear to 255 white. ?small: 720 x 361, for phones. The first column is 180 degrees west, the first row the North Pole, the last the South Pole.
+          From the open forecast of ECMWF, which has a picture of every third hour; the nearest one counts. A browser may keep it for 15 minutes. 503 when there is none of the last 12 hours.
   GET  /api/season?lat=&lon=&year=    {"year","source","hours":[...]}: 1 June to 28 September, years from 1950 to last year
           2880 hours, each {"temperature","humidity","rain","wind","from","clouds"} as above. The first is 0:00 on 1 June in the time of the place, so hour i is i % 24 o'clock on day i / 24.
   GET  /api/known/picture/14/X/Y      the public satellite picture of one tile of zoom 14, as it is: the page /give shows it under a picture that somebody lays on the map

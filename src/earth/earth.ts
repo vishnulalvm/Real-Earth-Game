@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import type { Place } from '../world/geo'
 import { sunOver } from '../sky/sun'
 import { HANDHELD } from '../visit/device'
-import { createClouds, loadClouds } from './clouds'
+import { createClouds, loadClouds, realClouds, type Clouds } from './clouds'
 import { createDot } from './dot'
 import { createFalling } from './falling'
 import { planFlight, planRise, type Flight } from './flight'
@@ -22,7 +22,8 @@ export const EARTH = {
   /** The stars come, then the Earth out of the dark. */ stars: 0.5, open: 1.2,
   /** Zoom goes on so long after the wheel stops. */ zoom: 0.4, /** How long it runs on after the hand. */ run: 0.75,
   /** Kilometres between which the lights of the night give way to moonlight. */ lightsUntil: 2600, moonFrom: 700,
-  lowest: 60, cloudDrift: 0.03,
+  lowest: 60,
+  /** The real clouds are waited for so many seconds; then the made-up ones stand in, and these drift so many degrees a second. */ patience: 2, cloudDrift: 0.03,
 }
 export interface EarthOptions { renderer: THREE.WebGLRenderer; dom: HTMLElement; /** Less movement. */ calm?: boolean; /** What time it is. For trying day and night. */ now?: () => Date; /** What one sees first. Else the day side that is nearest to the visitor's clock. */ start?: Place }
 export interface Fly { /** When one is above the place, inside the cloud. */ done: Promise<void>; skip(): void; /** Kilometres above the ground. */ height(): number }
@@ -33,22 +34,24 @@ export interface Earth {
   onTap(call: (place: Place) => void): void; dot(place: Place | null): void
   flyTo(place: Place): Fly; rise(place: Place): Promise<void>; /** 0 clear, 1 white. After the arrival it stays 1: the page opens it over the land. */ veil(): number; busy(): boolean
   /** The middle of the view, and the height in km. */ view(): Place & { height: number }; look(place: Place, km?: number): void; /** Map tiles that are still on the way. */ waiting(): number
+  /** Which clouds are shown. */ clouds(): 'none' | 'real' | 'made up'
   dispose(): void
 }
 
 export function createEarth({ renderer, dom, calm = false, now = () => new Date(), start }: EarthOptions): Earth {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(EARTH.field, 1, 1e-4, 20), shared = makeShared(), size = new THREE.Vector2(), base = import.meta.env.BASE_URL
   scene.background = new THREE.Color(0x000000)
-  let clouds = HANDHELD ? null : createClouds(), cloudy = HANDHELD ? 0 : 1
+  /** `real` is undefined while the server is asked, and null when it has none. */
+  let real: Clouds | null | undefined, standIn: Clouds | THREE.CubeTexture | null = null, standing = false, standsSince = 0, cloudy = HANDHELD ? 0 : 1, kind: 'none' | 'real' | 'made up' = 'none'
   const globe = createGlobe(shared), stars = createStars(), tiles = createTiles(shared), falling = createFalling(shared), dot = createDot(calm), names = createNames(dom)
-  shared.uClouds.value = clouds?.texture ?? null; shared.uUnproject.value = camera.projectionMatrixInverse
+  shared.uUnproject.value = camera.projectionMatrixInverse
   // If a picture cannot be loaded, the Earth is a quiet blue ball and not black.
   const plain = (r: number, g: number, b: number) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t }
   const day0 = plain(12, 32, 74), night0 = plain(0, 0, 0); shared.uDay.value = shared.uDaySharp.value = day0; shared.uNight.value = shared.uNightSharp.value = night0
   scene.add(stars.points, globe.ground, tiles.group, globe.air, falling.group, dot.group)
 
   const lens: Lens = { up: Math.tan(EARTH.field * Math.PI / 360), side: 1 }, stop = new AbortController()
-  let w = dom.clientWidth || innerWidth, h = dom.clientHeight || innerHeight, home = 2.4, gone = false, age = 0, opened = -1, painted = false, loaded = false, sharp: 'no' | 'asked' | 'there' = 'no', sharpDone = false, sunAge = 9
+  let w = dom.clientWidth || innerWidth, h = dom.clientHeight || innerHeight, home = 2.4, gone = false, age = 0, opened = -1, loaded = false, sharp: 'no' | 'asked' | 'there' = 'no', sharpDone = false, sunAge = 9
   // The first look: part of the day side, with the edge of the night in view, as near as possible to where the clock of the visitor says they are.
   const sun0 = sunOver(now()), clock = -new Date().getTimezoneOffset() / 4, first = start ?? { lat: 14, lon: wrap(sun0.lon + clamp(wrap(clock - sun0.lon), -48, 48)) }
   const view: View = { ...first, heading: 0, height: home }
@@ -89,9 +92,25 @@ export function createEarth({ renderer, dom, calm = false, now = () => new Date(
       shared.uDaySharp.value = d; shared.uNightSharp.value = n; renderer.initTexture(d); renderer.initTexture(n); sharp = 'there'
     } catch { /* the small one stays */ }
   }
-  /** The finished picture of the clouds. They come softly, a moment after the Earth. */
-  async function ready_() { clouds?.dispose(); clouds = null; cloudy = 0; shared.uClouds.value = null; painted = true; try { const t = await loadClouds(`${base}earth/clouds.webp`, stop.signal); if (gone) t.dispose(); else shared.uClouds.value = t } catch { /* an Earth without clouds */ } }
-  void load(); if (HANDHELD) void ready_()
+  /** The finished picture of made-up clouds, for who cannot paint them. */
+  async function picture() { standIn?.dispose(); standIn = null; try { const t = await loadClouds(`${base}earth/clouds.webp`, stop.signal); if (gone || kind === 'real') t.dispose(); else standIn = t } catch { /* an Earth without clouds */ } }
+  /** The clouds that are ready to be shown. The real ones come first, whenever they are there. */
+  function ready_(): THREE.CubeTexture | null {
+    if (real?.paint(renderer)) return real.texture
+    if (!real && !standing && (real === null || age > EARTH.patience)) { standing = true; standsSince = age; if (HANDHELD) void picture(); else standIn = createClouds() }
+    if (!standIn) return null; if (!('paint' in standIn)) return standIn
+    if (standIn.paint(renderer)) return standIn.texture
+    // too slow a card
+    if (age - standsSince > 3) void picture(); return null
+  }
+  /** Other clouds never jump in: the old ones go first. */
+  function moveClouds(dt: number) {
+    const next = kind === 'real' ? shared.uClouds.value : ready_(); if (!next) return
+    if (shared.uClouds.value && next !== shared.uClouds.value && cloudy > 0) { cloudy = Math.max(0, cloudy - dt / 0.5); return }
+    if (next !== shared.uClouds.value) { shared.uClouds.value = next; kind = next === real?.texture ? 'real' : 'made up'; if (kind === 'real') { standIn?.dispose(); standIn = null } }
+    cloudy = Math.min(1, cloudy + dt / 0.9)
+  }
+  void load(); void realClouds(`/api/clouds${HANDHELD ? '?small' : ''}`, HANDHELD ? 768 : 1536, stop.signal).then((c) => { if (gone) c.dispose(); else real = c }, () => { real = null })
 
   function arrive() {
     const f = fly!; fly = null; Object.assign(view, f.plan.at(f.plan.seconds)); aim = Math.log(view.height); idle = 0; spin = 0
@@ -132,10 +151,9 @@ export function createEarth({ renderer, dom, calm = false, now = () => new Date(
   function update(dtRaw: number) {
     if (gone) return
     const dt = clamp(dtRaw, 0, 0.1); age += dt
-    if (!painted) { painted = clouds!.paint(renderer); if (!painted && age > 3) void ready_() }
-    if (cloudy < 1 && painted && shared.uClouds.value) cloudy = Math.min(1, cloudy + dt / 0.9)
+    moveClouds(dt)
     // A busy card needs long for the clouds. The Earth does not wait for them longer than a second: they then come softly while it opens.
-    if (opened < 0 && (painted || age > 1) && loaded && age > (calm ? 0 : EARTH.stars * 0.6)) { opened = 0; if (!painted) cloudy = 0; shown() }
+    if (opened < 0 && (kind !== 'none' || age > 1) && loaded && age > (calm ? 0 : EARTH.stars * 0.6)) { opened = 0; if (kind === 'none') cloudy = 0; shown() }
     if (opened >= 0) opened += dt
     const s = clamp(opened / (EARTH.open - EARTH.stars * 0.3), 0, 1); shared.uOpen.value = s * s * (3 - 2 * s); stars.uniforms.uShow.value = clamp(age / EARTH.stars, 0, 1)
     if ((sunAge += dt) > 1) { sunAge = 0; shared.uSun.value.set(...spot(sunOver(now()))) }
@@ -147,8 +165,8 @@ export function createEarth({ renderer, dom, calm = false, now = () => new Date(
     // On a phone the small one is enough until somebody comes near with the fingers: it is 1.6 MB, and most visitors fly on at once.
     if (sharp === 'no' && opened > EARTH.open && (view.height < home * 0.8 ? !fly || !HANDHELD : !HANDHELD && dots * EARTH.fills > 560)) void loadSharp()
     if (sharp === 'there' && !sharpDone) { shared.uSharp.value = Math.min(1, shared.uSharp.value + dt / 0.8); if (shared.uSharp.value === 1) { const [d, n] = [shared.uDay.value!, shared.uNight.value!]; shared.uDay.value = shared.uDaySharp.value; shared.uNight.value = shared.uNightSharp.value; shared.uSharp.value = 0; sharpDone = true; d.dispose(); n.dispose() } }
-    // Clouds go slowly eastward. Near the ground they open, so that one finds one's own town.
-    const a = -(age * EARTH.cloudDrift) * Math.PI / 180, c = Math.cos(a), i = Math.sin(a); shared.uDrift.value.set(c, 0, i, 0, 1, 0, -i, 0, c)
+    // Made-up clouds go slowly eastward; the real ones stay over their places. Near the ground they open, so that one finds one's own town.
+    const a = kind === 'real' ? 0 : -(age * EARTH.cloudDrift) * Math.PI / 180, c = Math.cos(a), i = Math.sin(a); shared.uDrift.value.set(c, 0, i, 0, 1, 0, -i, 0, c)
     const km = view.height * RADIUS_KM; shared.uCloudy.value = cloudy * THREE.MathUtils.smoothstep(Math.log(km), Math.log(fly ? 260 : 550), Math.log(fly ? 1800 : 3600)); shared.uDetail.value = 1 - THREE.MathUtils.smoothstep(km, 2500, 9000)
     shared.uNear.value = 1 - THREE.MathUtils.smoothstep(Math.log(km), Math.log(300), Math.log(5000)); shared.uMoon.value = 1 - THREE.MathUtils.smoothstep(Math.log(km), Math.log(EARTH.moonFrom), Math.log(EARTH.lightsUntil)); falling.update(view.height)
     dot.update(dt, camera.position, 2 * lens.up / h)
@@ -156,7 +174,7 @@ export function createEarth({ renderer, dom, calm = false, now = () => new Date(
     names.update(view, lens, w, h, free() && opened > 0, dt)
   }
   return {
-    scene, camera, ready, update, resize, heading: () => view.heading, veil: () => veil, busy: () => !!fly, view: () => ({ lat: view.lat, lon: view.lon, height: view.height * RADIUS_KM }), waiting: () => tiles.waiting() + Number(sharp === 'asked') + Number(!sharpDone && sharp === 'there'),
+    scene, camera, ready, update, resize, heading: () => view.heading, veil: () => veil, busy: () => !!fly, view: () => ({ lat: view.lat, lon: view.lon, height: view.height * RADIUS_KM }), clouds: () => kind, waiting: () => tiles.waiting() + Number(sharp === 'asked') + Number(!sharpDone && sharp === 'there'),
     north() { if (free()) { northing = true; idle = 0 } },
     zoom(steps) { if (free()) { touched(); anchor = null; aim = clamp(aim - steps * 0.55, lowest(), highest()) } },
     onTap(call) { taps.push(call) }, dot: (p) => dot.set(p),
@@ -164,7 +182,7 @@ export function createEarth({ renderer, dom, calm = false, now = () => new Date(
     flyTo(to) { const plan = planFlight(view, to, home), done = begin(plan, to, true); return { done, skip() { if (fly?.plan === plan && fly.skip < 0) fly.skip = 0 }, height: () => view.height * RADIUS_KM } },
     rise(from) { const plan = planRise(from, home); veil = 1; return begin(plan, from, false) },
     dispose() {
-      if (gone) return; gone = true; stop.abort(); forget(); names.dispose(); tiles.dispose(); falling.dispose(); dot.dispose(); stars.dispose(); globe.dispose(); if (clouds) clouds.dispose(); else shared.uClouds.value?.dispose()
+      if (gone) return; gone = true; stop.abort(); forget(); names.dispose(); tiles.dispose(); falling.dispose(); dot.dispose(); stars.dispose(); globe.dispose(); real?.dispose(); standIn?.dispose()
       for (const t of new Set([shared.uDay.value, shared.uDaySharp.value, shared.uNight.value, shared.uNightSharp.value, day0, night0])) t?.dispose()
       scene.clear(); taps.length = 0; if (fly) { const f = fly; fly = null; f.done() }
     },

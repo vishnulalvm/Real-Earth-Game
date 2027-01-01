@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { createElement } from 'react'
 import { App } from './ui/App'
 import { calmFingers, watchTurning } from './ui/handheld'
-import { FRESH, act, live, say, ui } from './ui/store'
+import { FRESH, act, byDay, live, say, ui } from './ui/store'
 import { createNumbers } from './ui/numbers'
 import { createSizes } from './visit/sizes'
 import { HANDHELD, startFor } from './visit/device'
@@ -16,7 +16,7 @@ import { welcome } from './assets/arrive'
 import { ai } from './assets/link'
 import { openAssets } from './assets/shelf'
 import { createSound } from './sound/sound'
-import { isNight, sunHigh } from './visit/hour'
+import { clockAt, isNight, sunHigh } from './visit/hour'
 import { createMeeting } from './together/meeting'
 import { roomFrom } from './together/wire'
 import { createSpeech, hush } from './speech/speech'
@@ -91,7 +91,7 @@ function start(): void {
     const loading = Promise.all([import('./visit/visit'), prepare()]).then(([m]) => (mine === going ? m.openVisit({ renderer, dom: canvas, place: p, sound, parked: (id, at) => void own.place(id, at), together }) : null))
     loading.catch(() => {})
     // By night one falls through dark clouds.
-    const light = ui.get().day ? 1 : Math.min(1, Math.max(0, (sunHigh(p, Date.now()) + 0.2) / 0.3)); veil.style.background = `rgb(${[24 + 196 * light, 32 + 199 * light, 45 + 193 * light].map(Math.round).join(' ')})`
+    const light = byDay() ? 1 : Math.min(1, Math.max(0, (sunHigh(p, Date.now()) + 0.2) / 0.3)); veil.style.background = `rgb(${[24 + 196 * light, 32 + 199 * light, 45 + 193 * light].map(Math.round).join(' ')})`
     sound.scene('falling'); earth.dot(p); flight = earth.flyTo(p); if (quick) flight.skip(); await flight.done; flight = null
     let next: Visit | null = null; try { next = await loading } catch { /* said below */ }
     if (mine !== going) return next?.dispose()
@@ -104,14 +104,16 @@ function start(): void {
     const first = !localStorage.getItem('walked'), touch = matchMedia('(pointer: coarse)').matches
     if (first) { say(touch ? 'Left thumb walks, right thumb looks around' : 'W A S D to walk, drag to look around', { stays: 6 }); try { localStorage.setItem('walked', '1') } catch { /* fine */ } }
     const met = meeting.landed(first ? 6500 : 600)
-    if (isNight(p) && !ui.get().day) setTimeout(() => { if (visit === next && !ui.get().hint && !ui.get().day) say('It is night here now.', { action: { label: 'Show it by day', run: () => { say(null); ui.set({ day: true }) } }, stays: 12 }) }, (first ? 6500 : 900) + met)
+    // By day only here: at the next place it is again what its clock says.
+    const night = () => { const zone = ui.get().weather?.zone; say(zone === undefined ? 'It is night here now.' : `It is night here now, ${clockAt(zone)}.`, { action: { label: 'Show it by day', run: () => { ui.set({ dayHere: true }); say('By day, only for this visit.', { action: { label: 'Back to night', run: () => { say(null); ui.set({ dayHere: false }) } }, stays: 8 }) } }, stays: 12 }) }
+    if (isNight(p) && !byDay()) setTimeout(() => { if (visit === next && !ui.get().hint && !byDay()) night() }, (first ? 6500 : 900) + met)
   }
   const up = async (p: Place) => { if (earth) { await earth.rise(p); ui.set({ mode: 'earth', making: null }) } }
   /** Back to the Earth. The land is freed. */
   async function back(): Promise<void> {
     if (!visit) return; ui.set({ mode: 'flying', making: null, name: null, bigMap: false }); say(null)
     void saves.setLast({ name: ui.get().name ?? 'the last place', ...visit.here() }); sound.scene('earth')
-    const old = visit; visit = null; old.dispose(); earth = newEarth(); delete document.documentElement.dataset.landed; await up(from)
+    const old = visit; visit = null; ui.set({ dayHere: false }); old.dispose(); earth = newEarth(); delete document.documentElement.dataset.landed; await up(from)
   }
 
   act.earth = () => { going++; void back() }
@@ -156,17 +158,17 @@ function start(): void {
   const opened = (): boolean => { const room = roomFrom(location.hash), p = placeFrom(location.hash); if (p) void go(p, false, () => { if (room && room !== together.room) meeting.open(room, p) }); return !!p }
   earth = newEarth(); sizes.set(ui.get().quality); sizes.apply()
   void earth.ready.then(() => { document.documentElement.dataset.ready = '1'; const back = kept('back'); keep('back', null)
-    if (back) try { const b = JSON.parse(back) as NonNullable<typeof broken>; knows = true; return void fly(b.place, b.home, true) } catch { /* it is not ours */ }
+    if (back) try { const b = JSON.parse(back) as NonNullable<typeof broken>; knows = true; ui.set({ dayHere: b.dayHere === true }); return void fly(b.place, b.home, true) } catch { /* it is not ours */ }
     if (opened()) return
     void saves.last().then((l) => { if (l && ui.get().mode === 'earth' && !going && !ui.get().hint) say(`Go on in ${l.name}?`, { action: { label: 'Go on', run: () => void go(l) }, stays: 14 }) }) })
   addEventListener('hashchange', () => void opened())
-  fetch('/api/world').then((r) => (r.ok ? r.json() : Promise.reject(Error(String(r.status))))).then((w: { credits: { text: string; links?: { words: string; url: string }[] }[]; sharp?: ReturnType<typeof ui.get>['mapbox'] }) => ui.set({ mapbox: w.sharp ?? null, credits: w.credits.map((c) => ({ text: c.text, links: c.links ?? [] })) })).catch(() => say('The server of this page does not answer. The Earth is here, the land is not.', { stays: 10 }))
+  fetch('/api/world').then((r) => (r.ok ? r.json() : Promise.reject(Error(String(r.status))))).then((w: { credits: { layer: string; text: string; links?: { words: string; url: string }[] }[]; sharp?: ReturnType<typeof ui.get>['mapbox'] }) => ui.set({ mapbox: w.sharp ?? null, credits: w.credits.map((c) => ({ layer: c.layer, text: c.text, links: c.links ?? [] })) })).catch(() => say('The server of this page does not answer. The Earth is here, the land is not.', { stays: 10 }))
 
   /** When the graphics card gives up, one stands again where one was, and less is drawn from then on. */
-  let broken: { place: Place; home: boolean } | null = null, waits = 0
+  let broken: { place: Place; home: boolean; /** It is the same visit, so what was lit stays lit. */ dayHere: boolean } | null = null, waits = 0
   canvas.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault(); sizes.broke(); keep('broke', String(Date.now())); const { mode, home } = ui.get()
-    broken = mode === 'earth' ? null : { place: visit && mode === 'ground' ? visit.here() : from, home }; say('The graphics card took a break. One moment.')
+    e.preventDefault(); sizes.broke(); keep('broke', String(Date.now())); const { mode, home, dayHere } = ui.get()
+    broken = mode === 'earth' ? null : { place: visit && mode === 'ground' ? visit.here() : from, home, dayHere }; say('The graphics card took a break. One moment.')
     // Some browsers do not give it back to the same page, only after it was loaded again.
     clearTimeout(waits); waits = window.setTimeout(() => say('The graphics card stopped.', { action: { label: 'Load again', run: () => { if (broken) keep('back', JSON.stringify(broken)); location.reload() } } }), 5000)
   })

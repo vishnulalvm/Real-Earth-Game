@@ -1,6 +1,7 @@
 // The list of all sources of data: what each gives, how good it is, who made it, and what its licence allows. A new source is added here.
 import land from './public.mjs'
 import { openmeteo } from './openmeteo.mjs'
+import { ecmwf } from './ecmwf.mjs'
 import { google, openGoogle } from './google.mjs'
 import { mapbox, openMapbox } from './mapbox.mjs'
 export { forLand, forDisk } from './rules.mjs'
@@ -18,7 +19,7 @@ export function listed(sources) {
   }
   return sources
 }
-export const free = listed([...land, openmeteo])
+export const free = listed([...land, openmeteo, ecmwf])
 export const all = listed([...free, google, mapbox])
 
 /// The sources that this server uses, for /api/world, and the ways of the Google look when it is switched on. Mapbox stands apart, for its words are shown only while a visitor has the sharp ground on.

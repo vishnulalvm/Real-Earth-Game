@@ -33,8 +33,8 @@ test('the world gives the public key of Mapbox and its words, and never a secret
   for (const bad of ['', 'sk.abc.def', 'pk.abc', 'pk.a.b&x=1', 'AIzaSy']) { const o = world(bad); assert(!('sharp' in o), bad); assert(!bad || !JSON.stringify(o).includes(bad)) } assert.equal(said.length, 4); assert(!said.join().includes('sk.abc'))
 })
 test('the world names every source in use, with links', () => {
-  const w = openSources({ google: { on: false } }).world; assert.equal(w.mode, 'public'); assert.deepEqual(w.credits.map(c => c.layer), ['height', 'picture', 'map', 'weather'])
-  const o = w.credits.at(-1); assert(o.links.some(l => l.url === 'https://open-meteo.com/' && o.text.includes(l.words)))
+  const w = openSources({ google: { on: false } }).world; assert.equal(w.mode, 'public'); assert.deepEqual(w.credits.map(c => c.layer), ['height', 'picture', 'map', 'weather', 'clouds'])
+  const c = w.credits.at(-1); assert.match(c.text, /© \d{4} ECMWF, CC BY 4\.0, changed/); assert.equal(c.links.length, 2); const o = w.credits.find(c => c.layer === 'weather'); assert(o.links.some(l => l.url === 'https://open-meteo.com/' && o.text.includes(l.words)))
 })
 test('each service has its own line: a slow one does not hold up another, and none gets too many at once', async () => {
   const at = {}, most = {}, ask = async url => { const { host } = new URL(url); at[host] = (at[host] ?? 0) + 1; most[host] = Math.max(most[host] ?? 0, at[host]); await new Promise(f => setTimeout(f, host === 'slow.test' ? 40 : 1)); at[host]--; return new Response('ok') }

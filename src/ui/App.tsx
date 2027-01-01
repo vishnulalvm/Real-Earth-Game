@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { HANDHELD } from '../visit/device'
+import { clockAt } from '../visit/hour'
 import { ConnectAI } from './ai'
 import { SpeechChoice } from './mic'
 import { ALONE, sideways, TURNS } from './handheld'
@@ -140,7 +141,7 @@ function CreditLine() {
   const credits = useUI((s) => s.credits), mode = useUI((s) => s.mode), sharp = useUI(sharpCredit), line = useRef<HTMLElement>(null)
   // A narrow window needs more lines for them. What stands at the lower edge goes up by as much.
   useEffect(() => { const e = line.current!, seen = new ResizeObserver(() => document.documentElement.style.setProperty('--credits', `${e.offsetHeight}px`)); seen.observe(e, { box: 'border-box' }); return () => seen.disconnect() }, [])
-  return <footer className="credits" ref={line}>{(mode === 'earth' || mode === 'flying' ? [EARTH, ...credits] : credits).map((c, i) => <span key={i}><CreditText credit={c} /></span>)}{sharp && <span className="mapbox"><a href="https://www.mapbox.com/" target="_blank" rel="noreferrer"><img src="/mapbox-logo.svg" alt="Mapbox" width="65" height="17" /></a><CreditText credit={sharp} /></span>}</footer>
+  return <footer className="credits" ref={line}>{(mode === 'earth' || mode === 'flying' ? [EARTH, ...credits] : /* only the Earth shows its clouds from above */ credits.filter((c) => c.layer !== 'clouds')).map((c, i) => <span key={i}><CreditText credit={c} /></span>)}{sharp && <span className="mapbox"><a href="https://www.mapbox.com/" target="_blank" rel="noreferrer"><img src="/mapbox-logo.svg" alt="Mapbox" width="65" height="17" /></a><CreditText credit={sharp} /></span>}</footer>
 }
 
 const Row = ({ icon, children, onClick, note }: { icon: ReactNode; children: ReactNode; onClick: () => void; note?: string }) => <button type="button" className="row" onClick={onClick}>{icon}<span>{children}{note && <small>{note}</small>}</span></button>
@@ -208,7 +209,7 @@ function Settings() {
       <label className="slide">Sound<input type="range" min="0" max="1" step="0.05" value={sound} onChange={(e) => ui.set({ sound: +e.target.value })} /></label>
       <SpeechChoice />
       {mapbox && <><label className="switch">Sharp ground<input type="checkbox" role="switch" aria-describedby="sharp-note" checked={sharp} onChange={(e) => ui.set({ sharp: e.target.checked })} /></label><p className="note" id="sharp-note">Live satellite pictures from Mapbox. Mapbox then sees which area you look at.</p></>}
-      <label className="switch">Always by day<input type="checkbox" role="switch" checked={day} onChange={(e) => ui.set({ day: e.target.checked })} /></label>
+      <label className="switch">Always by day<input type="checkbox" role="switch" checked={day} onChange={(e) => ui.set({ day: e.target.checked, dayHere: false })} /></label>
       <label className="switch">Less movement<input type="checkbox" role="switch" checked={calm} onChange={(e) => ui.set({ calm: e.target.checked })} /></label>
       <button type="button" className="forget" onBlur={() => setSure(false)} onClick={() => { if (!sure) return setSure(true); setSure(false); act.forgetAll() }}>{sure ? 'Tap again to forget it all' : 'Forget my places and settings'}</button>
     </>
@@ -216,9 +217,9 @@ function Settings() {
 }
 function WeatherPanel() {
   const w = useUI((s) => s.weather); if (!w) return null
-  if (w.missing) return <p className="note">Weather not available. It is tried again every few minutes.</p>
+  if (w.missing) return <p className="note">The real weather of this place is not known just now. What you see is a made-up mild day. It is asked for again every few minutes.</p>
   // Open-Meteo wants its link beside its numbers.
-  return <><dl><dt>Temperature</dt><dd>{Math.round(w.temperature)} °C</dd><dt>Wind</dt><dd>{Math.round(w.wind)} km/h</dd><dt>Rain</dt><dd>{w.rain < 0.05 ? 'none' : `${w.rain.toFixed(1)} mm an hour`}</dd><dt>Humidity</dt><dd>{Math.round(w.humidity)} %</dd><dt>Read</dt><dd>{w.age < 90 ? 'just now' : `${Math.round(w.age / 60)} minutes ago`}</dd></dl><p className="note links"><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a></p></>
+  return <><dl>{w.zone !== undefined && <><dt>Time here</dt><dd>{clockAt(w.zone)}</dd></>}<dt>Temperature</dt><dd>{Math.round(w.temperature)} °C</dd><dt>Wind</dt><dd>{Math.round(w.wind)} km/h{w.gusts !== undefined && w.gusts >= w.wind + 8 && `, gusts ${Math.round(w.gusts)}`}</dd><dt>Rain</dt><dd>{w.rain < 0.05 ? 'none' : `${w.rain.toFixed(1)} mm an hour`}</dd><dt>Humidity</dt><dd>{Math.round(w.humidity)} %</dd>{w.sight !== undefined && <><dt>You can see</dt><dd>{w.sight < 1000 ? `${Math.round(w.sight / 10) * 10} m` : `${Math.round(w.sight / 1000)} km`} far</dd></>}<dt>Read</dt><dd>{w.age < 90 ? 'just now' : `${Math.round(w.age / 60)} minutes ago`}</dd></dl><p className="note links"><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a></p></>
 }
 const TITLES = { menu: '', places: 'Places', settings: 'Settings', credits: 'Credits', weather: 'Weather here', assets: 'My assets', friends: 'People near you' }
 
@@ -228,7 +229,7 @@ function Corner() {
   if (mode === 'flying' || mode === 'making') return null
   return (
     <div className={`corner${panel ? ' open' : ''}`}>
-      {mode === 'ground' && weather && !weather.missing && <button type="button" className="weather" aria-label={`Weather: ${weather.words}`} onClick={() => open(panel === 'weather' ? null : 'weather')}><Icon.Weather symbol={weather.symbol} /><Rolling value={Math.round(weather.temperature)} />°</button>}
+      {mode === 'ground' && weather && (weather.failed || !weather.missing) && <button type="button" className="weather" aria-label={weather.missing ? 'Weather: not known just now' : `Weather: ${weather.words}`} onClick={() => open(panel === 'weather' ? null : 'weather')}><Icon.Weather symbol={weather.missing ? 'cloud' : weather.symbol} />{weather.missing ? '?' : <><Rolling value={Math.round(weather.temperature)} />°</>}</button>}
       {HANDHELD && mode === 'ground' && <ViewButton />}
       <Round className="menu" label={panel ? 'Close' : 'Menu'} onClick={() => open(panel ? null : 'menu')}>{panel ? <Icon.Close /> : <Icon.Menu />}</Round>
       {panel && (

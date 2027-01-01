@@ -9,7 +9,7 @@ import { forLand } from './sources/rules.mjs'
 const { round } = openMeteo, no = (status, why) => Object.assign(Error(why), { status })
 /// Milliseconds: how long an answer is new, how long an old one is better than none, and how long a service that failed is left alone.
 const FRESH = 15 * 60e3, USABLE = 6 * 3600e3, PAUSE = 60e3
-/// Places kept in memory, and the calls an hour that the free service allows us (10000 a day, and a season counts as 9).
+/// Places kept in memory, and the calls an hour that the free service allows us (10000 a day; a season counts as 9, and the weather of now as its source says).
 const PLACES = 2000, FREE = 400, SEASON = 9
 /// Stations: how old a reading may be, and in km up to where it counts fully and from where it does not count.
 const RECENT = 90 * 60e3, NEAR = 3, FAR = 25
@@ -30,6 +30,8 @@ export function blend(weather, readings, at, now) {
     else out[k] = round(mean(v => v), k === 'rain' ? 2 : k === 'humidity' ? 0 : 1)
     have.forEach(s => used.add(s))
   }
+  // The gusts go with the wind that a station measured.
+  if (Number.isFinite(weather.gusts)) out.gusts = round(Math.max(out.wind, weather.gusts + out.wind - weather.wind), 1)
   return { ...out, source: used.size ? `Open-Meteo and ${used.size} weather station${used.size > 1 ? 's' : ''} of players nearby` : 'Open-Meteo' }
 }
 
@@ -38,7 +40,7 @@ export function openWeather({ root, stations = async (lat, lon) => [], key = pro
   const how = { key, ...ask ? { fetch: ask } : {} }, places = new Map(), seasons = new Map(), calls = [], open = gate(60, { now })
   // Nothing of the address may get into a log, for the key is in it.
   const log = e => console.error('weather:', key ? String(e.message).replaceAll(key, '***') : e.message)
-  const spend = n => { if (key) return; const t = now(); while (calls.length && calls[0] <= t - 3600e3) calls.shift(); if (calls.length + n > FREE) throw Error('the free calls of this hour are used up'); for (let i = 0; i < n; i++) calls.push(t) }
+  const spend = n => { if (key) return; const t = now(); while (calls.length && calls[0].t <= t - 3600e3) calls.shift(); if (calls.reduce((sum, c) => sum + c.n, n) > FREE + 1e-6) throw Error('the free calls of this hour are used up'); calls.push({ t, n }) }
 
   const number = (q, name, most) => { const t = q.get(name)?.trim(), v = t ? +t : NaN; if (!(Math.abs(v) <= most)) throw no(400, `"${name}" must be a number from -${most} to ${most}.`); return v }
   const check = (q, req) => { if (!open(req)) throw no(429, 'That was more than 60 questions in a minute. Wait a little.'); return { lat: number(q, 'lat', 90), lon: number(q, 'lon', 180) } }
@@ -49,7 +51,7 @@ export function openWeather({ root, stations = async (lat, lon) => [], key = pro
   async function publicly(lat, lon) {
     const name = `${lat},${lon}`; let p = places.get(name)
     if (!p) { for (const [k, o] of places) { if (places.size < PLACES) break; if (!o.under) places.delete(k) } places.set(name, p = { at: -Infinity, again: 0 }) }
-    if (now() - p.at >= FRESH && now() >= p.again) await (p.under ??= (async () => { spend(1); p.weather = await openMeteo.now(lat, lon, how); p.at = now() })().catch(e => { p.again = now() + PAUSE; log(e) }).finally(() => { p.under = null }))
+    if (now() - p.at >= FRESH && now() >= p.again) await (p.under ??= (async () => { spend(openMeteo.COST); p.weather = await openMeteo.now(lat, lon, how); p.at = now() })().catch(e => { p.again = now() + PAUSE; log(e) }).finally(() => { p.under = null }))
     if (now() - p.at > USABLE) throw no(503, 'The weather is not available just now. Try again in a few minutes.')
     return p
   }

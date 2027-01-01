@@ -17,8 +17,8 @@ export interface RoomShown { line: Line | 'full'; link: string | null; /** The a
 /** The microphone. 'refused': the visitor or the phone does not allow it. 'none': this browser cannot write down what is said. */
 export type Mic = 'off' | 'starting' | 'on' | 'refused' | 'none'
 export interface Hint { text: string; action?: { label: string; run: () => void }; /** Seconds until it goes away by itself. Missing: it stays until something else is said. */ stays?: number }
-export interface Credit { text: string; links: { words: string; url: string }[] }
-export interface WeatherShown { symbol: string; words: string; temperature: number; wind: number; rain: number; humidity: number; age: number; missing: boolean }
+export interface Credit { /** height, picture, map, weather or clouds. */ layer?: string; text: string; links: { words: string; url: string }[] }
+export interface WeatherShown { symbol: string; words: string; temperature: number; wind: number; rain: number; humidity: number; age: number; missing: boolean; /** It was asked for and did not come, see Reading. */ failed: boolean; /** km/h and metres, where they are known. */ gusts?: number; sight?: number; /** The clock of the place, see Weather. */ zone?: number }
 export type Quality = 'auto' | 'low' | 'medium' | 'high'
 export interface State {
   mode: Mode; panel: Panel; hint: Hint | null
@@ -32,8 +32,8 @@ export interface State {
   weather: WeatherShown | null
   credits: Credit[]
   quality: Quality; calm: boolean; sees: number
-  /** Show the place by day, also at night. */
-  day: boolean
+  /** Always by day, also at night: a setting. `dayHere`: only at this place, from the button that is offered at night. It ends when one leaves, and is not saved. */
+  day: boolean; dayHere: boolean
   /** Sharp ground: live satellite pictures of Mapbox around the person. Off until the visitor wants it. */
   sharp: boolean
   /** The public key for it, and the words that have to be shown with it. null: the server has no key, so the switch is not there. */
@@ -67,24 +67,26 @@ export interface State {
   /** The language that the visitor speaks, like "ml-IN". */
   speaks: string
 }
-const kept = (() => { try { return JSON.parse(localStorage.getItem('settings') ?? '{}') as Partial<State> } catch { return {} } })()
+const kept = (() => { try { return JSON.parse(localStorage.getItem('settings') ?? '{}') as Partial<State> & { always?: boolean } } catch { return {} } })()
 /** The language of the phone, until the visitor chooses another one. */
 const LANGUAGE = navigator.language || 'en-IN'
 const calmSystem = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let state: State = {
   mode: 'earth', panel: null, hint: null, making: null, view: 'behind', assets: [], finding: false, no: 0, name: null, bigMap: false, weather: null, credits: [],
-  quality: (['auto', 'low', 'medium', 'high'] as const).find((q) => q === kept.quality) ?? 'auto', calm: typeof kept.calm === 'boolean' ? kept.calm : calmSystem, day: kept.day === true, sharp: kept.sharp === true, mapbox: null, sound: typeof kept.sound === 'number' ? Math.min(1, Math.max(0, kept.sound)) : 0.6, kmh: null, beside: false, bike: false, horn: false, lamps: false, tipped: false, upright: false, kept: [], room: null, home: false, asking: null, mic: 'off', heard: null, speaks: typeof kept.speaks === 'string' ? kept.speaks.slice(0, 20) : LANGUAGE, called: typeof kept.called === 'string' ? kept.called.slice(0, 20) : '', sees: typeof kept.sees === 'number' ? Math.min(1, Math.max(0, kept.sees)) : 0.7,
+  quality: (['auto', 'low', 'medium', 'high'] as const).find((q) => q === kept.quality) ?? 'auto', calm: typeof kept.calm === 'boolean' ? kept.calm : calmSystem, /* Not the older name "day": the button for one place had written that too. */ day: kept.always === true, dayHere: false, sharp: kept.sharp === true, mapbox: null, sound: typeof kept.sound === 'number' ? Math.min(1, Math.max(0, kept.sound)) : 0.6, kmh: null, beside: false, bike: false, horn: false, lamps: false, tipped: false, upright: false, kept: [], room: null, home: false, asking: null, mic: 'off', heard: null, speaks: typeof kept.speaks === 'string' ? kept.speaks.slice(0, 20) : LANGUAGE, called: typeof kept.called === 'string' ? kept.called.slice(0, 20) : '', sees: typeof kept.sees === 'number' ? Math.min(1, Math.max(0, kept.sees)) : 0.7,
 }
 /** How the settings are for somebody who comes for the first time. */
-export const FRESH = { quality: 'auto', calm: calmSystem, sees: 0.7, day: false, sharp: false, sound: 0.6, called: '', speaks: LANGUAGE } as const
+export const FRESH = { quality: 'auto', calm: calmSystem, sees: 0.7, day: false, dayHere: false, sharp: false, sound: 0.6, called: '', speaks: LANGUAGE } as const
+/** Is the place shown by day, whatever its clock says? */
+export const byDay = (s: State = state): boolean => s.day || s.dayHere
 const listeners = new Set<() => void>()
 export const ui = {
   get: () => state,
   set(change: Partial<State>): void {
     if (Object.entries(change).every(([k, v]) => state[k as keyof State] === v)) return
     state = { ...state, ...change }
-    if ('quality' in change || 'calm' in change || 'sees' in change || 'day' in change || 'sharp' in change || 'sound' in change || 'called' in change || 'speaks' in change) try { localStorage.setItem('settings', JSON.stringify({ quality: state.quality, calm: state.calm, sees: state.sees, day: state.day, sharp: state.sharp, sound: state.sound, called: state.called, speaks: state.speaks })) } catch { /* a private window keeps nothing */ }
+    if ('quality' in change || 'calm' in change || 'sees' in change || 'day' in change || 'sharp' in change || 'sound' in change || 'called' in change || 'speaks' in change) try { localStorage.setItem('settings', JSON.stringify({ quality: state.quality, calm: state.calm, sees: state.sees, always: state.day, sharp: state.sharp, sound: state.sound, called: state.called, speaks: state.speaks })) } catch { /* a private window keeps nothing */ }
     for (const l of listeners) l()
   },
   on: (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } },

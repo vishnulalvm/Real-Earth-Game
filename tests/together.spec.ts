@@ -20,7 +20,7 @@ async function open(browser: Browser, url: string, name: string, size = { viewpo
   const page = await (await browser.newContext(size)).newPage(), wrong: string[] = [], asked: string[] = []; let lines = 0
   page.on('pageerror', (e) => wrong.push(e.message)); page.on('request', (r) => asked.push(r.url())); page.on('websocket', (w) => { asked.push(w.url()); lines++; w.on('close', () => { lines-- }) })
   await page.addInitScript((name) => {
-    localStorage.setItem('settings', JSON.stringify({ called: name, day: true, quality: 'low', speaks: 'ml-IN' })); localStorage.setItem('walked', '1')
+    localStorage.setItem('settings', JSON.stringify({ called: name, always: true, quality: 'low', speaks: 'ml-IN' })); localStorage.setItem('walked', '1')
     let now: { onstart?: () => void; onend?: () => void; onresult?: (e: unknown) => void } | null = null, results: unknown[] = []
     class Pretend { start() { now = this as never; results = []; setTimeout(() => now?.onstart?.(), 30) } stop() { setTimeout(() => (this as unknown as { onend?: () => void }).onend?.(), 30) } abort() { this.stop() } }
     Object.assign(window, { SpeechRecognition: Pretend, webkitSpeechRecognition: Pretend, said: (words: string, final = false) => { const all = [...results, Object.assign([{ transcript: words, confidence: final ? 0.9 : 0.4 }], { isFinal: final })]; if (final) results = all; now?.onresult?.({ results: all }) } })

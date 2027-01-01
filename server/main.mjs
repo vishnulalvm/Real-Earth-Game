@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { openSquares } from './squares.mjs'
 import { openSources } from './sources/index.mjs'
 import { openWeather } from './weather.mjs'
+import { openClouds } from './clouds.mjs'
 import { openGiving } from './giving.mjs'
 import { farWays } from './far.mjs'
 import { openLive } from './together/live.mjs'
@@ -27,7 +28,7 @@ export function serve({ root = join(HERE, '../store'), game = process.env.GAME ?
     ['GET', /^\/api\/world$/, () => ({ start, ...known.world })],
     ['GET', /^\/api\/square\/15\/(\d{1,5})\/(\d{1,5})$/, async (m, q, req) => { if (q.has('gift')) return giving.preview(+m[1], +m[2], q.get('gift'), req); if (!squares.has(+m[1], +m[2]) && !making(req)) throw no(429, 'You asked for very much new land. Wait a few minutes.'); const s = await squares.get(+m[1], +m[2]); return +q.get('have') === s.version ? null : await squares.bytes(s).then(b => Object.assign(b, { same: `${s.x}/${s.y}/${b.readUInt32LE(20)}` })) }],
     ['GET', /^\/api\/changes$/, (m, q) => squares.since(Math.max(0, Math.floor(+q.get('since')) || 0))],
-    ...farWays(root, squares.sources), ...known.ways, ...weather.ways, ...giving.ways, ...mcp.ways,
+    ...farWays(root, squares.sources), ...known.ways, ...weather.ways, ...openClouds({ root }).ways, ...giving.ways, ...mcp.ways,
   ]
   const server = createServer(async (req, res) => {
     // Shared memory for the threads of the game needs the first two.
@@ -57,4 +58,6 @@ export function serve({ root = join(HERE, '../store'), game = process.env.GAME ?
   server.on('upgrade', live.up)
   return new Promise((ok, bad) => server.once('error', bad).listen(port, host, () => ok({ port: server.address().port, squares, close: () => live.close().then(() => new Promise(f => { server.closeAllConnections(); server.close(() => { weather.close(); giving.close(); mcp.close(); squares.close(); f() }) })) })))
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) { for (const f of ['.env', '../.env']) try { process.loadEnvFile(join(HERE, f)) } catch (e) { if (e.code !== 'ENOENT') throw e }; const s = await serve({ port: +(process.env.PORT ?? 8787) }); console.log(`Real Earth: http://localhost:${s.port}`) }
+if (process.argv[1] === fileURLToPath(import.meta.url)) { for (const f of ['.env', '../.env']) try { process.loadEnvFile(join(HERE, f)) } catch (e) { if (e.code !== 'ENOENT') throw e }; const s = await serve({ port: +(process.env.PORT ?? 8787) }); console.log(`Real Earth: http://localhost:${s.port}`)
+  // The clouds of the world come from far away and can need half a minute. So they are fetched before somebody waits for them.
+  const look = () => fetch(`http://localhost:${s.port}/api/clouds?small`).then(r => r.arrayBuffer()).catch(() => {}); look(); setInterval(look, 20 * 60e3).unref() }
