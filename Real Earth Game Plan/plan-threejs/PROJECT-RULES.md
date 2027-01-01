@@ -26,6 +26,7 @@ All of this works in the server already. Do not write it again in the browser.
 
 - TypeScript, Vite, three.js with `WebGLRenderer`. React only for buttons and panels. The loop that draws never runs inside React.
 - Rapier (`@dimforge/rapier3d-compat`) for walking, bumping and driving.
+- `ws` for the live connection between people, on the server only.
 - Vitest for logic. Playwright for the browser, with the Chrome that is installed (`channel: 'chrome'`), so no browser has to be downloaded.
 - Small movements of buttons and panels: plain CSS. No package for animation.
 - Ask before you add any other package. We need none for reading maps, for the server does that.
@@ -46,7 +47,11 @@ These were the newest on 31 December 2026: three 0.188.0, Rapier 0.21.0, React 1
   src/sky/         sun, sky, clouds, rain, mist, wind
   src/person/      walking, jeep, camera, controls
   src/assets/      the visitor's own things: photos that were cut out, and 3D files. See ASSETS in the contract. Riding them is in src/person/bike*.ts
-  src/ui/          buttons and panels (React)
+  src/together/    everybody nearby: bodies, names and words over the head
+  src/speech/      the microphone: the speech program of the phone writes down what is said
+  src/ui/          buttons and panels (React). phone.tsx and phone.css are only for fingers
+  server/mcp/      the MCP server: the visitor's own AI makes things for "My assets"
+  server/together/ the live connections between people who are near each other
   server/          Node: fetches, stores, serves, takes gifts. Copied from the Blood project
   tests/           Vitest and Playwright
   tools/           scripts to start, check and look
@@ -111,10 +116,20 @@ These services are free gifts. Load only what is needed, a few requests at a tim
 - Google's content may not be stored, and nothing may be derived from it. So the server has a switch in its `.env` that is off until the owner gives a key. Then it is only a **way of looking**, shown by itself, live, with Google's credit. It never enters stored squares, and it is never mixed with other maps or with what users gave.
 - Read Google's newest terms again before the switch is used for the first time.
 
+## Mapbox
+
+- Decided by the owner on 1 January 2027: a setting "Sharp ground" lays live satellite pictures of Mapbox over the ground near the person. It is off until the visitor switches it on.
+- It is the one exception to "the browser asks only our server". Mapbox forbids to pass its pictures on, so the browser asks Mapbox itself. Mapbox then learns which area somebody looks at, and the setting says so.
+- Its pictures are never stored on the server, never mixed into a square, and nothing is made from them. Its sign and its words are on the screen as long as they are.
+- The key is public and stands in the `.env` of the project, which is not in git. Before the page goes online: a key of its own, limited to the address of the page, and a written answer from Mapbox that its pictures may lie under data of OpenStreetMap.
+- Tests use made-up pictures, never the real key.
+
 ## The place of the visitor
 
 - The browser asks for permission. We ask only after a tap on the location button, never when the page opens.
 - The exact place stays in the browser. The server hears only which squares are needed, and for the weather the middle of the square. It writes neither into a file with a name or an address.
+- **Everyone nearby sees everyone** (decided by the owner on 1 January 2027; before that only friends in a room did). From the moment somebody lands, their place, name and written-down speech go through our server to the people near them, also when they came down at their own location. The page says so in one line before the first flight. The server passes it on and never saves it or writes it into a log. A friend's link still brings friends together at one place. See TOGETHER in `contract.txt`.
+- **Speech** (decided on 1 January 2027): the speech program of the phone itself (Web Speech) writes down what is said. So the voice goes to the maker of the browser, never to our server. Only the words come to us. The microphone is off until the visitor taps its button, and the button always shows when it is on.
 - It is not kept after the visit, unless the visitor saves the place.
 - The browser gives the location only on `https` or on `localhost`. On a laptop it can be wrong by some hundred metres or more. So the visitor can correct the place by tapping.
 
@@ -126,11 +141,12 @@ These services are free gifts. Load only what is needed, a few requests at a tim
 
 - lower right: small round buttons, dark and a little see-through, with thin white symbols: location, compass, view, minus and plus
 - lower left: a round map, only on the ground
+- on a phone or tablet: only sideways. Held upright, the page asks to turn it. A joystick is at the lower left, so the round map goes to the top left. A button for the microphone is with the other buttons
 - top: one line for a hint, only when there is something to say. It goes away by itself
-- lower edge: the credits, one small line
+- lower edge: the credits, one small line, for 7 seconds on the Earth and after each landing. Then they stand in Menu, Credits. The line of Mapbox stays while sharp ground is on
 - everything else is behind one menu button
 
-After 4 seconds without touching anything, all of it except the credits fades to a third. It comes back with the first movement of the mouse, a key or a touch.
+After 4 seconds without touching anything, all of it fades to a third. Only the credits do not: they have their own 7 seconds. It comes back with the first movement of the mouse, a key or a touch.
 
 **One typeface, two sizes, white on dark.** Colour belongs to the world. The only colour of our own is the blue of "you are here". Use the words that people use: "Your location", "Fly here", "Back to the Earth".
 
@@ -165,7 +181,7 @@ Rules for all of them:
 
 ## Not allowed
 
-- **Nothing of Google in stored land**, and nothing derived from it: see "Google".
+- **Nothing of Google or Mapbox in stored land**, and nothing derived from it: see "Google" and "Mapbox".
 - No newer satellite pictures from EOX than 2016. They need a paid licence for business.
 - No real farmers, no real device readings, no names or exact places of customers.
 - No secret keys in the browser code or in git.
@@ -174,7 +190,9 @@ Rules for all of them:
 - Do not publish, buy, sign up for or delete anything without a clear yes from the owner.
 - No new MD file without a yes from the owner. Documentation belongs into `Real Earth Game Plan`, never between the code. Notes go into `.txt` files there.
 
-## Credits that must always be visible
+## Credits
+
+Decided by the owner on 1 January 2027: the credits leave the lower edge, because they are in the menu already. They are shown for 7 seconds on the Earth and after each landing, and always in Menu, Credits. They were not removed completely, because some licences want to be seen with the picture or the map. Read on that day: OpenStreetMap lets them go after 5 seconds when a menu has them. EOxCloudless wants to be "clearly visible wherever the imagery is displayed", OpenMapTiles in the corner of the map, Open-Meteo beside its numbers (it has a link in the weather panel). **Check this again, and ask EOX, before the page goes online.** The line of Mapbox, with links that work, stays as long as its pictures are seen.
 
 Take the texts and links from `/api/world` and show every one of them. Today they are:
 

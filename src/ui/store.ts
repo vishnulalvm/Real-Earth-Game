@@ -2,13 +2,20 @@
 import { useSyncExternalStore } from 'react'
 import type { Place } from '../world/geo'
 import type { KeptPlace } from '../saving/saving'
+import type { State as Line } from '../together/talk'
 
 export type Mode = 'earth' | 'flying' | 'making' | 'ground'
-export type Panel = 'menu' | 'places' | 'settings' | 'credits' | 'weather' | 'assets' | null
+export type Panel = 'menu' | 'places' | 'settings' | 'credits' | 'weather' | 'assets' | 'friends' | null
 /** From where one looks: behind the person or jeep, through the eyes, or from high above. */
 export type ViewShown = 'behind' | 'eyes' | 'above'
 /** One of the visitor's own things. `placed`: it stands somewhere in the world. */
 export interface AssetShown { id: string; name: string; small: string | null; placed: boolean }
+/** Somebody who is near, or a friend wherever they are. `friend`: they came by the same link. `far`: metres, or null while they come down. */
+export interface FriendShown { id: number; name: string; colour: string; friend: boolean; far: number | null; away: boolean }
+/** `link`: it brings friends into one's own room, null: none was made. 'full': the room has no place. */
+export interface RoomShown { line: Line | 'full'; link: string | null; /** The address of the page means this computer only. */ onlyHere: boolean; colour: string | null; friends: FriendShown[] }
+/** The microphone. 'refused': the visitor or the phone does not allow it. 'none': this browser cannot write down what is said. */
+export type Mic = 'off' | 'starting' | 'on' | 'refused' | 'none'
 export interface Hint { text: string; action?: { label: string; run: () => void }; /** Seconds until it goes away by itself. Missing: it stays until something else is said. */ stays?: number }
 export interface Credit { text: string; links: { words: string; url: string }[] }
 export interface WeatherShown { symbol: string; words: string; temperature: number; wind: number; rain: number; humidity: number; age: number; missing: boolean }
@@ -27,34 +34,57 @@ export interface State {
   quality: Quality; calm: boolean; sees: number
   /** Show the place by day, also at night. */
   day: boolean
+  /** Sharp ground: live satellite pictures of Mapbox around the person. Off until the visitor wants it. */
+  sharp: boolean
+  /** The public key for it, and the words that have to be shown with it. null: the server has no key, so the switch is not there. */
+  mapbox: { token: string; credit: Credit } | null
   /** 0..1 */
   sound: number
   /** The jeep: how fast it goes when somebody drives it, and whether one stands beside it. */
   kmh: number | null; beside: boolean
   /** It is the visitor's own bike that one rides or stands beside, not the jeep. */
   bike: boolean
+  /** What one drives: has it a horn, do its lamps shine, and does it lie on its side? */
+  horn: boolean; lamps: boolean; tipped: boolean
   view: ViewShown
   /** The visitor's own things, from the page /give. */
   assets: AssetShown[]
   /** The places that the visitor saved in this browser. */
   kept: KeptPlace[]
+  /** Who is near. null: one is not on the ground, and nobody is told anything. */
+  room: RoomShown | null
+  /** The name that the others see. It may be empty. */
+  called: string
+  /** The visit began with the location button, so this may be somebody's home. */
+  home: boolean
+  /** A place was chosen, and before the flight the visitor is asked for a name. null: nothing is asked. */
+  asking: { place: Place; home: boolean } | null
+  /** A phone or tablet is held upright. Then a page asks to turn it, and everything else rests. */
+  upright: boolean
+  mic: Mic
+  /** What the visitor is saying just now, as far as it is written down already. */
+  heard: string | null
+  /** The language that the visitor speaks, like "ml-IN". */
+  speaks: string
 }
 const kept = (() => { try { return JSON.parse(localStorage.getItem('settings') ?? '{}') as Partial<State> } catch { return {} } })()
+/** The language of the phone, until the visitor chooses another one. */
+const LANGUAGE = navigator.language || 'en-IN'
 const calmSystem = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let state: State = {
   mode: 'earth', panel: null, hint: null, making: null, view: 'behind', assets: [], finding: false, no: 0, name: null, bigMap: false, weather: null, credits: [],
-  quality: (['auto', 'low', 'medium', 'high'] as const).find((q) => q === kept.quality) ?? 'auto', calm: typeof kept.calm === 'boolean' ? kept.calm : calmSystem, day: kept.day === true, sound: typeof kept.sound === 'number' ? Math.min(1, Math.max(0, kept.sound)) : 0.6, kmh: null, beside: false, bike: false, kept: [], sees: typeof kept.sees === 'number' ? Math.min(1, Math.max(0, kept.sees)) : 0.7,
+  quality: (['auto', 'low', 'medium', 'high'] as const).find((q) => q === kept.quality) ?? 'auto', calm: typeof kept.calm === 'boolean' ? kept.calm : calmSystem, day: kept.day === true, sharp: kept.sharp === true, mapbox: null, sound: typeof kept.sound === 'number' ? Math.min(1, Math.max(0, kept.sound)) : 0.6, kmh: null, beside: false, bike: false, horn: false, lamps: false, tipped: false, upright: false, kept: [], room: null, home: false, asking: null, mic: 'off', heard: null, speaks: typeof kept.speaks === 'string' ? kept.speaks.slice(0, 20) : LANGUAGE, called: typeof kept.called === 'string' ? kept.called.slice(0, 20) : '', sees: typeof kept.sees === 'number' ? Math.min(1, Math.max(0, kept.sees)) : 0.7,
 }
 /** How the settings are for somebody who comes for the first time. */
-export const FRESH = { quality: 'auto', calm: calmSystem, sees: 0.7, day: false, sound: 0.6 } as const
+export const FRESH = { quality: 'auto', calm: calmSystem, sees: 0.7, day: false, sharp: false, sound: 0.6, called: '', speaks: LANGUAGE } as const
 const listeners = new Set<() => void>()
 export const ui = {
   get: () => state,
   set(change: Partial<State>): void {
     if (Object.entries(change).every(([k, v]) => state[k as keyof State] === v)) return
     state = { ...state, ...change }
-    if ('quality' in change || 'calm' in change || 'sees' in change || 'day' in change || 'sound' in change) try { localStorage.setItem('settings', JSON.stringify({ quality: state.quality, calm: state.calm, sees: state.sees, day: state.day, sound: state.sound })) } catch { /* a private window keeps nothing */ }
+    if ('quality' in change || 'calm' in change || 'sees' in change || 'day' in change || 'sharp' in change || 'sound' in change || 'called' in change || 'speaks' in change) try { localStorage.setItem('settings', JSON.stringify({ quality: state.quality, calm: state.calm, sees: state.sees, day: state.day, sharp: state.sharp, sound: state.sound, called: state.called, speaks: state.speaks })) } catch { /* a private window keeps nothing */ }
     for (const l of listeners) l()
   },
   on: (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } },
@@ -62,9 +92,9 @@ export const ui = {
 export const useUI = <T,>(pick: (s: State) => T): T => useSyncExternalStore(ui.on, () => pick(state))
 
 /** What the buttons do. The page fills these in. */
-export interface Actions { locate: () => void; north: () => void; view: () => void; zoom: (by: number) => void; fly: (p: Place) => void; earth: () => void; skip: () => void; jeep: () => void; /** Gets on what stands beside, or off again: jeep or bike. */ ride: () => void; /** Puts one of the visitor's things where one stands, or takes it away. */ asset: (id: string, put: boolean) => void; keep: () => void; forget: (id: string) => void; forgetAll: () => void; stick: (x: number, y: number, run: boolean) => void; map: (canvas: HTMLCanvasElement, big: boolean) => void; correct: (x: number, y: number) => void }
+export interface Actions { locate: () => void; north: () => void; view: () => void; zoom: (by: number) => void; fly: (p: Place) => void; earth: () => void; skip: () => void; jeep: () => void; /** Gets on what stands beside, or off again: jeep or bike. */ ride: () => void; /** Puts one of the visitor's things where one stands, or takes it away. */ asset: (id: string, put: boolean) => void; keep: () => void; forget: (id: string) => void; forgetAll: () => void; stick: (x: number, y: number, run: boolean) => void; map: (canvas: HTMLCanvasElement, big: boolean) => void; correct: (x: number, y: number) => void; /** Makes a room here, with a link for friends. */ invite: () => void; leaveRoom: () => void; call: (name: string) => void; goTo: (id: number) => void; /** The name is given: now the flight begins. */ named: (name: string) => void; /** No flight after all. */ notNamed: () => void; /** Switches the microphone on or off. */ mic: () => void; /** For fingers, what the keys do for others: Space, H, L and R. */ jump: () => void; brake: (on: boolean) => void; horn: () => void; lamps: () => void; lift: () => void }
 const nothing = () => {}
-export const act: Actions = { locate: nothing, north: nothing, view: nothing, zoom: nothing, fly: nothing, earth: nothing, skip: nothing, jeep: nothing, ride: nothing, asset: nothing, keep: nothing, forget: nothing, forgetAll: nothing, stick: nothing, map: nothing, correct: nothing }
+export const act: Actions = { locate: nothing, north: nothing, view: nothing, zoom: nothing, fly: nothing, earth: nothing, skip: nothing, jeep: nothing, ride: nothing, asset: nothing, keep: nothing, forget: nothing, forgetAll: nothing, stick: nothing, map: nothing, correct: nothing, invite: nothing, leaveRoom: nothing, call: nothing, goTo: nothing, named: nothing, notNamed: nothing, mic: nothing, jump: nothing, brake: nothing, horn: nothing, lamps: nothing, lift: nothing }
 
 /** Things that change in every frame go straight to their element, past React. */
 export const live: { heading: (degrees: number) => void } = { heading: nothing }

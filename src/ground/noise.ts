@@ -1,5 +1,6 @@
 /** One small picture of chance, made once, that repeats without a seam. Reading it is much cheaper than calculating noise for every point, and its smaller copies fade fine grain far away by themselves. */
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat } from 'three'
+import { given } from '../visit/given'
 
 export const NOISE_SIZE = 512
 /** The same numbers in every visit: the ground of a place must not change. */
@@ -70,10 +71,10 @@ export function noiseBytes(n = NOISE_SIZE): Uint8Array {
 }
 
 let made: DataTexture | null = null
-/** The one noise texture for all squares. Call it early (it takes some 50 ms once), so that no frame waits for it. */
+/** The one noise texture for all squares. A worker has mostly made its numbers before (see visit/ahead.ts), else they take some 50 ms, and a quarter of a second on a phone. */
 export function groundNoise(): DataTexture {
   if (made) return made
-  made = new DataTexture(noiseBytes(), NOISE_SIZE, NOISE_SIZE, RGBAFormat)
+  made = new DataTexture((given.noise ?? noiseBytes()) as Uint8Array<ArrayBuffer>, NOISE_SIZE, NOISE_SIZE, RGBAFormat)
   made.wrapS = made.wrapT = RepeatWrapping; made.magFilter = LinearFilter; made.minFilter = LinearMipmapLinearFilter; made.generateMipmaps = true; made.anisotropy = 4; made.needsUpdate = true
   return made
 }

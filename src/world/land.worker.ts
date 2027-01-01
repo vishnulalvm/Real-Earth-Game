@@ -3,14 +3,14 @@ import { farPicture, heightTiles, heightsAround } from '../data/far'
 import { WATER } from '../data/pack'
 import { browserStore, gate, getSquare, Trouble } from '../data/squares'
 import { builders, farther } from './builders'
-import { farShape, levelsOf, middleShape, nearShapes, FAR_CELLS, type Levels, type Shape } from './shapes'
+import { farShape, levelsOf, middleShape, nearShapes, plainShape, FAR_CELLS, type Levels, type Shape } from './shapes'
 import { FAR, type Failure } from './stream'
 
-export interface Order { id: number; far: boolean; x: number; y: number; near: boolean; side: number; server: string; sure: boolean; /** Zoom of the far heights. */ zoom: number; asks: number }
+export interface Order { id: number; far: boolean; x: number; y: number; near: boolean; side: number; server: string; sure: boolean; /** Zoom of the far heights. */ zoom: number; asks: number; /** A near square gets a plain form too, see plainShape. */ plain: boolean }
 export type ToWorker = Order | { stop: number }
 export interface Counts { [name: string]: number }
 /** The ground of a square or a piece of far land. For a near square its package comes too. */
-export interface GroundDone { id: number; is: 'ground'; shapes: Shape[]; levels: Levels | null; cover: { n: number; cells: Uint8Array } | null; version: number; size: number; asked: boolean; silent: boolean; faults: string[]; bytes?: ArrayBuffer; heights?: Float32Array; counts: Counts }
+export interface GroundDone { id: number; is: 'ground'; shapes: Shape[]; levels: Levels | null; cover: { n: number; cells: Uint8Array } | null; version: number; size: number; asked: boolean; silent: boolean; faults: string[]; bytes?: ArrayBuffer; heights?: Float32Array; plain?: Shape; counts: Counts }
 /** What stands on a near square. It comes a little after its ground. */
 export interface ThingsDone { id: number; is: 'things'; things: Record<string, unknown>; counts: Counts; faults: string[] }
 export interface NotDone { id: number; is: 'failed'; how: Failure; why: string; pause: number }
@@ -34,9 +34,9 @@ async function square(o: Order, signal: AbortSignal) {
     return stand(farther)
   }
   counts.roads = safe('roads', 0, () => pack.roads().length); counts.houses = safe('houses', 0, () => pack.houses().length); counts.waters = safe('waters', 0, () => pack.waters().length)
-  const shapes = nearShapes(h, pack.n, o.side)
-  post({ ...common, shapes, cover: cover && { n: cover.n, cells: cover.cells.slice() }, bytes: pack.bytes, heights: h }, buffers(shapes, square))
-  await stand(builders)
+  const shapes = nearShapes(h, pack.n, o.side), plain = o.plain ? plainShape(h, pack.n, o.side) : undefined
+  post({ ...common, shapes, cover: cover && { n: cover.n, cells: cover.cells.slice() }, bytes: pack.bytes, heights: h, plain }, buffers(plain ? [...shapes, plain] : shapes, square))
+  await stand(o.plain ? { ...builders, ...farther } : builders)
 
   /** Builds what stands on the square, one kind after the other. */
   async function stand(list: typeof builders): Promise<void> {

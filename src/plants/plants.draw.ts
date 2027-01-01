@@ -8,6 +8,7 @@ import { BLOCKS, type PlantData, type Rows } from './data'
 import { teaShape } from './shapes'
 import { plantAmount } from './amount'
 import { trunksNear, type Trunk } from './trunks'
+import { AMOUNTS } from '../visit/device'
 import { ACROSS, farPicture, formShape, geometryOf, SIZES, takePictures } from './far'
 import { farMaterial, fieldMaterial, plantMaterial, plantShadow, type Own } from './materials'
 
@@ -66,7 +67,7 @@ export function draw(data: PlantData, look: Look): PlantsDrawn {
       const g = new InstancedBufferGeometry(); g.setAttribute('position', QUAD); g.setAttribute('normal', QUAD_NORMAL); g.setIndex(QUAD_INDEX); g.instanceCount = e - a
       g.setAttribute('aPlace', new InstancedBufferAttribute(plants.place.subarray(a * 4, e * 4), 4)); g.setAttribute('aMore', new InstancedBufferAttribute(plants.more.subarray(a * 4, e * 4), 4, true)); g.setAttribute('aForm', new InstancedBufferAttribute(plants.form.subarray(a, e), 1)); bounds(g, 18)
       const m = new Mesh(g, far); m.receiveShadow = true; own_.push(g); group.add(m); distant.push({ geometry: g, tall: data.tall[b], all: e - a, x: x + w / 2, y: (lo + hi) / 2, z: z + w / 2 })
-      m.onBeforeRender = (renderer, _scene, camera) => { if ('isPerspectiveCamera' in camera) view = camera; if (waiting) { waiting = false; takePictures(renderer, forms) } }
+      m.onBeforeRender = (renderer, _scene, camera) => { if ('isPerspectiveCamera' in camera) view = camera; if (waiting) waiting = takePictures(renderer, forms) }
     }
     const [c, d] = [tea.starts[b], tea.starts[b + 1]]
     if (d > c && body) { const g = many(teaForms()[0], tea.place.subarray(c * 4, d * 4), tea.more.subarray(c * 4, d * 4)); bounds(g, 2); const m = new Mesh(g, body); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = bodyShadow!; own_.push(g); group.add(m); low.push({ mesh: m, tea: true, x: x + w / 2, z: z + w / 2, y: (lo + hi) / 2 }) }
@@ -77,6 +78,16 @@ export function draw(data: PlantData, look: Look): PlantsDrawn {
     }
     return group.children.length ? group : null
   })
+
+  /** For a square that is far away as a whole: the tall plants of all its blocks in one list. The small ones are not seen from there. */
+  const together = (): Mesh | null => {
+    const all = data.tall.reduce((a: number, n: number) => a + n, 0); if (!all || !far) return null
+    const place = new Float32Array(all * 4), more = new Uint8Array(all * 4), form = new Uint8Array(all), g = new InstancedBufferGeometry(); let n = 0, lo = Infinity, hi = -Infinity
+    for (let b = 0; b < BLOCKS * BLOCKS; b++) { const a = plants.starts[b], e = a + data.tall[b]; if (e === a) continue; place.set(plants.place.subarray(a * 4, e * 4), n * 4); more.set(plants.more.subarray(a * 4, e * 4), n * 4); form.set(plants.form.subarray(a, e), n); n += e - a; lo = Math.min(lo, data.high[b * 2]); hi = Math.max(hi, data.high[b * 2 + 1]) }
+    g.setAttribute('position', QUAD); g.setAttribute('normal', QUAD_NORMAL); g.setIndex(QUAD_INDEX); g.instanceCount = all; g.setAttribute('aPlace', new InstancedBufferAttribute(place, 4)); g.setAttribute('aMore', new InstancedBufferAttribute(more, 4, true)); g.setAttribute('aForm', new InstancedBufferAttribute(form, 1))
+    g.boundingBox = new Box3(new Vector3(-8, lo - 1, -8), new Vector3(side + 8, hi + 18, side + 8)); g.boundingSphere = g.boundingBox.getBoundingSphere(new Sphere()); own_.push(g)
+    const m = new Mesh(g, far); m.receiveShadow = true; m.onBeforeRender = (renderer) => { if (waiting) waiting = takePictures(renderer, forms) }; return m
+  }
 
   /* ---------- the near ones ---------- */
   const near = new Group(), pools = new Map<string, Pool>(), last = new Vector3(1e9, 0, 0)
@@ -120,7 +131,7 @@ export function draw(data: PlantData, look: Look): PlantsDrawn {
   }
   let view: Camera | null = null, gathered = 0, crowd = 1, want = NEAR, amount = -1
   return {
-    blocks, born, trunks: (x, z, r) => trunksNear(data, x, z, r),
+    blocks, born, trunks: (x, z, r) => trunksNear(data, x, z, r), ...(AMOUNTS.plain < Infinity && { plain: together() }),
     update: (camera) => {
       eye.copy(camera)
       // the borders between the forms move slowly, so that a change of the amount or of the crowd is not seen

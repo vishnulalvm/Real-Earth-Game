@@ -23,6 +23,7 @@ export const Jeep = () => <Svg><path d="M3 16.5v-4.6h3.6L8.8 7.500h7.100l1.200 4
 export const Bike = () => <Svg><circle cx="5.8" cy="16" r="3.30" /><circle cx="18.20" cy="16" r="3.30" /><path d="M5.800 16 9 10.500h6l-2.500 5.500H9.500L7.500 9.800M5.800 9.800h3.400M18.200 16l-3-9h-2.400M15 10.500l3-1.20" /></Svg>
 export const Out = () => <Svg><path d="M13.500 5H6.500v14h7M10.500 12H20M16.500 8.500 20 12l-3.500 3.500" /></Svg>
 export const Star = () => <Svg><path d="m12 4.200 2.400 4.900 5.400.8-3.900 3.800.9 5.400-4.800-2.600-4.800 2.600.9-5.400-3.900-3.800 5.400-.8z" /></Svg>
+export const Friends = () => <Svg><circle cx="9" cy="8.2" r="3" /><path d="M3.500 19v-1.200A5.500 5.500 0 0 1 9 12.800a5.500 5.500 0 0 1 5.500 5V19" /><path d="M15.500 5.500a3 3 0 0 1 0 5.400M17.200 13.300a5.500 5.500 0 0 1 3.300 4.500V19" /></Svg>
 export const Info = () => <Svg><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8v.1" /></Svg>
 
 const cloud = 'M7.5 17.5h9a3.7 3.7 0 0 0 .5-7.4 5.2 5.2 0 0 0-9.9-1A4.3 4.3 0 0 0 7.5 17.5z'
@@ -37,3 +38,13 @@ export function Weather({ symbol }: { symbol: string }) {
   const wet = symbol === 'rain' || symbol === 'storm'
   return <Svg><g transform={wet ? 'translate(0 -3)' : undefined}><path className="drift" d={cloud} /></g>{wet && <g className="drops"><path d="m9 17-1 3M13 17l-1 3M17 17l-1 3" /></g>}{symbol === 'storm' && <path className="bolt" d="m12.5 13-2 3.5h3l-2 3.5" />}</Svg>
 }
+/* For the thumbs */
+export const Jump = () => <Svg><path d="M12 15.500V5M7.500 9.300 12 4.800l4.500 4.500M6.500 19.500h11" /></Svg>
+/** As on the dashboard of a car. */
+export const Brake = () => <Svg><circle cx="12" cy="12" r="5.600" /><path d="M4.900 6.600a9 9 0 0 0 0 10.800M19.100 6.600a9 9 0 0 1 0 10.800M12 9.200v3.400M12 14.900v.1" /></Svg>
+export const Horn = () => <Svg><path d="M4 10.200h3.600L15 6v12l-7.400-4.200H4zM18 9.200c1.400 1.700 1.400 3.900 0 5.600" /></Svg>
+export const Lamp = () => <Svg><path d="M12.500 6.500H10a5.500 5.500 0 0 0 0 11h2.500zM16.500 8h4M16.500 12h4M16.500 16h4" /></Svg>
+/** Back on its wheels. */
+export const Lift = () => <Svg><path d="M6.200 9.600a6.500 6.500 0 1 1-.6 4.300M5.600 5.400v4.400H10" /></Svg>
+/** A phone that is turned onto its side. */
+export const Turn = () => <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="1.500" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><g className="held"><rect x="21" y="11" width="22" height="42" rx="4" /><path d="M29.500 48.500h5" /></g></svg>

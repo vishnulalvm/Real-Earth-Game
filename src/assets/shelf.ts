@@ -18,23 +18,38 @@ export interface Asset {
   ride: BikeKind | null
   /** Where it stands, and to which side it looks: degrees, 0 = north. null: nowhere yet. */
   at: Spot | null
+  /** Made with parts that are known: how one sits on it. Its front is at -z and its zero between the wheels, so nothing has to be guessed. */
+  rider?: Rider
 }
-export const NAME = 'real-earth-assets', BOX = 'assets'
+/** Metres in the space of the thing: how high one sits, and where the right hand and the right foot are. null: as on other bikes. */
+export interface Rider { seat: number; hands: Three | null; feet: Three | null }
+type Three = [number, number, number]
+/** So many a visitor can have. The page /give has the same number. */
+export const NAME = 'real-earth-assets', BOX = 'assets', MOST = 40
 const number = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && v >= lo && v <= hi
+
+const three = (v: unknown): Three | null => (Array.isArray(v) && v.length === 3 && v.every((n) => number(n, -3, 3)) ? [v[0], v[1], v[2]] : null)
+function readRider(raw: unknown): Rider | null { const r = raw as Partial<Rider> | null; return r && typeof r === 'object' && number(r.seat, 0.3, 1.6) ? { seat: r.seat, hands: three(r.hands), feet: three(r.feet) } : null }
 
 /** Only what is whole: null for a damaged one, or for one of a newer version of the page. */
 export function readAsset(raw: unknown): Asset | null {
   const o = raw as Partial<Asset> & { v?: unknown } | null; if (!o || typeof o !== 'object' || o.v !== 1) return null
   if (typeof o.id !== 'string' || !o.id || typeof o.name !== 'string' || (o.kind !== 'photo' && o.kind !== 'model') || !(o.file instanceof Blob) || !number(o.wide, 0.05, 60) || !number(o.high, 0.05, 60)) return null
   const a = o.at, at = a && number(a.lat, -85, 85) && number(a.lon, -180, 180) && number(a.turn, -1e6, 1e6) ? { lat: a.lat, lon: a.lon, turn: a.turn, ...(a.low === true && { low: true }) } : null
-  return { id: o.id, name: o.name.slice(0, 40), kind: o.kind, file: o.file, small: typeof o.small === 'string' && o.small.startsWith('data:image/') ? o.small : null, wide: o.wide, high: o.high, added: number(o.added, 0, 1e15) ? o.added : 0, ride: rideOf((raw as { what?: unknown }).what, o.name), at }
+  const rider = readRider(o.rider)
+  return { id: o.id, name: o.name.slice(0, 40), kind: o.kind, file: o.file, small: typeof o.small === 'string' && o.small.startsWith('data:image/') ? o.small : null, wide: o.wide, high: o.high, added: number(o.added, 0, 1e15) ? o.added : 0, ride: rideOf((raw as { what?: unknown }).what, o.name), at, ...(rider && { rider }) }
 }
 
+export interface Arrival { id: string; name: string; what: string; file: Blob; small: string | null; wide: number; high: number; rider: Rider | null }
 export interface AssetShelf {
   /** The newest first. Empty when this browser keeps nothing. */
   all: () => Promise<Asset[]>
   /** Puts it somewhere, or takes it away with null. False: it could not be written, or it is gone. */
   place: (id: string, at: Asset['at']) => Promise<boolean>
+  /** Takes in what the visitor's AI made (src/assets/link.ts). A better one takes the place of the old one where that stands. 'full': there are too many, or the browser has no room. */
+  put: (a: Arrival) => Promise<'new' | 'better' | 'full' | 'no'>
+  /** Takes it out for good. */
+  drop: (id: string) => Promise<boolean>
   /** Called when the page /give, or another window, changed something. Returns a function that ends it. */
   onChange: (call: () => void) => () => void
 }
@@ -58,6 +73,16 @@ export function openAssets(): AssetShelf {
         // Only the place is changed: whatever else a newer page wrote into it stays.
         r.onsuccess = () => { if (r.result) { there = true; box.put({ ...r.result, at }) } }; await done(t); if (there) news?.postMessage('changed'); return there
       } catch { return false }
+    },
+    async put({ id, name, what, file, small, wide, high, rider }) {
+      try {
+        const t = (await open()).transaction(BOX, 'readwrite'), box = t.objectStore(BOX), old = box.get(id) as IDBRequest<Record<string, unknown> | undefined>, many = box.count(); let how: 'new' | 'better' | 'full' = 'full'
+        many.onsuccess = () => { if (!old.result && many.result >= MOST) return; how = old.result ? 'better' : 'new'; box.put({ v: 1, id, name, what, kind: 'model', file, small, wide, high, added: Date.now(), at: old.result?.at ?? null, ai: true, ...(rider && { rider }) }) }
+        await done(t); if (how !== 'full') news?.postMessage('changed'); return how
+      } catch (e) { return (e as DOMException | null)?.name === 'QuotaExceededError' ? 'full' : 'no' }
+    },
+    async drop(id) {
+      try { const t = (await open()).transaction(BOX, 'readwrite'); t.objectStore(BOX).delete(id); await done(t); news?.postMessage('changed'); return true } catch { return false }
     },
     onChange(call) { news?.addEventListener('message', call); return () => news?.removeEventListener('message', call) },
   }

@@ -37,10 +37,14 @@ export function dress(m: Material, name: string, look: Look, layer: Layer, born:
 /** `fields`: names of attributes with their first number and how many, out of the shorts and the bytes of a corner. */
 export type Fields = [string, 'shorts' | 'bytes', number, number][]
 export function shapeOf(p: Part, wide: number, thin: number, fields: Fields): { main: BufferGeometry; fine: BufferGeometry | null } {
-  const shorts = new InterleavedBuffer(p.shorts, wide), bytes = new InterleavedBuffer(p.bytes, thin), ball = new Sphere(new Vector3(p.ball[0] - p.at[0], p.ball[1] - p.at[1], p.ball[2] - p.at[2]).divideScalar(p.scale), p.ball[3] / p.scale)
-  const made = fields.map(([name, from, at, many]) => [name, new InterleavedBufferAttribute(from === 'shorts' ? shorts : bytes, many, at, name === 'normal')] as const)
-  const one = (index: Uint16Array | Uint32Array) => { const g = new BufferGeometry(); for (const [n, a] of made) g.setAttribute(n, a); g.setIndex(new BufferAttribute(index, 1)); g.boundingSphere = ball; return g }
-  return { main: one(p.index), fine: p.fine ? one(p.fine) : null }
+  const ball = new Sphere(new Vector3(p.ball[0] - p.at[0], p.ball[1] - p.at[1], p.ball[2] - p.at[2]).divideScalar(p.scale), p.ball[3] / p.scale)
+  const one = (of: { shorts: Int16Array; bytes: Int8Array; index: Uint16Array | Uint32Array }) => {
+    const g = new BufferGeometry(), shorts = new InterleavedBuffer(of.shorts, wide), bytes = new InterleavedBuffer(of.bytes, thin), index = new BufferAttribute(of.index, 1)
+    // Once the graphics card has the numbers, nobody reads them here again. When the card is lost, the land is made anew.
+    shorts.onUpload(() => { shorts.array = new Int16Array(0) }); bytes.onUpload(() => { bytes.array = new Int8Array(0) }); index.onUpload(() => { index.array = new Uint16Array(0) })
+    for (const [name, from, at, many] of fields) g.setAttribute(name, new InterleavedBufferAttribute(from === 'shorts' ? shorts : bytes, many, at, name === 'normal')); g.setIndex(index); g.boundingSphere = ball; return g
+  }
+  return { main: one(p), fine: p.fine ? one(p.fine) : null }
 }
 /** A block holds its meshes, which have their own place and scale: whoever puts the block somewhere does not have to know of it. */
 export function blockOf(p: Part, shape: { main: BufferGeometry; fine: BufferGeometry | null }, material: Material, set: (m: Mesh) => void): { block: Group; fine: Mesh | null } {

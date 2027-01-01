@@ -4,6 +4,7 @@ import { heightIn, readPack } from '../data/pack'
 import { browserStore, Kept } from '../data/squares'
 import { groundMaterial } from '../ground/material'
 import { SETTINGS } from '../settings'
+import { AMOUNTS } from '../visit/device'
 import { drawers } from './drawers'
 import type { RoadSurface } from '../person/surface'
 import { cornerOf, frameAt, toMetres, type Place } from './geo'
@@ -33,6 +34,7 @@ export interface Land extends Ground {
 interface Spot {
   key: string; far: boolean; x: number; y: number; detail: Detail; group: Group; meshes: Mesh<BufferGeometry, Material>[]; material: Material; levels: Levels | null; picture: DataTexture | null; cover: DataTexture | null
   piece: Piece | null; heights: Float32Array | null; version: number; counts: Counts; drawn: Drawn[]; /** Blocks of things that still have to go into the scene, one in each frame. */ waits: Object3D[][]; things: Record<string, unknown> | null; melt: Melt | null; shown: boolean
+  /** The same square in a few calls, and whether it is drawn now in place of all its blocks. */ plain: { group: Group; ground: Mesh<BufferGeometry, Material>; on: boolean } | null
 }
 /** From the old land to the better one. Only the blocks that differ. */
 interface Melt { t: number; heights: Float32Array; blocks: { mesh: Mesh<BufferGeometry>; from: Float32Array[]; to: Float32Array[] }[]; picture: { from: Uint8Array[]; to: Uint8Array[] } | null; step: number }
@@ -40,6 +42,10 @@ interface Melt { t: number; heights: Float32Array; blocks: { mesh: Mesh<BufferGe
 const S = SETTINGS.land
 /** Blocks that are handed to the graphics card in one frame, before anybody sees them. */
 const HANDED = 6
+/** Metres from the camera beyond which a near square is drawn in its plain form. On a computer never. */
+const PLAIN = AMOUNTS.plain, LEAN = PLAIN < Infinity
+/** The graphics card has the numbers now. On a phone they are not kept twice, only the first point: it says where the block lies. */
+function handed(this: BufferAttribute) { this.array = this.array.slice(0, 3) }
 const soft = (t: number) => t * t * (3 - 2 * t)
 
 export function createLand({ scene, look, place, server = '', makeWorker = () => new Worker(new URL('./land.worker.ts', import.meta.url), { type: 'module' }) }: { scene: Scene; look: Look; place: Place; server?: string; makeWorker?: () => Worker }): Land {
@@ -54,15 +60,16 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
   const veil = { ...look, hazeFrom: { value: look.hazeFrom.value }, hazeTo: { value: look.hazeTo.value } }; let clear = 0
   // These are the same for all squares, so the graphics card has them once.
   const index = { near: new BufferAttribute(blockIndex(NEAR), 1), middle: new BufferAttribute(blockIndex(MIDDLE), 1) }, parts = farParts()
-  const uv = { near: Array.from({ length: BLOCKS ** 2 }, (_, k) => new BufferAttribute(blockUv(NEAR, k % BLOCKS, Math.floor(k / BLOCKS), BLOCKS), 2)), middle: new BufferAttribute(blockUv(MIDDLE), 2), far: new BufferAttribute(farUv(), 2) }
+  const uv = { near: Array.from({ length: BLOCKS ** 2 }, (_, k) => new BufferAttribute(blockUv(NEAR, k % BLOCKS, Math.floor(k / BLOCKS), BLOCKS), 2)), middle: new BufferAttribute(blockUv(MIDDLE), 2), plain: new BufferAttribute(blockUv(NEAR), 2), far: new BufferAttribute(farUv(), 2) }
   let work: { key: string; run: () => void }[] = [], next = 1, looked = -1, saved = 0, asking = 0, news = -1, seen = 0, seenBefore = 0, gone = false, why = '', now = performance.now()
   const seams = new Set<string>(), holes = new Set<string>(), unasked = new Set<string>(), camera = new Vector3(), view = new Vector3(), stop = new AbortController()
 
   // ---- putting land into the scene ----
-  function geometry(shape: Shape, detail: Detail, k: number): BufferGeometry {
+  function geometry(shape: Shape, detail: Detail | 'plain', k: number): BufferGeometry {
     const g = new BufferGeometry()
     g.setAttribute('position', new BufferAttribute(shape.position, 3)); g.setAttribute('normal', new BufferAttribute(shape.normal, 3))
-    g.setAttribute('uv', detail === 'near' ? uv.near[k] : uv[detail]); g.setIndex(detail === 'far' ? new BufferAttribute(new Uint16Array(FAR_INDEX), 1) : index[detail])
+    g.setAttribute('uv', detail === 'near' ? uv.near[k] : uv[detail]); g.setIndex(detail === 'far' ? new BufferAttribute(new Uint16Array(FAR_INDEX), 1) : index[detail === 'plain' ? 'near' : detail])
+    if (LEAN && (detail === 'near' || detail === 'plain')) for (const name of ['position', 'normal']) (g.getAttribute(name) as BufferAttribute).onUpload(handed)
     const wide = detail === 'far' ? side * FAR : detail === 'near' ? side / BLOCKS : side, c = detail === 'near' ? [k % BLOCKS, Math.floor(k / BLOCKS)] : [0, 0]
     g.boundingSphere = new Sphere(new Vector3((c[0] + 0.5) * wide, (shape.low + shape.high) / 2, (c[1] + 0.5) * wide), Math.hypot(wide * Math.SQRT1_2, (shape.high - shape.low) / 2))
     return g
@@ -76,19 +83,20 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
   function texture(levels: Levels): DataTexture {
     const t = new DataTexture(levels.data[0] as Uint8Array<ArrayBuffer>, levels.width[0], levels.width[0])
     t.mipmaps = levels.data.map((data, k) => ({ data: data as Uint8Array<ArrayBuffer>, width: levels.width[k], height: levels.width[k] }))
-    t.colorSpace = SRGBColorSpace; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t
+    t.colorSpace = SRGBColorSpace; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = AMOUNTS.slant; t.needsUpdate = true; return t
   }
   const neighbours = (s: { far: boolean; x: number; y: number }) => (dx: number, dy: number) => (spots.get((s.far ? farKey : squareKey)(s.x + dx, s.y + dy)))?.levels ?? null
   function make(job: Job, r: GroundDone): Spot {
     const { key, far, x, y, detail } = job, group = new Group(), picture = r.levels && texture(r.levels), old = spots.get(key), wide = far ? side * FAR : side
     let cover: DataTexture | null = null; if (r.cover) { cover = new DataTexture(r.cover.cells as Uint8Array<ArrayBuffer>, r.cover.n, r.cover.n, RedFormat); cover.needsUpdate = true }
-    const material = groundMaterial({ picture, cover, side: wide, detail }, detail === 'near' ? look : veil)
+    const material = groundMaterial({ picture, cover, side: wide, detail, ...(detail === 'near' && { tile: { x, y } }) }, detail === 'near' ? look : veil)
     const meshes = r.shapes.map((shape, k) => { const m = new Mesh(geometry(shape, detail, k), material); m.receiveShadow = !far; m.onBeforeRender = () => { seen++ }; group.add(m); return m })
     const pack = r.bytes ? readPack(r.bytes) : null, heights = r.heights ?? null
     const spot: Spot = {
-      key, far, x, y, detail, group, meshes, material, levels: r.levels, picture, cover, heights, version: r.version, counts: r.counts, drawn: [], waits: [], things: null, melt: null, shown: false,
+      key, far, x, y, detail, group, meshes, material, levels: r.levels, picture, cover, heights, version: r.version, counts: r.counts, drawn: [], waits: [], things: null, melt: null, shown: false, plain: null,
       piece: pack && heights ? { tile: { x, y }, version: r.version, pack: { ...pack, heights: () => heights }, x: 0, z: 0 } : null,
     }
+    if (r.plain) { const ground = new Mesh(geometry(r.plain, 'plain', 0), material), p = new Group(); ground.receiveShadow = true; ground.onBeforeRender = () => { seen++ }; p.add(ground); p.visible = false; group.add(p); spot.plain = { group: p, ground, on: false } }
     if (r.levels) seam(r.levels, neighbours(spot))
     if (old?.heights && heights && old.version !== r.version) spot.melt = meltFrom(old, spot)
     put(spot); return spot
@@ -101,7 +109,8 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
     if (s.detail !== 'near') away.add(s.group); else for (const m of s.meshes) { m.geometry.setDrawRange(0, Infinity); m.frustumCulled = true }
     if (old) {
       // The houses stay until the new ones are built.
-      if (old.piece && s.piece) { s.drawn = old.drawn; s.things = old.things; s.waits = old.waits; s.group.add(...things(old)); old.drawn = [] }
+      plainly(old, false); if (old.plain && s.plain) join(s.plain.group, old.plain.group.children.filter((c) => c !== old.plain!.ground))
+      if (old.piece && s.piece) { s.drawn = old.drawn; s.things = old.things; s.waits = old.waits; join(s.group, things(old)); old.drawn = [] }
       free(old)
     } else if (s.far) holes.add(s.key); else cut(s.x, s.y)
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) seams.add((s.far ? farKey : squareKey)(s.x + dx, s.y + dy))
@@ -110,7 +119,7 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
   /** The shared parts stay for the others, unless all goes. */
   function free(s: Spot, all = false) {
     s.group.removeFromParent(); for (const d of s.drawn) d.dispose()
-    for (const m of s.meshes) { if (!all) { if (!s.far) m.geometry.setIndex(null); m.geometry.deleteAttribute('uv') } m.geometry.dispose() }
+    for (const m of s.plain ? [...s.meshes, s.plain.ground] : s.meshes) { if (!all) { if (!s.far) m.geometry.setIndex(null); m.geometry.deleteAttribute('uv') } m.geometry.dispose() }
     s.material.dispose(); s.picture?.dispose(); s.cover?.dispose()
   }
   function remove(key: string) {
@@ -120,15 +129,25 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
     spots.delete(key); if (!s.far) cut(s.x, s.y)
     free(s); if (s.piece) for (const call of onPieces) call()
   }
-  const things = (s: Spot): Object3D[] => s.group.children.filter((c) => !(s.meshes as Object3D[]).includes(c))
+  /** One after the other: a list can be empty, and an add() with nothing is a mistake for three.js. */
+  const join = (group: Group, list: Object3D[]) => { for (const o of list) group.add(o) }
+  const things = (s: Spot): Object3D[] => s.group.children.filter((c) => !(s.meshes as Object3D[]).includes(c) && c !== s.plain?.group)
+  /** Changes between all blocks of a near square and its plain form. */
+  function plainly(s: Spot, on: boolean) {
+    const p = s.plain; if (!p || p.on === on) return
+    p.on = p.group.visible = on; for (const m of s.meshes) m.visible = !on; for (const d of s.drawn) if (d.plain !== undefined) for (const b of d.blocks) if (b) b.visible = !on
+  }
   function dress(s: Spot, r: ThingsDone) {
     // On better land they stand there at once: they were there before.
-    const before = s.drawn.length > 0; if (before) s.group.remove(...things(s))
+    plainly(s, false); const before = s.drawn.length > 0; if (before) { s.group.remove(...things(s)); s.plain?.group.remove(...s.plain.group.children.filter((c) => c !== s.plain!.ground)) }
     for (const d of s.drawn) d.dispose()
     s.drawn = []; s.waits = []; s.things = r.things; Object.assign(s.counts, r.counts)
     for (const [name, data] of Object.entries(r.things)) {
       const draw = drawers[name]; if (!draw) continue
-      try { const d = draw(data, s.piece ? look : veil); const blocks = d.blocks.filter((b) => b !== null); d.born.value = before ? 1 : 0; s.drawn.push(d); if (before) s.group.add(...blocks); else s.waits.push(blocks) } catch (e) { console.error(`${name} on square ${s.x}/${s.y}:`, e) }
+      try { const d = draw(data, s.piece ? look : veil); const blocks = d.blocks.filter((b) => b !== null), simple = name === 'middle' && s.plain; if (d.plain) s.plain?.group.add(d.plain)
+        // The simple houses of the farther squares also serve a near one that is far away.
+        if (simple) { join(s.plain!.group, blocks); s.drawn.push({ ...d, blocks: [] }); d.born.value = 1; continue }
+        d.born.value = before ? 1 : 0; s.drawn.push(d); if (before) join(s.group, blocks); else s.waits.push(blocks) } catch (e) { console.error(`${name} on square ${s.x}/${s.y}:`, e) }
     }
     // Now there are trunks: the physics looks again.
     if (s.shown && s.piece) for (const call of onPieces) call()
@@ -139,7 +158,8 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
     const blocks: Melt['blocks'] = []
     s.meshes.forEach((mesh, k) => {
       const names = ['position', 'normal'], to = names.map((n) => mesh.geometry.getAttribute(n).array as Float32Array), from = names.map((n) => (old.meshes[k].geometry.getAttribute(n).array as Float32Array).slice())
-      if (from[0].every((v, i) => v === to[0][i])) return
+      // On a phone only the card still has the old numbers: there the better land takes its place at once.
+      if (from[0].length !== to[0].length || from[0].every((v, i) => v === to[0][i])) return
       blocks.push({ mesh, from, to: to.map((a) => a.slice()) }); to.forEach((a, i) => { a.set(from[i]); (mesh.geometry.getAttribute(names[i]) as BufferAttribute).setUsage(DynamicDrawUsage) })
     })
     let picture: Melt['picture'] = null
@@ -169,6 +189,8 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
     if (!job.far) { const k = `${job.x}/${job.y}`; kept.used(name(job.x, job.y), r.size, Date.now()); if (r.asked) { sure.set(k, r.version); heard() } else { if (r.silent) stream.silence(performance.now()); if (!sure.has(k)) unasked.add(job.key) } }
     work.push({ key: job.key, run: () => {
       if (!stream.wants(job.key)) { jobs.delete(r.id); return }
+      // The browser had kept just this land, and now the server says that it is still the newest: what stands there stays. Made anew, all of it would be on the card twice for a moment.
+      const is = spots.get(job.key); if (!job.far && r.asked && is && is.detail === job.detail && is.version === r.version) { jobs.get(r.id)?.worker.postMessage({ stop: r.id } satisfies ToWorker); jobs.delete(r.id); stream.done(job.key, job.detail, r.version, performance.now()); return }
       const s = make(job, r); job.done = s; const c = coming.get(s.key); if (c) free(c)
       coming.set(s.key, s)
       if (s.detail === 'near') { for (const m of s.meshes) { m.visible = false; m.geometry.setDrawRange(0, 0); m.frustumCulled = false } near.add(s.group) } else settle(s)
@@ -183,7 +205,7 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
   function send(job: Job) {
     const id = next++, worker = workers[job.far ? 1 : (job.x + job.y) & 1], n = job.far ? 32768 / FAR : 32768
     jobs.set(id, { ...job, worker }); byKey.set(job.key, id)
-    worker.postMessage({ id, far: job.far, x: ((job.x % n) + n) % n, y: job.y, near: job.detail === 'near', side, server, sure: sure.has(`${job.x}/${job.y}`) || (stream.quiet() && has(job.x, job.y)), zoom: S.farZoom, asks: S.asks / 2 } satisfies ToWorker)
+    worker.postMessage({ id, far: job.far, x: ((job.x % n) + n) % n, y: job.y, near: job.detail === 'near', side, server, sure: sure.has(`${job.x}/${job.y}`) || (stream.quiet() && has(job.x, job.y)), zoom: S.farZoom, asks: S.asks / 2, plain: LEAN } satisfies ToWorker)
   }
   function wanted() {
     for (const g of stream.look(frame.zero.x + at.x / side, frame.zero.y + at.z / side, at.dirX, at.dirZ, at.speed)) {
@@ -238,6 +260,11 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
       if (s.melt) melting(s, s.melt, dt)
       const w = s.waits[0], b = w?.shift(); if (b) s.group.add(b); else if (w) s.waits.shift()
       if (s.drawn.length) { camera.set(view.x - s.group.position.x, view.y, view.z - s.group.position.z); for (const d of s.drawn) { if (d.born.value < 1) d.born.value = Math.min(1, d.born.value + dt / S.grow); d.update?.(camera) } }
+    }
+    // A near square that is far away needs not all its parts. A little later back than there, so that it does not change to and fro.
+    if (LEAN) for (const s of spots.values()) if (s.plain) {
+      const x = s.group.position.x - view.x, z = s.group.position.z - view.z, d = Math.hypot(Math.max(x, 0, -x - side), Math.max(z, 0, -z - side))
+      plainly(s, made && !s.melt && !!s.things && !s.waits.length && s.drawn.every((o) => o.born.value >= 1) && d > PLAIN * (s.plain.on ? 0.9 : 1))
     }
     if (now - asking > S.news * 1000) void askNews()
     if (now - saved > 5000) { saved = now; void kept.save() }

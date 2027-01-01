@@ -3,9 +3,10 @@ import { BufferAttribute, BufferGeometry, DoubleSide, LinearFilter, LinearMipmap
 import { FORMS, type Shape } from './shapes'
 import { leafPicture } from './leaves'
 import { VIEWS, VIEW_STEP } from './materials'
+import { AMOUNTS, HANDHELD } from '../visit/device'
 
 export const ACROSS = 10
-const SIZE = 2048
+const SIZE = AMOUNTS.plants
 
 export function geometryOf(s: Shape): BufferGeometry {
   const g = new BufferGeometry()
@@ -34,13 +35,16 @@ export function farPicture(): WebGLRenderTarget {
   })
   return target
 }
-/** Takes the pictures of these forms, when they are not there yet. Called while the scene is drawn. */
-export function takePictures(renderer: WebGLRenderer, forms: Iterable<number>) {
+/** On a phone one form after the other, each in a picture of its own: all at once take a third of a second there. */
+const AT_ONCE = HANDHELD ? 1 : Infinity; let last = -1e9
+/** Takes the pictures of these forms, when they are not there yet. Called while the scene is drawn. True: some are still to be taken. */
+export function takePictures(renderer: WebGLRenderer, forms: Iterable<number>): boolean {
   // another drawer (or the old one after it was lost) knows nothing of the pictures
-  if (renderer !== by) { by = renderer; taken.clear() }
-  const scene = new Scene()
+  if (renderer !== by || (target && taken.size && !(renderer.properties as { has(o: object): boolean }).has(target))) { by = renderer; taken.clear() }
+  const scene = new Scene(); let more = false
   for (const f of forms) {
     if (taken.has(f)) continue
+    if (scene.children.length >= AT_ONCE * VIEWS || performance.now() - last < 12) { more = true; break }
     taken.add(f)
     const g = formShape(f, true), p = g.attributes.position; let lo = 1e9, hi = -1e9, r = 0
     for (let i = 0; i < p.count; i++) { lo = Math.min(lo, p.getY(i)); hi = Math.max(hi, p.getY(i)) }
@@ -51,9 +55,9 @@ export function takePictures(renderer: WebGLRenderer, forms: Iterable<number>) {
       m.rotation.x = a; m.scale.setScalar(k); m.position.set((at % ACROSS) + 0.5, Math.floor(at / ACROSS) + 0.5 - Math.cos(a) * middle * k, -Math.sin(a) * middle * k); m.frustumCulled = false; scene.add(m)
     }
   }
-  if (!scene.children.length) return
+  if (!scene.children.length) return more
   const t = farPicture(), before = renderer.getRenderTarget(), shadows = renderer.shadowMap.autoUpdate, clears = renderer.autoClear
   renderer.shadowMap.autoUpdate = false; renderer.autoClear = false; renderer.setRenderTarget(t)
   if (taken.size === scene.children.length / VIEWS) { const a = renderer.getClearAlpha(); renderer.setClearAlpha(0); renderer.clear(); renderer.setClearAlpha(a) } else renderer.clearDepth()
-  renderer.render(scene, camera); renderer.setRenderTarget(before); renderer.shadowMap.autoUpdate = shadows; renderer.autoClear = clears
+  renderer.render(scene, camera); renderer.setRenderTarget(before); renderer.shadowMap.autoUpdate = shadows; renderer.autoClear = clears; if (AT_ONCE < Infinity) last = performance.now(); return more
 }

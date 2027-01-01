@@ -108,6 +108,7 @@ THE SERVER, same address as the game
   GET  /api/world                     {"start":{"lat","lon"},"mode","credits":[{"layer","name","text","links":[{"words","url"}]}]}
           mode: "public", or "google" when the Google look can be chosen too. layer: height, picture, map, weather, google.
           Show every text. "words" are a part of the text that has to be a link to "url": the licences want it.
+          "sharp":{"token","credit":{"text","links"}} is there too when MAPBOX_TOKEN is in an .env: the public key for sharp ground. Show its credit and the sign of Mapbox only while the sharp ground is on.
   GET  /api/square/15/X/Y?have=V      the package; 204 when version V is still the newest; 404 with a sentence when there is no land
   GET  /api/square/15/X/Y?gift=SECRET the same with a gift that still waits (see EARTH_REVIEW under GIFTS): made for its giver only, never stored. Squares that the gift does not touch come as always
   GET  /api/far/heights/Z/X/Y         land far away and the way down from the Earth, zoom 2 to 12: the public PNG of heights (terrarium, 256 x 256) as it is. 400 for a wrong number, 404 when there is nothing
@@ -153,21 +154,79 @@ GIFTS
   The names of givers get into SRC through META: "credit" is the whole text to be shown, "links" as in /api/world.
 
 ASSETS
-  The visitor's own things (a bike, a dog). The page /give puts them into the browser, the game lets them stand in the world. Both have the same address, so both see the same store. The server never gets them.
+  The visitor's own things (a bike, a dog). The page /give puts them into the browser, the game lets them stand in the world. Both have the same address, so both see the same store.
+  What is added on /give never reaches the server. Only what the visitor's own AI makes comes from the server, and it does not stay there: see AI.
   IndexedDB "real-earth-assets", version 1, box "assets", key "id". After each change: BroadcastChannel "real-earth-assets", message "changed".
   One of them: {"v":1,"id","name" (at most 40 letters),"kind":"photo"|"model","file":Blob,"small":data address of a small picture or null,"wide","high" (metres, 0.05 to 60),"added" (ms),"what":"motorbike"|"bicycle"|"car"|"auto"|"dog"|"cow"|"other","at":null|{"lat","lon","turn" (degrees, 0 = north),"low":true when it stands under a bridge}}
   "what" may be missing in older records: then the game reads it out of the name.
+  Only on what an AI made: "ai":true, and on a motorbike or a bicycle also "rider":{"seat": how high one sits,"hands":[x,y,z] of the right grip or null,"feet":[x,y,z] of the right footrest or null}. "rider" says too that the file is made to measure: metres, front to -z,
+          zero on the ground in the middle between the wheels. Without it the game guesses front and seat. "added" is also the time of the last change: when it is another one, the game reads the file again.
   photo: the thing cut out, clear around it, at most 1024 points. It stands as a flat picture that turns to the camera. model: a GLB without compression and without outside files, at most 600,000 triangles. Its longest side on the ground is "wide".
   A motorbike or a bicycle can be ridden (key E, or the button). While somebody rides, a photo becomes a bike made in code, in the main colour of the photo, because a flat picture has no back; a model is ridden itself. Where one gets off is written into "at", and every 10 seconds on the way.
   Only the game writes "at". What it does not know in a record it leaves as it is. A record with another "v" is left out.
+
+AI
+  The visitor's own AI (Claude, ChatGPT, Cursor, Claude Code, any MCP client) makes things for "My assets". The visitor makes a link in the game, gives it to the AI, and what the AI makes comes into this browser by itself.
+  The link: https://.../mcp/KEY. KEY is 32 letters of base64url, made by the page from true chance (192 bits), kept in localStorage "ai-link". It is the only key, there is no login. It never stands in the address of our own page, in a log or in a file; the server knows only its hash.
+          Any KEY of this form works, like a room in TOGETHER: nobody has to register it. "Make a new link" ends the old one: from then on the server answers the AI with 404, and a page that still has it with 410. It remembers that for 30 days, but not over a restart of the server; then the old link works, and nobody listens to it.
+  What the server holds, in memory only, never on the disk: the recipe of a thing (its parts) for 24 hours after the last change, so that the AI can change it. The finished file until the page has it, at most 24 hours. Of a file that the AI uploaded one small picture for the AI, at most one hour.
+          Then it is gone, and so is all of it when the server stops. The thing itself is then only in the visitor's browser. Limits are in server/mcp/limits.mjs.
+  POST /mcp/KEY                the MCP server: Streamable HTTP, answers as JSON, no session, no stream. Revision 2026-07-28 (each request says its version), and 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05 with initialize. GET and DELETE: 405. An Origin of another page: 403.
+          Tools: read_guide, make_asset, change_asset, look_at_asset, list_assets, remove_asset, upload_asset. A mistake in what the AI sends comes back as one sentence (isError) that says what to change.
+  PUT  /mcp/file/TICKET        a finished GLB from an AI that has a computer. upload_asset gives the address, for one file and 30 minutes, so that the AI never needs the KEY. Also POST. Checked as on /give, and more strictly: 12 MB, 100,000 triangles, pictures up to 2048 points, no packed data, nothing from other addresses.
+  For the page, always with the header "AI-Key: KEY":
+  GET  /api/ai                 {"used": milliseconds since the AI used the link, or null,"who": its name or null,"things":[{"id","rev","name","what","wide","high","small","rider","bytes"}],"gone":[id]}: what is new, changed or taken away since the page last said that it has it
+  GET  /api/ai/ID?rev=N        the GLB. 404 when there is a newer one
+  POST /api/ai/had             {"things":{ID:REV},"gone":[ID]}: the page has it, so the server drops the files
+  POST /api/ai/end             this link is over, all that belongs to it is forgotten
+  The page asks only when a link was made, never while it is hidden: every 3 seconds while "My assets" is open, for 10 minutes after the link was copied or something came, and for 2 minutes after the visitor came back to the page; else once a minute. When the server does not answer, it waits longer each time, up to a minute.
+  In the browser it gets the id "ai-ID". A changed one replaces the old one where it stands, and while somebody rides it, as soon as they get off. At most 40 own things, as on /give: when there is no room, the page does not say that it has it, so it waits on the server, and is tried again when "My assets" is opened.
+  "Forget my places and settings" ends the link too. The things stay.
+  Inside such a GLB: metres, front to -z, one mesh for each kind of surface, colours on the corners. Parts that move are nodes with extras {"turns":"roll"|"steer"|"pedals"}: the game turns them while somebody rides.
 
 SOURCES
   Each source of data says: layer, name, credit, quality, mayStore, mayMix, and links when its licence wants some. The list is server/sources/index.mjs.
   mayStore false: nothing of it is written to the disk or into a package. mayMix false: it is never joined with other data, only shown by itself.
   The server refuses it in code: call forLand(source) of server/sources/index.mjs before anything is stored or baked. kept() writes nothing that comes from an address of Google.
   Google is both false. So it is a way of looking at the world, never a part of the world that improves.
+  Mapbox is both false too. Its pictures never pass through our server: the browser asks api.mapbox.com itself, and only after the visitor switched on "Sharp ground". It keeps them no longer than the browser does by itself.
+  They are laid over the near ground while it is drawn (src/ground/sharp.ts). Nothing reads them: no plant, house, height or map is made from them.
   While Google's look is on the screen, our own land and map are not, not even small in a corner: Google forbids its content next to another map. Own things (jeep, people, rain) may stand in it.
 
 WEATHER STATIONS OF USERS
   openGiving may give back stations(lat, lon) -> [{lat, lon, time, temperature?, humidity?, rain?, wind?, from?, quality}], checked readings of the last 90 minutes up to 25 km away.
   Units as in /api/weather, time as text or milliseconds, quality 1..100. The server blends them over the public weather: all of it under 3 km, nothing beyond 25 km.
+
+TOGETHER
+  Everybody who is on the ground sees everybody who is near: where they go, their name, and what they say. Decided by the owner on 1 January 2027. Before, only friends in a room did.
+  When: from the moment somebody comes down until they leave the ground. The page has no connection on the Earth and during the flight, so nothing is sent there. Nothing of it is written to a disk or a log.
+  NEAR: within 3 km, and of those the nearest. One list holds at most 16 people. Who is in it stays until they are 3.3 km away, or until somebody is clearly nearer (a fifth and 5 m), so that nobody comes and goes all the time. It is looked at once a second. In a crowd it can be that A sees B and B does not see A.
+  FRIENDS: up to 8 people who opened the same link, https://.../#at=LAT,LON&with=ROOM. They always have a place in each other's list, before strangers and however far away. All of the link stands behind the #, so no address that a server sees has the place or the room. ROOM is 16 letters out of 0123456789abcdefghjkmnpqrstvwxyz, made by the page from true chance (80 bits). It is the key too. A room exists while somebody is in it, and the same link opens it again.
+  The connection: a WebSocket at /api/live, of the same address as the page (another Origin gets 403). server/main.mjs hands it over to a program of its own, server/together/program.mjs, so that it goes on while land is made. When that program breaks, the next visitor starts it again, and the pages come back by themselves. The rules are in server/together/world.mjs.
+  Texts are JSON, at most 4096 bytes. From the page:
+    {"join":ROOM or null,"card":CARD,"at":[x,y],"colour":N or null}   first, within 10 seconds. "at": where one comes down, on the map tiles of zoom 15, with the part behind the comma. "colour": the one that one had before the connection broke
+    {"card":CARD}                  when something in it changes, at most every 0.6 s. Who sends more than 2 a second for long is ended with 4002
+    {"room":ROOM or null}          into a room of friends, or out of it. It counts like a card
+    {"say":TEXT,"end":true/false}  what one is saying, as it grows, at most every 0.5 s. "end": the sentence is finished. More than 3 a second for long are left out
+    CARD is {"name": at most 20 letters or "", "parked": null or [x, y, high, heading] of the jeep that one left}. What is not of this kind is left out by the server.
+    TEXT: the server takes out what cannot be seen and what turns a line around, and keeps the last 140 letters (letters as one sees them, so an emoji or a Malayalam syllable is one).
+  To the page:
+    {"you":N,"people":[PERSON,...],"full":true/false}   after the join: one's own colour, and who is near. "full": there was no place in the room, so one is here without it. One packet with their places follows
+    {"room":true/false}            the answer to "room". false: it is full
+    {"came":PERSON}  {"is":PERSON}  {"gone":ID}
+    {"said":ID,"text":TEXT,"end":true/false}   only to those who have the speaker in their list
+    PERSON is {"id","name","parked","colour","friend"}. ID is a number from 0 to 255 that only this page uses for them, and only until "gone". "colour", 0 to 7, belongs to the person: everybody sees the same one (src/together/bodies.ts). "friend": in the same room.
+  Where one is: 28 bytes, little-endian, from the page at most 10 times a second, and once a second from somebody who stands.
+    0  u8   1 walks, 2 jeep, 3 bicycle, 4 motorbike, 0 on the way down to x, y; +8 on the ground, +16 lamps, +32 brakes, +64 nobody looks at the page. What is larger than 4 is left out by the server
+    1  u8   depth in water, cm        2  i16  heading, 32768 = half a turn, 0 = north, clockwise
+    4  u32  x, 8 u32 y                on the map tiles of zoom 15, times 131072 (about 1 cm). Not metres near zero: those are different for everybody
+    12 i32  height over the sea, cm   16 i16  speed to the east, 18 i16 to the south, cm/s      20 i16  where the eyes look, like the heading
+    22 i8   pitch, 23 i8 roll, 24 i8 front wheels, 127 = 1.6 radians      25 u8 free      26 u16  the sender's clock, ms, around again after 65536
+  To the page: 10 times a second one packet, for each one in the list who moved ID (u8) and the 28 bytes. The server reads only the kind, x and y: the page reads the other numbers with care.
+  Coming down where somebody stands already: the page takes the next free spot along the road (src/together/beside.ts). That is why one comes with "at", and why who is on the way down counts as being there.
+  The server ends a connection with 4002 that made no sense, 4003 no join in time, 4004 too many connections (24 for one address, 2000 in all). After 4002 the page does not try again.
+  Jumping through the map to look for people: each new place, farther than 2 km from the last one, uses up one of 40 for an address, and one comes back every 4 seconds. Without one left, only friends are in the list for a while. It slows somebody down who searches. It does not hide anybody.
+  Everybody calculates only their own body. Others are pictures: nobody can push anybody. The page shows them about a quarter of a second late, so that the way is smooth.
+  Not sent: the visitor's own photos and 3D files (see ASSETS). A bike of one's own is seen by the others as a plain one in one's colour.
+  SPEECH: the speech program of the browser writes down what is said (src/speech/). The voice goes to the maker of the browser and never to our server. Only the words come, as {"say"}. There is no field for typing.
+  New land has a limit since then: 600 squares made anew for one visitor in 10 minutes, then /api/square answers 429. What is stored already is not counted.

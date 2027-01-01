@@ -57,7 +57,7 @@ Do the steps in this order. Each one needs the one before it.
 - [x] **Step 9.** Places, settings, sound, saving, and giving data
 - [ ] **Step 10.** Phones, speed and getting ready to publish
 
-Steps 1 to 9 were built on 31 December 2026. Of step 10 there are the touch controls, the quality levels and the tests for screen sizes. A real phone was not tried, and nothing is published.
+Steps 1 to 9 were built on 31 December 2026. Of step 10, parts 1 and 2 (phones and speed) were built on 1 January 2027 and tried on one real Android phone, a moto g85: only sideways, a joystick, a name before the first flight, 30 steady pictures a second. An iPhone, a phone with little memory and a real voice were not tried. Part 3, getting ready to publish, is open, and nothing is published.
 
 To open the page, double-click `Start Real Earth.command` in the project folder. Your own check lists at the end of each step are still open: only you can tick them.
 
@@ -94,6 +94,7 @@ Copy one of these into the same chat:
 | How long is the way down? | About 12 seconds the first time, shorter when the land is stored. A tap skips it | One settings file, step 4B |
 | Computer or phone first? | Computer. Phones come in step 10 | Better not, phones make every step harder |
 | Free or paid data? | Free public services. Google can be switched on later, only for looking, never stored | Give a Google key in the server's `.env` |
+| A sharper picture on the ground? | A setting, off at first: live pictures of Mapbox, never stored. 750,000 pictures a month are free | Take `MAPBOX_TOKEN` out of the `.env`, and the setting is gone |
 | Under which licence do users give data? | Maps: ODbL, like OpenStreetMap. Heights, pictures, weather: CC BY 4.0 | Decide before the first stranger gives data |
 | Will it be sold? | Not decided | Decide before step 10. It changes which weather plan and satellite picture are allowed |
 
@@ -141,4 +142,6 @@ The world, the data, the server, the rules and the steps are the same. These are
 
 ## For later, not in this plan
 
-Playing together with friends. Traffic and people. The Google look, for which the server has a switch that is off (Google does not offer its 3D cities for India). More crops and more regions.
+Playing together is there since 1 January 2027: whoever lands sees everybody who is near, and with the microphone button on, what one says stands as text over the head. A link brings friends to the same place, up to eight (menu, "People near you"). For people on other computers the page has to be online first, see step 10. Not there yet: sitting in one jeep, seeing each other's own photos, and a way to hide or report somebody.
+
+Traffic and people. The Google look, for which the server has a switch that is off (Google does not offer its 3D cities for India). More crops and more regions.

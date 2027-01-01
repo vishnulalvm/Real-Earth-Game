@@ -37,7 +37,7 @@ export function heightTiles(server: string, z: number, most = 24) {
   }
 }
 /**
- * Metres at the corner between four points, counted over the whole Earth: the mean of the four. So neighbours have the same heights on their edge.
+ * Metres at the corner between four points, counted over the whole Earth: the mean of the four. So neighbours have the same heights on their edge. Between corners the height goes evenly from one to the next.
  * `own` is the tile that must be there; where another one is missing, its nearest points stand in.
  */
 export function heightsAround(tiles: Map<string, Float32Array | null>, own: { x: number; y: number }): (px: number, py: number) => number {
@@ -46,5 +46,10 @@ export function heightsAround(tiles: Map<string, Float32Array | null>, own: { x:
     if (!t) { px = Math.min(Math.max(px, own.x * SIZE), own.x * SIZE + SIZE - 1); py = Math.min(Math.max(py, own.y * SIZE), own.y * SIZE + SIZE - 1); tx = own.x; ty = own.y; t = tiles.get(`${tx}/${ty}`)! }
     return t[(py - ty * SIZE) * SIZE + px - tx * SIZE]
   }
-  return (px, py) => (at(px - 1, py - 1) + at(px, py - 1) + at(px - 1, py) + at(px, py)) / 4
+  const corner = (px: number, py: number) => (at(px - 1, py - 1) + at(px, py - 1) + at(px - 1, py) + at(px, py)) / 4
+  // A phone takes coarser tiles, so some points of the land lie between two corners: there the height is between theirs.
+  return (px, py) => {
+    const x = Math.floor(px), y = Math.floor(py), u = px - x, v = py - y; if (!u && !v) return corner(x, y)
+    const north = u ? corner(x, y) * (1 - u) + corner(x + 1, y) * u : corner(x, y); return v ? north * (1 - v) + (u ? corner(x, y + 1) * (1 - u) + corner(x + 1, y + 1) * u : corner(x, y + 1)) * v : north
+  }
 }

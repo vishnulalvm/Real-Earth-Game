@@ -2,12 +2,15 @@
 import { Earcut } from 'three/src/extras/Earcut.js'
 import type { Pack, Road } from '../data/pack'
 
+interface Mesh3 { shorts: Int16Array; bytes: Int8Array; index: Uint16Array | Uint32Array }
 /** One mesh. Corners are whole numbers of `scale` metres around `at`: with 1 cm a block of 300 m fits into 16 bits, and neighbours that share a corner round it in the same way. */
 export interface Part {
   at: [number, number, number]; scale: number
   shorts: Int16Array; bytes: Int8Array
   /** Triangles that are always drawn, and those that matter only from near. */
-  index: Uint16Array | Uint32Array; fine: Uint16Array | Uint32Array | null
+  index: Uint16Array | Uint32Array
+  /** These have their own corners, for they are most of all, and only those near the camera go to the graphics card. */
+  fine: Mesh3 | null
   /** Middle and radius in metres of the square. */
   ball: [number, number, number, number]
 }
@@ -37,10 +40,21 @@ export class Sheet {
     return n
   }
   tri(a: number, b: number, c: number) { this.to.tri(a, b, c) }
+  /** Only the corners that these triangles use, in the order in which they were made. */
+  private part(of: Numbers): Mesh3 {
+    const { wide, thin } = this, to = new Int32Array(this.n).fill(-1), index = new Uint32Array(of.n); let n = 0
+    if (of === this.main && !this.near.n) return { shorts: this.s.slice(0, this.n * wide), bytes: this.b.slice(0, this.n * thin), index: of.done(this.n) }
+    for (let i = 0; i < of.n; i++) to[of.list[i]] = 0
+    for (let c = 0; c < this.n; c++) if (!to[c]) to[c] = n++
+    for (let i = 0; i < of.n; i++) index[i] = to[of.list[i]]
+    const shorts = new Int16Array(n * wide), bytes = new Int8Array(n * thin)
+    for (let c = 0; c < this.n; c++) { const k = to[c]; if (k < 0) continue; for (let i = 0; i < wide; i++) shorts[k * wide + i] = this.s[c * wide + i]; for (let i = 0; i < thin; i++) bytes[k * thin + i] = this.b[c * thin + i] }
+    return { shorts, bytes, index: n < 65536 ? Uint16Array.from(index) : index }
+  }
   done(): Part | null {
     if (!this.main.n && !this.near.n) return null
     const m = this.low.map((l, i) => (l + this.high[i]) / 2) as [number, number, number]
-    return { at: this.at, scale: this.scale, shorts: this.s.slice(0, this.n * this.wide), bytes: this.b.slice(0, this.n * this.thin), index: this.main.done(this.n), fine: this.near.n ? this.near.done(this.n) : null, ball: [...m, Math.hypot(this.high[0] - m[0], this.high[1] - m[1], this.high[2] - m[2]) + 1] }
+    return { at: this.at, scale: this.scale, ...this.part(this.main), fine: this.near.n ? this.part(this.near) : null, ball: [...m, Math.hypot(this.high[0] - m[0], this.high[1] - m[1], this.high[2] - m[2]) + 1] }
   }
 }
 /** A place for the middle of a mesh and a fineness, so that all of its corners fit into 16 bits. On whole centimetres, so that neighbours round alike. */
@@ -48,7 +62,7 @@ export function room(low: [number, number, number], high: [number, number, numbe
   const at = low.map((l, i) => Math.round((l + high[i]) * 50) / 100) as [number, number, number]
   return { at, scale: 0.01 * Math.max(1, Math.ceil(Math.max(...high.map((h, i) => h - at[i])) / 325)) }
 }
-export const transfer = (parts: (Part | null)[]): Transferable[] => parts.flatMap((p) => p ? [p.shorts.buffer, p.bytes.buffer, p.index.buffer, ...(p.fine ? [p.fine.buffer] : [])] : []) as Transferable[]
+export const transfer = (parts: (Part | null)[]): Transferable[] => parts.flatMap((p) => p ? [p.shorts.buffer, p.bytes.buffer, p.index.buffer, ...(p.fine ? [p.fine.shorts.buffer, p.fine.bytes.buffer, p.fine.index.buffer] : [])] : []) as Transferable[]
 
 /** A number from 0 to 1 that is always the same for the same seed. */
 export function chance(seed: number, n: number): number { let h = Math.imul(seed ^ Math.imul(n + 1, 0x9e3779b1), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }

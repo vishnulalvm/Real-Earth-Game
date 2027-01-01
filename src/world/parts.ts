@@ -44,6 +44,8 @@ export interface Maker<Data> {
 export interface Drawn {
   /** 16 blocks, row by row from the north-west, 4 along a side. Null where there is nothing. Each has right bounds, so that what the camera does not see is not drawn. */
   blocks: (Object3D | null)[]
+  /** What is drawn in place of the blocks when the whole square is far from the camera. Null: nothing, for something else shows it. Not said: the blocks stay. Only handhelds do this. */
+  plain?: Object3D | null
   /** 0..1: the block grows out of the ground when it comes while walking. Every Drawn has its own. */
   born: { value: number }
   /** Called in each frame with the place of the camera in metres of the square, when something depends on it. */

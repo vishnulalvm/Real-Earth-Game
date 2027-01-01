@@ -1,0 +1,72 @@
+/** Two people on the finished page. Without any link they land at the same place, see each other and talk. And friends with a link find each other. */
+import { expect, test, type Browser, type Page } from '@playwright/test'
+import { ready, skipped } from './page.help'
+
+interface Someone { id: number; name: string; far: number | null; away: boolean; friend: boolean; colour: string }
+interface State { room: { line: string; link: string | null; colour: string; friends: Someone[] } | null; mode: string; mic: string; heard: string | null; view: string }
+interface Sprite { isSprite?: boolean; visible: boolean; renderOrder: number; material: { opacity: number } }
+type Place = { lat: number; lon: number }
+type Win = typeof window & { said: (words: string, final?: boolean) => void; page: { back: () => void; fly: (p: Place) => void; visit: () => { jeep: () => void; ride: () => void; here: () => Place; nextView: () => void; scene: { children: Sprite[]; traverseVisible: (see: (o: { isSkinnedMesh?: boolean }) => void) => void } } | null; ui: { get: () => State; set: (s: Record<string, unknown>) => void } } }
+const state = (p: Page) => p.evaluate(() => (window as Win).page.ui.get()), people = async (p: Page) => (await state(p)).room?.friends ?? [], here = (p: Page) => p.evaluate(() => (window as Win).page.visit()!.here())
+/** So many speech bubbles one can read just now. Names are drawn in an order below theirs. */
+const bubbles = (p: Page) => p.evaluate(() => (window as Win).page.visit()!.scene.children.filter((o) => o.isSprite && o.visible && o.renderOrder > 8 && o.material.opacity > 0.9).length)
+/** So many people one sees, oneself too. */
+const bodies = (p: Page) => p.evaluate(() => { let n = 0; (window as Win).page.visit()!.scene.traverseVisible((o) => { if (o.isSkinnedMesh) n++ }); return n })
+const metres = (a: Place, b: Place) => Math.hypot((a.lat - b.lat) * 111_195, (a.lon - b.lon) * 111_195 * Math.cos((a.lat * Math.PI) / 180))
+
+interface Open { page: Page; wrong: string[]; asked: string[]; lines: () => number }
+/** The speech program of the browser is only pretended: the test says what it hears. */
+async function open(browser: Browser, url: string, name: string, size = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 }): Promise<Open> {
+  const page = await (await browser.newContext(size)).newPage(), wrong: string[] = [], asked: string[] = []; let lines = 0
+  page.on('pageerror', (e) => wrong.push(e.message)); page.on('request', (r) => asked.push(r.url())); page.on('websocket', (w) => { asked.push(w.url()); lines++; w.on('close', () => { lines-- }) })
+  await page.addInitScript((name) => {
+    localStorage.setItem('settings', JSON.stringify({ called: name, day: true, quality: 'low', speaks: 'ml-IN' })); localStorage.setItem('walked', '1')
+    let now: { onstart?: () => void; onend?: () => void; onresult?: (e: unknown) => void } | null = null, results: unknown[] = []
+    class Pretend { start() { now = this as never; results = []; setTimeout(() => now?.onstart?.(), 30) } stop() { setTimeout(() => (this as unknown as { onend?: () => void }).onend?.(), 30) } abort() { this.stop() } }
+    Object.assign(window, { SpeechRecognition: Pretend, webkitSpeechRecognition: Pretend, said: (words: string, final = false) => { const all = [...results, Object.assign([{ transcript: words, confidence: final ? 0.9 : 0.4 }], { isFinal: final })]; if (final) results = all; now?.onresult?.({ results: all }) } })
+  }, name); await page.goto(url); await ready(page); return { page, wrong, asked, lines: () => lines }
+}
+async function down(o: Open, p: Place): Promise<void> { await o.page.evaluate((p) => { void (window as Win).page.fly(p) }, p); await o.page.waitForFunction(() => (window as Win).page.ui.get().mode === 'flying'); expect(o.lines()).toBe(0); await skipped(o.page) }
+const say = (p: Page, words: string, final = false) => p.evaluate(([w, f]) => (window as Win).said(w as string, f as boolean), [words, final] as const)
+
+test('two strangers land at the same place, see each other, and read what the other says', async ({ browser }) => {
+  test.setTimeout(120_000); const at = { lat: 10.0889, lon: 77.0595 }, a = await open(browser, '/', 'Anu'), b = await open(browser, '/', 'രവി'); expect(a.lines() + b.lines()).toBe(0)
+  await down(a, at); await expect.poll(async () => (await state(a.page)).room?.line).toBe('in'); await down(b, at); await expect(b.page.getByText(/Anu is near\. They see you and read what you say\./)).toBeVisible({ timeout: 5000 })
+  await expect.poll(async () => (await people(a.page)).map((f) => [f.name, f.friend])).toEqual([['രവി', false]]); await expect.poll(async () => (await people(b.page))[0]?.far).not.toBeNull()
+  // Not one inside of the other, and each is seen in the colour that they know of themselves.
+  const apart = metres(await here(a.page), await here(b.page)); expect(apart).toBeGreaterThan(1.1); expect(apart).toBeLessThan(12); expect((await people(a.page))[0].colour).toBe((await state(b.page)).room!.colour)
+  for (const p of [a.page, b.page]) await expect.poll(() => bodies(p), { timeout: 20_000 }).toBe(2)
+
+  const speak = a.page.getByRole('button', { name: 'Speak', exact: true }), stop = a.page.getByRole('button', { name: 'Stop speaking' }); await expect(speak).toHaveAttribute('aria-pressed', 'false'); await speak.click(); await expect(stop).toHaveAttribute('aria-pressed', 'true'); await expect.poll(async () => (await state(a.page)).mic).toBe('on')
+  expect([await bubbles(a.page), await bubbles(b.page)]).toEqual([0, 0]); await say(a.page, 'നമസ്കാരം'); await say(a.page, 'നമസ്കാരം രവി, സുഖമാണോ?'); await expect.poll(() => bubbles(b.page)).toBe(1); await expect.poll(() => bubbles(a.page)).toBe(1)
+  await say(a.page, 'നമസ്കാരം രവി, സുഖമാണോ? Shall we go down to the river together and look at the tea gardens 🌿', true); await b.page.waitForTimeout(900); await a.page.screenshot({ path: 'shots/talk-speaker.png' }); await b.page.screenshot({ path: 'shots/talk-reader.png' })
+  // Both talk at once: two bubbles, and none lies over the other.
+  await b.page.getByRole('button', { name: 'Speak', exact: true }).click(); await expect.poll(async () => (await state(b.page)).mic).toBe('on'); await say(a.page, 'It is not far', true); await say(b.page, 'Yes, let us go', true); await expect.poll(() => bubbles(a.page)).toBe(2); await expect.poll(() => bubbles(b.page)).toBe(2); await a.page.waitForTimeout(600); await a.page.screenshot({ path: 'shots/talk-both.png' })
+  // Through the eyes there is no head, so one's own words stand below.
+  await a.page.evaluate(() => (window as Win).page.visit()!.nextView()); await a.page.waitForTimeout(3200); await say(a.page, 'Then come with me', true); await expect(a.page.locator('.mine p')).toHaveText('Then come with me'); await a.page.waitForTimeout(700); await a.page.screenshot({ path: 'shots/talk-eyes.png' })
+  await stop.click(); await expect(speak).toBeVisible(); await expect.poll(async () => (await bubbles(a.page)) + (await bubbles(b.page)), { timeout: 15_000 }).toBe(0); await expect(a.page.locator('.mine p')).toHaveCount(0)
+
+  // Back to the Earth: the microphone is off, the connection is closed, and the other one sees that somebody has gone.
+  await b.page.evaluate(() => (window as Win).page.back()); await expect.poll(async () => (await people(a.page)).length).toBe(0); await expect.poll(() => b.lines()).toBe(0); expect((await state(b.page)).mic).toBe('off'); expect((await state(b.page)).room).toBeNull(); await b.page.waitForTimeout(1200); expect(b.lines()).toBe(0)
+  expect([a.wrong, b.wrong]).toEqual([[], []]); await a.page.context().close(); await b.page.context().close()
+})
+
+test('friends meet by a link, see each other walk and drive, and leave again', async ({ browser }) => {
+  test.setTimeout(120_000); const a = await open(browser, '/', 'Wasde'); await down(a, { lat: 10.7745, lon: 76.6545 })
+  await a.page.getByRole('button', { name: 'Menu' }).click(); await a.page.getByRole('button', { name: 'People near you' }).click(); await expect(a.page.getByText('Nobody is near just now.')).toBeVisible(); await a.page.getByRole('button', { name: 'Make a link for friends' }).click(); await expect.poll(async () => (await state(a.page)).room?.link).toBeTruthy()
+  const link = (await state(a.page)).room!.link!; await expect(a.page.getByLabel('The link for your friends')).toHaveValue(link); await a.page.screenshot({ path: 'shots/talk-panel.png' })
+
+  // Who opens the link lands beside the friend. The name is known already, so it only wants one tap.
+  const b = await open(browser, link, 'Mia'); expect(b.lines()).toBe(0); await b.page.getByRole('button', { name: 'Fly', exact: true }).click({ timeout: 20_000 }); await skipped(b.page)
+  await expect.poll(async () => (await people(b.page)).map((f) => [f.name, f.friend])).toEqual([['Wasde', true]]); await expect.poll(async () => (await people(a.page)).map((f) => [f.name, f.friend])).toEqual([['Mia', true]]); await expect.poll(async () => (await people(b.page))[0].far).not.toBeNull(); expect((await state(a.page)).room!.colour).not.toBe((await state(b.page)).room!.colour)
+  await a.page.evaluate(() => (window as Win).page.ui.set({ panel: null })); const far = async () => (await people(b.page))[0].far!, before = await far(); await a.page.keyboard.down('Shift'); await a.page.keyboard.down('s'); await a.page.waitForTimeout(3000); await a.page.keyboard.up('s'); await a.page.keyboard.down('w'); await a.page.waitForTimeout(500); await a.page.keyboard.up('w'); await a.page.keyboard.up('Shift')
+  await expect.poll(async () => Math.abs((await far()) - before)).toBeGreaterThanOrEqual(5); await a.page.evaluate(() => (window as Win).page.visit()!.jeep()); await a.page.waitForTimeout(1200); await b.page.screenshot({ path: 'shots/talk-jeep.png' }); await a.page.evaluate(() => (window as Win).page.visit()!.ride())
+  // To the friend with one tap: afterwards both stand beside each other.
+  await b.page.evaluate(() => (window as Win).page.ui.set({ panel: 'friends' })); await b.page.getByRole('button', { name: /Wasde/ }).click(); await expect.poll(far).toBeLessThanOrEqual(5)
+
+  // The place and the room stand behind the # only, so no address that the server sees has them.
+  const [, lat, lon, code] = /at=([\d.]+),([\d.]+)&with=(\w+)/.exec(link)!; for (const u of [...a.asked, ...b.asked].map((s) => s.split('#')[0])) for (const secret of [code, lat.slice(0, -1), lon.slice(0, -1)]) expect(u).not.toContain(secret)
+  // Without the room they are two people who stand near each other.
+  await b.page.evaluate(() => (window as Win).page.ui.set({ panel: 'friends' })); await b.page.getByRole('button', { name: 'Leave your friends' }).click(); await expect.poll(async () => (await people(a.page)).map((f) => f.friend)).toEqual([false]); expect((await state(b.page)).room!.link).toBeNull(); expect(new URL(b.page.url()).hash).toBe('')
+  expect([a.wrong, b.wrong]).toEqual([[], []]); await a.page.context().close(); await b.page.context().close()
+})

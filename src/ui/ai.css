@@ -1,0 +1,5 @@
+/* "Make things with your AI", inside "My assets". The fields, rows and buttons are those of style.css. */
+.ai { margin-top: 6px; scroll-margin-top: 40px; border-top: 1px solid var(--line); } .ai h3 { padding: 12px 10px 2px; font-size: var(--text); font-weight: 600; } .ai .note { padding-bottom: 10px; line-height: 1.4; } .ai b { font-weight: 600; color: var(--ink); } .ai q { color: var(--ink); }
+.ai .choice { margin: 4px 10px 8px; } .ai .choice label { flex: auto; } .ai .choice span { padding: 0 3px; white-space: nowrap; } @media (pointer: coarse) { .ai .choice span { padding: 0 5px; } } .ai .link input { text-overflow: ellipsis; font-size: var(--small); } .hows { scroll-margin: 52px 0 6px; } .ai .how { overflow-wrap: anywhere; }
+/* a small dot: grey while nobody came, green when an AI has used the link */
+.state { display: flex; align-items: center; gap: 9px; } .state i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ink-2); opacity: .6; transition: background var(--soft), opacity var(--soft); } .state.on i { background: #7fd18b; opacity: 1; }

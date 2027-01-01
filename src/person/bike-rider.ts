@@ -1,11 +1,16 @@
 /** The same person who walks, sitting on a bike: hands on the handlebar, feet on the pegs or pedals, one foot down when it stands. Arms and legs find their own way to where they hold on. */
-import { Quaternion, Vector3, type Object3D } from 'three'
-import type { Fit } from './bike-feel'
-import { createFigure } from './figure'
+import { Euler, Quaternion, Vector3, type Object3D } from 'three'
+import { CRANK, HEAD, type BikeKind, type Fit } from './bike-feel'
+import { createFigure, type Body } from './figure'
 import { ARM, FORE_ARM, SHIN, THIGH, UPPER_ARM } from './shape'
 
-export function createRider(slot: Object3D) {
-  const figure = createFigure(), bones = Object.fromEntries(figure.mesh.skeleton.bones.map((b) => [b.name, b])); slot.add(figure.group); let fit: Fit | null = null
+const soft = (a: number, b: number, v: number) => { const t = Math.min(Math.max((v - a) / (b - a), 0), 1); return t * t * (3 - 2 * t) }
+/** How somebody rides just now. `foot`: 0..1, one foot is on the ground. `trod`: the angle of the pedals. `fast`: metres a second. */
+export interface Riding { kind: BikeKind; fit: Fit; bar: number; lean: number; foot: number; trod: number; fast: number }
+
+export function createRider(slot: Object3D, body?: Body) {
+  const holds = [new Vector3(), new Vector3()], steps = [new Vector3(), new Vector3()], v = new Vector3(), e = new Euler(0, 0, 0, 'YXZ')
+  const figure = createFigure(body), bones = Object.fromEntries(figure.mesh.skeleton.bones.map((b) => [b.name, b])); slot.add(figure.group); let fit: Fit | null = null
   const bend = (name: string, x: number, y = 0, z = 0) => bones[name]?.rotation.set(x, y, z, 'YXZ'), root = new Vector3(), way = new Vector3(), out = new Vector3(), mid = new Vector3(), rest = new Vector3(), dir = new Vector3(), goal = new Vector3(), a = new Quaternion(), b = new Quaternion(), base = new Quaternion(), whole = new Quaternion(), flat = new Quaternion()
   /** Two bones from their root to a goal, in the space of the figure. `pole`: to which side the joint between them goes. Returns how the lower one lies. */
   function reach(upper: string, lower: string, chain: string[], to: Vector3, pole: Vector3, U: number, L: number): Quaternion {
@@ -14,8 +19,19 @@ export function createRider(slot: Object3D) {
     a.setFromUnitVectors(rest, dir.copy(mid).sub(root).normalize().applyQuaternion(base)); b.setFromUnitVectors(rest, dir.copy(goal).sub(mid).normalize().applyQuaternion(base)); up.quaternion.copy(a); low.quaternion.copy(a).invert().multiply(b); return whole.multiply(b)
   }
   const pole = new Vector3(), to = new Vector3(), X = new Vector3(1, 0, 0)
-  return {
+  const rider = {
     figure,
+    /** Hands to the handlebar, feet to the pegs, the pedals or the ground. */
+    ride({ kind, fit, bar, lean, foot, trod, fast }: Riding) {
+      const h = HEAD[kind], treads = kind === 'bicycle'
+      // The hands go with the handlebar: around the head of the fork, which lies back.
+      for (const [i, s] of [[0, -1], [1, 1]] as const) {
+        v.set(s * fit.hand[0], fit.hand[1] - h.y, fit.hand[2] - h.z).applyEuler(e.set(-h.rake, 0, 0)).applyEuler(e.set(0, -bar, 0)).applyEuler(e.set(h.rake, 0, 0)); holds[i].set(v.x, v.y + h.y, v.z + h.z)
+        if (treads) { const a = trod + (s < 0 ? Math.PI : 0); steps[i].set(s * (fit.foot[0] + 0.02), CRANK.y - Math.cos(a) * CRANK.arm + 0.1, CRANK.z - Math.sin(a) * CRANK.arm + 0.09) } else steps[i].set(s * fit.foot[0], fit.foot[1], fit.foot[2])
+      }
+      steps[0].lerp(v.set(-0.3, 0.085, treads ? 0.02 : -0.02), foot)
+      rider.update(holds, steps, Math.min(Math.max(bar * 0.9 + lean * 0.5, -0.8), 0.8), soft(8, 24, fast), treads ? -0.12 * Math.sin(trod) : 0)
+    },
     sit(f: Fit) { fit = f; figure.group.position.set(f.hips[0], f.hips[1] - 0.95, f.hips[2]) },
     /** `hands`, `feet`: left and right, in the space of the bike. `look`: how far the head turns to the right. `crouch`: 0..1, the faster the lower. */
     update(hands: Vector3[], feet: Vector3[], look: number, crouch: number, toes: number) {
@@ -27,4 +43,5 @@ export function createRider(slot: Object3D) {
     },
     dispose() { figure.dispose() },
   }
+  return rider
 }

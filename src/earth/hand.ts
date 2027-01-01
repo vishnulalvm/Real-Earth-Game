@@ -14,7 +14,7 @@ export function listenToHand(dom: HTMLElement, hand: Hand): () => void {
   dom.addEventListener('pointermove', (e) => {
     const old = fingers.get(e.pointerId); if (!old) return
     const p = at(e); fingers.set(e.pointerId, p)
-    if (fingers.size === 1) { if (right) hand.twist((p.x - old.x) * 0.3); else { if (Math.hypot(p.x - from.x, p.y - from.y) > 5) tapping = false; if (!tapping) hand.drag(p.x, p.y) } }
+    if (fingers.size === 1) { if (right) hand.twist((p.x - old.x) * 0.3); else { /* A fingertip rolls a little while it taps. The Earth is taken where it is then, so that it does not jump. */ if (tapping && Math.hypot(p.x - from.x, p.y - from.y) > (e.pointerType === 'mouse' ? 5 : 12)) { tapping = false; hand.grab(p.x, p.y) } if (!tapping) hand.drag(p.x, p.y) } }
     else if (fingers.size === 2) { const m = pair(), t = ((m.angle - angle + 540) % 360) - 180; hand.near(Math.log(m.wide / Math.max(wide, 1)) * 2.2, m.x, m.y); if (Math.abs(t) < 40) hand.twist(-t); wide = m.wide; angle = m.angle; hand.drag(m.x, m.y) }
   }, o)
   const up = (e: PointerEvent) => {

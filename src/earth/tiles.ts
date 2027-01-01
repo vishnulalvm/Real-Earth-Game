@@ -1,12 +1,13 @@
 /** When one comes near, the picture of the Earth gets sharper with map tiles from our own server: coarse ones first, a few at a time, and freed again when they are not seen. */
 import * as THREE from 'three'
 import { placeAt } from '../world/geo'
+import { AMOUNTS } from '../visit/device'
 import type { Shared } from './globe'
 import { LIGHT } from './shaders'
 import { loadPicture } from './pictures'
 import { spot, type Lens, type View } from './view'
 
-const FIRST = 5, LAST = 12, ASKS = 6, KEPT = 140, /** Heights in Earth radii between which the tiles come in. */ FAR = 0.52, NEAR = 0.3
+const FIRST = 5, LAST = 12, ASKS = 6, KEPT = AMOUNTS.tiles, /** Heights in Earth radii between which the tiles come in. */ FAR = 0.52, NEAR = 0.3
 interface Tile { key: string; z: number; x: number; y: number; middle: THREE.Vector3; wide: number; state: 'new' | 'asked' | 'there' | 'broken'; mesh: THREE.Mesh | null; show: { value: number }; seen: number; stop: AbortController | null; far: number }
 
 const VERTEX = 'varying vec3 vN; varying vec2 vAt; void main(){ vN = position; vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }'
@@ -64,7 +65,7 @@ export function createTiles(shared: Shared, base = '/api/far/picture'): Tiles {
       if ((Math.abs(v.dot(right)) - deep * lens.side) / ks > r || (Math.abs(v.dot(up)) - deep * lens.up) / ku > r) return
       const near = Math.max(v.length() - t.wide * 0.8, view.height)
       if (z >= FIRST) { t.far = v.length(); found.set(t.key, t) }
-      if (z < FIRST || (z < LAST && (t.wide * 1.41 / 256) / near / (2 * lens.up) * dots > 1.15)) for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) visit(z + 1, 2 * x + i, 2 * y + j)
+      if (z < FIRST || (z < LAST && (t.wide * 1.41 / 256) / near / (2 * lens.up) * dots > AMOUNTS.tileDots)) for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) visit(z + 1, 2 * x + i, 2 * y + j)
     }
     visit(0, 0, 0)
   }

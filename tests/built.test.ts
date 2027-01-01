@@ -24,7 +24,8 @@ type P3 = [number, number, number]
 const place = (p: Part, wide: number, i: number): P3 => [0, 1, 2].map((k) => p.at[k] + p.shorts[i * wide + k] * p.scale) as P3
 /** All triangles of the parts: corners, and the way they face. */
 function* triangles(parts: (Part | null)[], wide: number, fine = true) {
-  for (const p of parts) if (p) for (const index of [p.index, ...(fine && p.fine ? [p.fine] : [])]) for (let i = 0; i < index.length; i += 3) {
+  // The fine triangles have corners of their own.
+  for (const q of parts) if (q) for (const p of [q, ...(fine && q.fine ? [{ ...q, ...q.fine }] : [])]) for (let i = 0, { index } = p; i < index.length; i += 3) {
     const [a, b, c] = [0, 1, 2].map((k) => place(p, wide, index[i + k])), u = b.map((v, k) => v - a[k]), v = c.map((w, k) => w - a[k]); yield { a, b, c, way: [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], first: index[i], all: [index[i], index[i + 1], index[i + 2]], part: p }
   }
 }
@@ -216,7 +217,7 @@ describe.runIf(there)('real land', () => {
         // The best of four: what the others took longer, other programs took. The roads are kept for each pack, so a new one is made each time.
         const own: number[] = [], unit: number[] = [], make = () => { const p = readPack(pack.bytes); p.roads(); p.houses(); p.waters(); unit.push(measure()); const t = performance.now(), out = [buildRoads(p, frame.side).data.parts, buildHouses(p, frame.side).data.parts, buildWater(p, frame.side).data.parts]; own.push(performance.now() - t); return out }
         make(); make(); make(); const [r, h, w] = make(); times.push(Math.min(...own)); units.push(Math.min(...unit))
-        for (const [is, l] of [['roads', r], ['houses', h], ['water', w]] as const) for (const p of l) if (p) { sum.calls += 1; sum.triangles += p.index.length / 3; each[is] += p.index.length / 3; sum.fine += (p.fine?.length ?? 0) / 3; sum.bytes += p.shorts.byteLength + p.bytes.byteLength + p.index.byteLength + (p.fine?.byteLength ?? 0) }
+        for (const [is, l] of [['roads', r], ['houses', h], ['water', w]] as const) for (const p of l) if (p) { sum.calls += 1; sum.triangles += p.index.length / 3; each[is] += p.index.length / 3; sum.fine += (p.fine?.index.length ?? 0) / 3; sum.bytes += [p, ...(p.fine ? [p.fine] : [])].reduce((a, q) => a + q.shorts.byteLength + q.bytes.byteLength + q.index.byteLength, 0) }
         const a = wrong(r, RW, RT), b = wrong(h, HW, 8); expect(a.bad / a.all).toBeLessThan(0.004); expect(b.bad / b.all).toBeLessThan(0.002)
       }
       console.log(`${name}: ${JSON.stringify({ ...sum, ...each })}, ms a square ${times.map((v) => v.toFixed(0)).join(' ')} (mean ${mean(times).toFixed(1)}), the measure took ${mean(units).toFixed(1)} ms`)

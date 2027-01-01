@@ -4,6 +4,7 @@
  */
 import { Bone, BufferAttribute, BufferGeometry, Euler, Group, Matrix4, MeshStandardMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three'
 import { ANKLE, ARM, HIP, HIP_X, JOINTS, SHIN, THIGH, type Shape } from './shape'
+import { AMOUNTS } from '../visit/device'
 
 export interface Moves {
   /** The feet of the walker, smoothed between the steps. */
@@ -28,14 +29,16 @@ const curve = (t: number, ...p: [number, number][]) => { let i = 0; while (i < p
 /** From the ankle to the ball of the foot and to the heel, along the foot. */
 const BALL = 0.125, HEEL = 0.062
 
-export function createFigure() {
-  const geometry = new BufferGeometry(), material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 })
+/** A body that several figures wear. It is made somewhere else, and does not end with one of them. */
+export interface Body { geometry: BufferGeometry; ready: Promise<void> }
+export function createFigure(body_?: Body) {
+  const geometry = body_?.geometry ?? new BufferGeometry(), material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 })
   const bones = JOINTS.map(([name]) => { const b = new Bone(); b.name = name; return b }), by = Object.fromEntries(bones.map((b) => [b.name, b])) as Record<string, Bone>, rest = JOINTS.map(([, , x, y, z]) => new Vector3(x, y, z))
   JOINTS.forEach(([, parent], i) => { if (parent === null) { bones[i].position.copy(rest[i]); return } const p = JOINTS.findIndex((j) => j[0] === parent); bones[p].add(bones[i]); bones[i].position.copy(rest[i]).sub(rest[p]) })
   const mesh = new SkinnedMesh(geometry, material), group = new Group(); mesh.add(bones[0]); mesh.visible = false; mesh.updateMatrixWorld(true); mesh.bind(new Skeleton(bones)); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; group.add(mesh)
   // The body is made aside, so that nothing stops meanwhile. It is there long before the person is seen.
-  const worker = new Worker(new URL('./shape.worker.ts', import.meta.url), { type: 'module' }); let gone = false
-  const ready = new Promise<void>((done) => { worker.onmessage = ({ data }: MessageEvent<Shape>) => { worker.terminate(); if (!gone) { for (const [name, each] of [['position', 3], ['normal', 3], ['color', 3], ['skinIndex', 4], ['skinWeight', 4]] as const) geometry.setAttribute(name, new BufferAttribute(data[name], each)); geometry.setIndex(new BufferAttribute(data.index, 1)); mesh.visible = true } done() } })
+  const worker = body_ ? null : new Worker(new URL('./shape.worker.ts', import.meta.url), { type: 'module', name: String(AMOUNTS.net) }); let gone = false
+  const ready = !worker ? body_!.ready.then(() => { mesh.visible = !gone }) : new Promise<void>((done) => { worker.onmessage = ({ data }: MessageEvent<Shape>) => { worker.terminate(); if (!gone) { for (const [name, each] of [['position', 3], ['normal', 3], ['color', 3], ['skinIndex', 4], ['skinWeight', 4]] as const) geometry.setAttribute(name, new BufferAttribute(data[name], each)); geometry.setIndex(new BufferAttribute(data.index, 1)); mesh.visible = true } done() } })
 
   const feet: Foot[] = ([-1, 1] as const).map((side) => ({ side, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, lift: 0, fx: 0, fy: 0, fz: 0, fyaw: 0, fpitch: 0, down: true, step: 1, hit: false }))
   let phase = 0, moving = false, active = 0, run = 0, time = 0, body = 0, lower = 0, dip = 0, dipping = 0, was = true, yaw = 0, turning = 0, glance = 0, glanceTo = 0, glanceAt = 4, air = 0, lean = 0, bank = 0
@@ -177,7 +180,7 @@ export function createFigure() {
     /** Seen or not: the shadow stays, for through one's own eyes one still sees that. */
     show(on: boolean) { material.colorWrite = material.depthWrite = on },
     shift(x: number, z: number) { for (const f of feet) { f.x += x; f.z += z; f.fx += x; f.fz += z } },
-    dispose() { gone = true; worker.terminate(); group.removeFromParent(); geometry.dispose(); material.dispose(); mesh.skeleton.dispose() },
+    dispose() { gone = true; worker?.terminate(); group.removeFromParent(); if (!body_) geometry.dispose(); material.dispose(); mesh.skeleton.dispose() },
   }
 }
 export type Figure = ReturnType<typeof createFigure>

@@ -2,9 +2,10 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three'
 import { CELL, type Cell } from './shapes'
 import { seeded } from './random'
+import { given } from '../visit/given'
 
 const SIZE = 1024
-type C = CanvasRenderingContext2D
+type C = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 type RGB = [number, number, number]
 const css = (c: RGB, k = 1) => `rgb(${c.map((v) => Math.min(255, Math.round(v * k))).join()})`
 const between = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
@@ -87,12 +88,10 @@ const DRAW: Record<Cell, (c: C) => void> = {
   white: (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 256) },
 }
 
-let made: DataTexture | null = null
-/** The picture stays for the whole visit, since every place needs it. */
-export function leafPicture(): DataTexture {
-  if (made) return made
-  const canvas = document.createElement('canvas'); canvas.width = canvas.height = SIZE
-  const c = canvas.getContext('2d', { willReadFrequently: true })!
+/** The points of the picture. It can be drawn in a worker as well: on a phone it takes half a second. */
+export function leafBytes(): Uint8Array<ArrayBuffer> {
+  const canvas = typeof document === 'undefined' ? new OffscreenCanvas(SIZE, SIZE) : document.createElement('canvas'); canvas.width = canvas.height = SIZE
+  const c = canvas.getContext('2d', { willReadFrequently: true }) as C
   for (const k of Object.keys(CELL) as Cell[]) {
     const [x, y, w, h] = CELL[k].map((v) => v * SIZE); c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); DRAW[k](c); c.restore()
   }
@@ -103,6 +102,13 @@ export function leafPicture(): DataTexture {
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const a = (j * SIZE + i) * 4; if (data[a + 3] > 128) { sum[0] += data[a]; sum[1] += data[a + 1]; sum[2] += data[a + 2]; sum[3]++ } }
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const a = (j * SIZE + i) * 4; if (data[a + 3] < 24) for (let q = 0; q < 3; q++) data[a + q] = sum[q] / sum[3] }
   }
-  made = new DataTexture(data, SIZE, SIZE); made.colorSpace = SRGBColorSpace; made.magFilter = LinearFilter; made.minFilter = LinearMipmapLinearFilter; made.generateMipmaps = true; made.anisotropy = 4; made.needsUpdate = true
+  return data
+}
+
+let made: DataTexture | null = null
+/** The picture stays for the whole visit, since every place needs it. */
+export function leafPicture(): DataTexture {
+  if (made) return made
+  made = new DataTexture((given.leaves ?? leafBytes()) as Uint8Array<ArrayBuffer>, SIZE, SIZE); made.colorSpace = SRGBColorSpace; made.magFilter = LinearFilter; made.minFilter = LinearMipmapLinearFilter; made.generateMipmaps = true; made.anisotropy = 4; made.needsUpdate = true
   return made
 }

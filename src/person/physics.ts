@@ -150,8 +150,17 @@ const GROUPS = { [SOLID.floor]: TOUCH.WALL, [SOLID.pillar]: TOUCH.WALL, [SOLID.p
 
 interface Block { piece: Piece; i: number; j: number; ground: Rapier.Collider[]; walls: Rapier.Collider[]; left: (House | Bar)[] | null; /** Its porches and railings are not made yet. */ bare: boolean; /** Laid before the finished surface of the roads was there. */ rough: boolean }
 
+let program: Promise<typeof Rapier> | null = null
+/** One step in a tiny world. The browser turns the large part of the program that makes a step into machine code when it is called first, and on a phone that takes half a second: better now than in the middle of the fall. */
+function warm(R: typeof Rapier): void {
+  const w = new R.World({ x: 0, y: -9.81, z: 0 }), body = w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(0, 0.4, 0))
+  w.createCollider(R.ColliderDesc.heightfield(1, 1, new Float32Array(4), { x: 9, y: 1, z: 9 })); w.createCollider(R.ColliderDesc.cuboid(0.5, 0.5, 0.5), body); w.step(); w.step(); w.free()
+}
+/** The physics program itself. It is large, so it is fetched as soon as it is clear that somebody will walk, and only once. */
+export const physicsProgram = (): Promise<typeof Rapier> => (program ??= import('@dimforge/rapier3d-compat').then(async (R) => { await R.init(); warm(R); return R }, (e) => { program = null; throw e }))
+
 export async function createPhysics(ground: Ground): Promise<Physics> {
-  const R = await import('@dimforge/rapier3d-compat'); await R.init()
+  const R = await physicsProgram()
   const world = new R.World({ x: 0, y: -9.81, z: 0 }); world.timestep = STEP
   const blocks = new Map<string, Block>(), hard = new Set<number>(), calls = new Set<() => void>()
   let seen: { x: number; z: number }[] = [], rest = 0, fresh = false, between = 0, laid = 0

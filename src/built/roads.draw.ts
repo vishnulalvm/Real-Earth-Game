@@ -90,5 +90,5 @@ export function drawRoads(data: RoadData, look: Look): Drawn {
   dress(material, 'roads', look, 'roads', born, { uEarth: { value: colours([r.earth])[0] }, uWays: { value: [0, 0, 0, 0] } }, WORDS)
   const free: (() => void)[] = [() => material.dispose()]
   const blocks = data.parts.map((p) => { if (!p) return null; const shape = shapeOf(p, WIDE, THIN, FIELDS); free.push(() => shape.main.dispose()); return blockOf(p, shape, material, (m) => { m.receiveShadow = true; m.renderOrder = -2 }).block })
-  return { blocks, born, dispose: () => { for (const f of free) f() } }
+  return { blocks, born, plain: null, dispose: () => { for (const f of free) f() } }
 }

@@ -70,7 +70,8 @@ test('where the ground is low before it there are steps, drawn and solid, and on
   const [ax, az] = onPorch(p, p.at, p.deep + 3.5), [bx, bz] = onPorch(p, p.at, 0.1); w.stand(ax, az); const from = w.at.y; let most = 0, y = from; walk(physics, w, bx, bz, 12, () => { most = Math.max(most, w.at.y - y); y = w.at.y })
   console.log(`${p.steps} steps of ${p.rise.toFixed(2)} m, from ${from.toFixed(2)} up to ${w.at.y.toFixed(2)}, never more than ${most.toFixed(2)} m at once`); expect(w.at.y).toBeCloseTo(p.foot, 2); expect(most).toBeLessThan(0.3)
   // Each level face of the picture, looked at near its four corners, has the same height for the feet.
-  let floors = 0; for (const q of houses.parts) if (q) {
+  // The fine parts of a house have corners of their own, and the steps are fine: so both meshes are looked at.
+  let floors = 0; for (const part of houses.parts) if (part) for (const q of [part, ...(part.fine ? [{ ...part, ...part.fine }] : [])]) {
     const tops: number[][] = []; for (let i = 0; i < q.bytes.length / THIN; i++) if (q.bytes[i * THIN + 3] === OF.floor && q.bytes[i * THIN + 1] > 100) tops.push([0, 1, 2].map((c) => q.at[c] + q.shorts[i * WIDE + c] * q.scale))
     for (let i = 0; i < tops.length; i += 4) for (let k = 0; k < 4; k++) { const mid = (c: number) => (tops[i][c] + tops[i + 2][c]) / 2, at = (c: number) => tops[i + k][c] + (mid(c) - tops[i + k][c]) * 0.1; floors++; expect(Math.abs(physics.under(at(0), tops[i][1] + 0.3, at(2))!.y - tops[i][1])).toBeLessThan(0.02) }
   }

@@ -2,6 +2,7 @@
 import land from './public.mjs'
 import { openmeteo } from './openmeteo.mjs'
 import { google, openGoogle } from './google.mjs'
+import { mapbox, openMapbox } from './mapbox.mjs'
 export { forLand, forDisk } from './rules.mjs'
 
 /// Refuses a source that does not say everything about itself. A forgotten mark must never mean "allowed".
@@ -18,10 +19,10 @@ export function listed(sources) {
   return sources
 }
 export const free = listed([...land, openmeteo])
-export const all = listed([...free, google])
+export const all = listed([...free, google, mapbox])
 
-/// The sources that this server uses, for /api/world, and the ways of the Google look when it is switched on.
-export function openSources({ google: how } = {}) {
-  const look = openGoogle(how), used = look.on ? all : free
-  return { used, ways: look.ways, world: { mode: look.on ? 'google' : 'public', credits: used.map(({ layer, name, credit, links = [] }) => ({ layer, name, text: credit, links })) } }
+/// The sources that this server uses, for /api/world, and the ways of the Google look when it is switched on. Mapbox stands apart, for its words are shown only while a visitor has the sharp ground on.
+export function openSources({ google: how, mapbox: key } = {}) {
+  const look = openGoogle(how), used = look.on ? [...free, google] : free, sharp = openMapbox(key)
+  return { used, ways: look.ways, world: { mode: look.on ? 'google' : 'public', credits: used.map(({ layer, name, credit, links = [] }) => ({ layer, name, text: credit, links })), ...(sharp && { sharp }) } }
 }

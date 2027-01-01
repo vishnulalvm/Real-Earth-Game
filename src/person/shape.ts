@@ -138,27 +138,27 @@ const armWeigh: Weigh = (x, y, _z, put) => { const [t] = along(Math.abs(x), y), 
 const headWeigh: Weigh = (_x, y, _z, put) => { const h = soft(1.51, 1.575, y), c = soft(1.5, 1.44, y); put(B.head, h); put(B.chest, c); put(B.neck, 1 - h - c) }
 const footWeigh: Weigh = (x, _y, z, put) => { const t = soft(-0.1, -0.15, z); put(bone(`toes${side(x)}`), t); put(bone(`foot${side(x)}`), 1 - t) }
 
-interface Part { field: Field; from: [number, number, number]; to: [number, number, number]; cell: number; colour: (x: number, y: number, z: number, c: Tone) => void; weigh: Weigh; /** Only the right side is made, the left one is its mirror. */ twin?: boolean }
+interface Part { field: Field; from: [number, number, number]; to: [number, number, number]; cell: number; /** A thin part breaks in a wide net: it never gets wider than this. */ most?: number; colour: (x: number, y: number, z: number, c: Tone) => void; weigh: Weigh; /** Only the right side is made, the left one is its mirror. */ twin?: boolean }
 const plain = (hex: string, uneven = 0.05) => { const base = tone(hex); return (x: number, y: number, z: number, c: Tone) => { c.copy(base).multiplyScalar(1 + uneven * Math.sin(x * 47 + y * 31) * Math.sin(z * 41 - y * 23)) } }
 const skin = tone('#9a6a4b'), rosy = tone('#8d4f3e'), packColour = plain('#80462a'), dark = tone('#3b2a20')
 const PARTS: Part[] = [
   { field: shirt, from: [-0.33, 0.84, -0.17], to: [0.33, 1.5, 0.18], cell: 0.0145, colour: plain('#6b7043'), weigh: shirtWeigh },
   { field: trousers, from: [-0.21, 0.05, -0.16], to: [0.21, 1.04, 0.18], cell: 0.0145, colour: plain('#2d323b', 0.08), weigh: legWeigh },
-  { field: head, from: [-0.1, 1.4, -0.125], to: [0.1, 1.76, 0.12], cell: 0.0085, colour: (x, y, z, c) => { c.copy(skin).lerp(rosy, 0.75 * soft(0.011, 0.004, Math.abs(y - 1.573)) * soft(0.026, 0.016, Math.abs(x)) * soft(-0.07, -0.08, z)); c.lerp(dark, 0.85 * soft(0.0065, 0.002, Math.abs(y - 1.6625 + (Math.abs(x) - 0.03) ** 2 * 6)) * soft(0.0, 0.006, 0.022 - Math.abs(Math.abs(x) - 0.033)) * soft(-0.055, -0.065, z)) }, weigh: headWeigh },
-  { field: eyes, from: [-0.05, 1.62, -0.09], to: [0.05, 1.655, -0.055], cell: 0.0045, colour: (x, y, z, c) => { c.set(Math.hypot(Math.abs(x) - 0.031, y - 1.638) < 0.0068 ? '#17100c' : '#a99c8f'); if (z > -0.075) c.multiplyScalar(0.7) }, weigh: (_x, _y, _z, put) => put(B.head, 1) },
+  { field: head, from: [-0.1, 1.4, -0.125], to: [0.1, 1.76, 0.12], cell: 0.0085, most: 2, colour: (x, y, z, c) => { c.copy(skin).lerp(rosy, 0.75 * soft(0.011, 0.004, Math.abs(y - 1.573)) * soft(0.026, 0.016, Math.abs(x)) * soft(-0.07, -0.08, z)); c.lerp(dark, 0.85 * soft(0.0065, 0.002, Math.abs(y - 1.6625 + (Math.abs(x) - 0.03) ** 2 * 6)) * soft(0.0, 0.006, 0.022 - Math.abs(Math.abs(x) - 0.033)) * soft(-0.055, -0.065, z)) }, weigh: headWeigh },
+  { field: eyes, from: [-0.05, 1.62, -0.09], to: [0.05, 1.655, -0.055], cell: 0.0045, most: 1.4, colour: (x, y, z, c) => { c.set(Math.hypot(Math.abs(x) - 0.031, y - 1.638) < 0.0068 ? '#17100c' : '#a99c8f'); if (z > -0.075) c.multiplyScalar(0.7) }, weigh: (_x, _y, _z, put) => put(B.head, 1) },
   { field: hair, from: [-0.12, 1.53, -0.13], to: [0.12, 1.785, 0.15], cell: 0.0085, colour: (x, y, z, c) => { c.set('#1d1613').multiplyScalar(1 + 0.16 * Math.sin(x * 210 + Math.sin(y * 60 + z * 40) * 2.2)) }, weigh: (_x, _y, _z, put) => put(B.head, 1) },
   { field: arm, from: [0.17, 0.69, -0.07], to: [0.38, 1.34, 0.08], cell: 0.008, colour: (_x, _y, _z, c) => { c.copy(skin) }, weigh: armWeigh, twin: true },
   { field: shoe, twin: true, from: [0.02, 0.0, -0.23], to: [0.16, 0.115, 0.12], cell: 0.0095, colour: (x, y, z, c) => { c.set('#b9b2a4'); const lace = soft(0.015, 0.012, Math.abs(Math.abs(x) - HIP_X)) * soft(0.045, 0.06, y) * soft(-0.02, -0.03, z); c.multiplyScalar(1 + 0.25 * lace * Math.sign(Math.sin(z * 330))) }, weigh: footWeigh },
   { field: sole, twin: true, from: [0.02, -0.01, -0.24], to: [0.16, 0.035, 0.12], cell: 0.0095, colour: plain('#d9d5cb', 0.02), weigh: footWeigh },
   { field: pack, from: [-0.16, 1.0, 0.09], to: [0.16, 1.49, 0.33], cell: 0.0125, colour: (x, y, z, c) => { packColour(x, y, z, c); if (y > 1.36) c.multiplyScalar(0.86); if (Math.hypot(x, y - 1.44) < 0.04 && z < 0.17 && y > 1.445) c.set('#33291f') }, weigh: (_x, _y, _z, put) => put(B.chest, 1) },
-  { field: straps, from: [-0.18, 1.08, -0.18], to: [0.18, 1.52, 0.15], cell: 0.0115, colour: plain('#4a3524'), weigh: shirtWeigh },
+  { field: straps, from: [-0.18, 1.08, -0.18], to: [0.18, 1.52, 0.15], cell: 0.0115, most: 1.7, colour: plain('#4a3524'), weigh: shirtWeigh },
 ]
 /** Everything together, only roughly: for the shade in corners. */
 const whole: Field = (x, y, z) => { let d = y > 0.78 ? Math.min(trunk(x, y, z) - 0.02, pack(x, y, z)) : 1; if (y < 1.1) d = Math.min(d, leg(Math.abs(x), y, z)); if (y < 0.2) d = Math.min(d, shoe(x, y, z)); if (y > 1.4) d = Math.min(d, head(x, y, z)); if (y > 0.66 && y < 1.45) { const [t, o] = along(Math.abs(x), y); d = Math.min(d, limb(o, t, z - SH.z, 0, 0, 0, 0, 0.62, 0, 0.058, 0.026)) } return d }
 
 /** Lays a net over a body: one point in each cell that the surface goes through, moved onto the surface. Cells far from it are skipped, eight by eight. */
-function net(part: Part, out: { pos: number[]; nor: number[]; col: number[]; bones: number[]; weights: number[]; index: number[] }): void {
-  const { field, from, cell } = part, n = from.map((f, i) => Math.ceil((part.to[i] - f) / cell) + 1), [nx, ny, nz] = n, at = (i: number, j: number, k: number) => (k * ny + j) * nx + i
+function net(part: Part, rough: number, out: { pos: number[]; nor: number[]; col: number[]; bones: number[]; weights: number[]; index: number[] }): void {
+  const { field, from } = part, cell = part.cell * Math.min(rough, part.most ?? rough), n = from.map((f, i) => Math.ceil((part.to[i] - f) / cell) + 1), [nx, ny, nz] = n, at = (i: number, j: number, k: number) => (k * ny + j) * nx + i
   const values = new Float32Array(nx * ny * nz).fill(NaN), points = new Int32Array(nx * ny * nz).fill(-1), S = 6, cells: number[] = []
   const value = (i: number, j: number, k: number) => { const q = at(i, j, k); let v = values[q]; if (v !== v) values[q] = v = field(from[0] + i * cell, from[1] + j * cell, from[2] + k * cell); return v }
   const c = new Tone(), e = cell * 0.3
@@ -192,15 +192,18 @@ function net(part: Part, out: { pos: number[]; nor: number[]; col: number[]; bon
   }
 }
 
-export interface Shape { position: Float32Array; normal: Float32Array; color: Float32Array; skinIndex: Uint16Array; skinWeight: Float32Array; index: Uint32Array }
-/** The whole person as one body: place, normal, colour and the joints that move each point. It takes a third of a second: shape.worker.ts does it aside. */
-export function personShape(): Shape {
-  const out = { pos: [], nor: [], col: [], bones: [], weights: [], index: [] } as Parameters<typeof net>[1]
+export interface Shape { position: Float32Array; normal: Float32Array; color: Float32Array; skinIndex: Uint16Array; skinWeight: Float32Array; index: Uint32Array; /** So many of the first points belong to the shirt, which can get another colour. */ shirt: number }
+/** The colour of the shirt, before the shade in its folds. */
+export const SHIRT = '#6b7043'
+/** The whole person as one body: place, normal, colour and the joints that move each point. It takes a third of a second: shape.worker.ts does it aside. `rough`: with 1.5 the net is so much wider, for people whom one seldom sees from near. */
+export function personShape(rough = 1): Shape {
+  const out = { pos: [], nor: [], col: [], bones: [], weights: [], index: [] } as Parameters<typeof net>[2]
+  let shirt = 0
   for (const part of PARTS) {
-    const p0 = out.pos.length / 3, i0 = out.index.length; net(part, out); if (!part.twin) continue
+    const p0 = out.pos.length / 3, i0 = out.index.length; net(part, rough, out); if (part === PARTS[0]) shirt = out.pos.length / 3; if (!part.twin) continue
     const p1 = out.pos.length / 3, i1 = out.index.length, w: number[] = JOINTS.map(([name]) => JOINTS.findIndex((j) => j[0] === name.replace(/R$/, 'L')))
     for (let p = p0; p < p1; p++) { const a = p * 3, b = p * 4; out.pos.push(-out.pos[a], out.pos[a + 1], out.pos[a + 2]); out.nor.push(-out.nor[a], out.nor[a + 1], out.nor[a + 2]); out.col.push(out.col[a], out.col[a + 1], out.col[a + 2]); for (let q = 0; q < 4; q++) { out.bones.push(w[out.bones[b + q]]); out.weights.push(out.weights[b + q]) } }
     for (let i = i0; i < i1; i += 3) out.index.push(out.index[i] - p0 + p1, out.index[i + 2] - p0 + p1, out.index[i + 1] - p0 + p1)
   }
-  return { position: new Float32Array(out.pos), normal: new Float32Array(out.nor), color: new Float32Array(out.col), skinIndex: new Uint16Array(out.bones), skinWeight: new Float32Array(out.weights), index: new Uint32Array(out.index) }
+  return { position: new Float32Array(out.pos), normal: new Float32Array(out.nor), color: new Float32Array(out.col), skinIndex: new Uint16Array(out.bones), skinWeight: new Float32Array(out.weights), index: new Uint32Array(out.index), shirt }
 }

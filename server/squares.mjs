@@ -61,7 +61,10 @@ export function openSquares(root, { sources = open, given = async () => [], now 
     // Only something small is missing: nobody waits for it. The game hears of the new version from /api/changes.
     return good ? old : under.get(key)
   }
-  const all = { db, get, sources, preview: (x, y, look) => make(x, y, find.get(x, y), look), // Somebody may ask for an old version in the moment in which it is deleted: then the newest comes.
+  const all = { db, get, sources,
+    /// It is in the store and good, or somebody else has it made just now: then it costs nothing to ask for it.
+    has: (x, y) => { const s = find.get(x, y); return under.has(`${x}/${y}`) || (!!s && s.baker === BAKER && !s.stale) },
+    preview: (x, y, look) => make(x, y, find.get(x, y), look), // Somebody may ask for an old version in the moment in which it is deleted: then the newest comes.
     bytes: s => readFile(file(s.x, s.y, s.version)).catch(e => { const n = find.get(s.x, s.y); if (!n || n.version === s.version) throw e; return readFile(file(n.x, n.y, n.version)) }),
     /// Better data came for this square: it is made again when somebody next asks for it. `gone`: data were taken out, so the new one counts even if it is worse.
     touch: (x, y, gone = false) => { const key = `${x}/${y}`, how = gone ? 2 : 1; if (under.has(key)) late.set(key, Math.max(how, late.get(key) ?? 0)); return mark(x, y, how) },

@@ -5,7 +5,7 @@
   --glass: rgb(18 22 27 / 0.72); --glass-up: rgb(34 40 47 / 0.86); --line: rgb(255 255 255 / 0.12);
   --ink: #f3f5f7; --ink-2: #b6bec7; --here: #4c9bff;
   --small: 12px; --text: 14px; --round: 44px; --gap: 10px;
-  --edge: max(14px, env(safe-area-inset-right)); --low: calc(34px + env(safe-area-inset-bottom));
+  --edge: max(14px, env(safe-area-inset-right)); /* Above the credits, however many lines they need: the page measures them. */ --low: max(34px + env(safe-area-inset-bottom), var(--credits, 0px) - 5px);
   color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; }
@@ -59,7 +59,7 @@ a:hover { text-decoration-color: currentColor; }
 
 /* the name of a road or place */
 .name { position: absolute; top: calc(68px + env(safe-area-inset-top)); left: 20px; right: 20px; text-align: center; text-shadow: 0 1px 10px rgb(0 0 0 / 0.55); }
-.name p { font-weight: 600; letter-spacing: 0.01em; animation: away 0.6s ease-in 4s forwards; } .name span { display: inline-block; animation: letter 0.28s var(--out) backwards; animation-delay: calc(var(--at) * var(--name)); }
+.name p { width: fit-content; margin-inline: auto; font-weight: 600; letter-spacing: 0.01em; animation: away 0.6s ease-in 4s forwards; } .name span { display: inline-block; animation: letter 0.28s var(--out) backwards; animation-delay: calc(var(--at) * var(--name)); }
 @keyframes letter { from { opacity: 0; transform: translateY(6px); } } @keyframes away { to { opacity: 0; } }
 
 /* the round map */
@@ -82,22 +82,40 @@ fieldset { border: 0; padding: 4px 10px 12px; } .choice { display: flex; margin-
 .slide { display: block; padding: 6px 10px 12px; font-size: var(--small); color: var(--ink-2); } .slide input { width: 100%; margin-top: 10px; accent-color: #fff; display: block; } .switch { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 10px; cursor: pointer; } .switch input { appearance: none; width: 40px; height: 24px; border-radius: 12px; background: rgb(255 255 255 / 0.18); position: relative; cursor: pointer; transition: background var(--short); } .switch input::after { content: ''; position: absolute; inset: 3px auto auto 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform var(--short) var(--out); } .switch input:checked { background: var(--here); } .switch input:checked::after { transform: translateX(16px); }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; padding: 4px 10px 12px; } dt { color: var(--ink-2); } dd { font-variant-numeric: tabular-nums; } .note { padding: 4px 10px 12px; color: var(--ink-2); } .panel ul { list-style: none; padding: 0 10px 10px; display: grid; gap: 10px; font-size: var(--small); color: var(--ink-2); }
 
-/* always there */
+/* For seven seconds on the Earth and after each landing, then only in the menu. */
 .credits { position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 14px calc(5px + env(safe-area-inset-bottom)); font-size: 10.5px; line-height: 1.35; color: rgb(255 255 255 / 0.72); text-shadow: 0 0 4px rgb(0 0 0 / 0.9), 0 0 2px rgb(0 0 0 / 0.8); display: flex; flex-wrap: wrap; gap: 0 14px; animation: fade 1.2s 0.6s backwards; }
+/* Mapbox wants its sign with its pictures, and its words in the lower right corner. */
+.credits .mapbox { float: right; margin-left: auto; white-space: nowrap; } .credits .mapbox img { width: 65px; height: 17px; margin: -2px 6px -1px 0; vertical-align: middle; } #sharp-note { margin-top: -6px; font-size: var(--small); }
+/* The words of Mapbox need a line more where there is little room: all that stands above them moves up. In a window --credits does that, on a phone this. */
+@media (max-width: 359px) { .credits .mapbox { font-size: 8.5px; } } @media (pointer: coarse) { .ground:has(.mapbox) { --low: calc(52px + env(safe-area-inset-bottom)); } }
+/* The makers of all this are named when the Earth comes and after each landing. Then the picture is free, and they stand in the menu under "Credits". Two names for the same thing, so that it begins anew after a landing. Its room stays, so no button moves. */
+@keyframes told { to { opacity: 0; visibility: hidden; } } @keyframes told-again { to { opacity: 0; visibility: hidden; } }
+.credits > span:not(.mapbox) { animation: told 0.8s 7s forwards; } .ground .credits > span:not(.mapbox) { animation-name: told-again; } .calm .credits > span:not(.mapbox) { animation-delay: 7s !important; }
+/* Seven seconds of being seen: they do not run before the Earth is there, nor behind the name box and the page that asks to turn the phone. */
+html:not([data-ready]) .credits > span:not(.mapbox), .all[inert] .credits > span:not(.mapbox) { animation-play-state: paused; }
 /* untouched for a while: everything but the credits steps back */
-.controls, .corner, .map, .hints { transition: opacity 0.6s; } .quiet .controls, .quiet .corner, .quiet .map { opacity: 0.34; } .quiet :is(.controls, .corner, .map):focus-within { opacity: 1; }
+:where(.controls, .thumbs) > * { transition: opacity 0.6s, background var(--short), transform var(--press) ease-out; } .corner, .hints { transition: opacity 0.6s; } .map { transition: opacity 0.6s, width var(--soft) var(--out), height var(--soft) var(--out); } .quiet :is(.controls, .thumbs) > :not(.talk.on), .quiet .corner, .quiet .map { opacity: 0.34; } .quiet :is(.controls, .thumbs) > :focus-within, .quiet :is(.controls, .thumbs) > :focus-visible, .quiet :is(.corner, .map):focus-within { opacity: 1; }
 
-@media (max-width: 560px) { .credits { font-size: 9px; gap: 0 9px; padding-inline: 10px; } :root { --low: calc(58px + env(safe-area-inset-bottom)); --round: 48px; } .map { width: 112px; height: 112px; } .controls { flex-direction: column-reverse; align-items: center; } .pair { flex-direction: column-reverse; } .panel { width: min(300px, calc(100vw - 28px)); } .hints { left: 14px; right: 120px; justify-items: start; } .hint { border-radius: 18px; text-align: left; } }
+@media (max-width: 560px) { .credits { font-size: 9px; gap: 0 9px; padding-inline: 10px; } :root { --low: max(58px + env(safe-area-inset-bottom), var(--credits, 0px) - 5px); --round: 48px; } .map { width: 112px; height: 112px; } .controls { flex-direction: column-reverse; align-items: center; } .pair { flex-direction: column-reverse; } .panel { width: min(300px, calc(100vw - 28px)); } .hints { left: 14px; right: 120px; justify-items: start; } .hint { border-radius: 18px; text-align: left; } }
+/* Before the first flight: the name. Everything else steps back. */
+:where(.all > *) { transition: opacity var(--soft); } .asking > :not(.credits) { opacity: 0; }
+.asks { position: fixed; inset: 0; z-index: 5; touch-action: none; background: linear-gradient(rgb(0 0 0 / .5), rgb(0 0 0 / .12)); animation: fade var(--soft); }
+.ask { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 0; right: 0; margin-inline: auto; width: min(440px, calc(100vw - 2 * var(--edge))); display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 10px; border-radius: 20px; background: rgb(20 24 29 / 0.9); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); box-shadow: 0 8px 32px rgb(0 0 0 / 0.35), inset 0 0 0 1px var(--line); animation: drop var(--soft) var(--out); }
+.ask label { position: relative; height: 52px; border-radius: 12px; background: rgb(0 0 0 / 0.3); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow var(--short); } .ask label:focus-within { box-shadow: inset 0 0 0 1.5px var(--here); } .ask label span { position: absolute; left: 14px; top: 7px; font-size: var(--small); line-height: 1.2; color: var(--ink-2); pointer-events: none; }
+/* A phone zooms the page when it writes smaller than 16 points. */
+.ask input { width: 100%; height: 100%; padding: 19px 14px 3px; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 16px; }
+.ask [type='submit'] { min-width: 84px; height: 52px; border-radius: 12px; background: var(--ink); color: #14181d; font-weight: 600; transition: opacity var(--short), transform var(--press) ease-out; } .ask [type='submit']:active { transform: scale(.96); } .ask [type='submit']:disabled { opacity: .3; cursor: default; }
+.ask .shut { width: 44px; height: 52px; display: grid; place-items: center; color: var(--ink-2); } .ask .shut svg { width: 22px; } .ask p { grid-column: 1 / -1; padding: 0 6px 2px; font-size: var(--small); color: var(--ink-2); }
+
 /* less movement, from the system or from our own setting */
 .calm *, .calm *::after { animation-duration: 0.01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01s !important; } .calm .name p { animation: away 0.3s 4s forwards !important; } .calm .finding .ring circle { stroke-dasharray: none; }
 
-/* The stick for the left thumb. It lies under the map and the buttons. */
-.stick { position: fixed; left: 0; bottom: 0; width: 46vw; height: 62dvh; z-index: 0; pointer-events: auto; touch-action: none; --x: 0px; --y: 0px; }
-.stick .base { position: absolute; left: var(--at-x, 50%); top: var(--at-y, 60%); width: 104px; height: 104px; margin: -52px; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / .38); background: rgb(12 17 22 / .18); opacity: 0; transform: scale(.7); transition: opacity .18s, transform .28s cubic-bezier(.3, 1.6, .5, 1), border-color .2s; }
-.stick .knob { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: rgb(255 255 255 / .72); transform: translate(var(--x), var(--y)); transition: transform .22s cubic-bezier(.3, 1.5, .5, 1); }
-.stick.held .base { opacity: 1; transform: none; }
-.stick.held .knob { transition: none; }
-.stick.runs .base { border-color: rgb(255 255 255 / .85); }
+/* The joystick for the left thumb. It lies under the map and the buttons. Here, on a computer, it is seen only under a finger; phone.css shows it always. */
+.stick { position: fixed; left: 0; bottom: 0; width: 46vw; height: 62dvh; z-index: 0; pointer-events: auto; touch-action: none; --x: 0px; --y: 0px; --dx: 0px; --dy: 0px; }
+.stick .base { position: absolute; left: 0; top: 0; width: 112px; height: 112px; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / .42); background: rgb(12 17 22 / .2); opacity: 0; transform: translate(var(--dx), var(--dy)); transition: opacity .2s, transform .3s var(--out), border-color .2s; }
+.stick .knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgb(255 255 255 / .74); box-shadow: 0 1px 8px rgb(0 0 0 / .28); transform: translate(var(--x), var(--y)); transition: transform .24s var(--out), background .2s; }
+.stick.held .base { opacity: 1; transition: opacity .1s, border-color .2s; } .stick.held .knob { transition: background .2s; background: rgb(255 255 255 / .9); }
+.stick.runs .base { border-color: rgb(255 255 255 / .95); }
 
 /* The jeep, saved places, and forgetting. */
 .ride { animation: grow var(--soft) var(--out) backwards; }
@@ -109,5 +127,9 @@ dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; padding: 4px
 .own .row { min-height: 52px; } .own .row > span { align-items: center; } .own .row img { width: 40px; height: 40px; margin: 0 -4px 0 -6px; flex: none; object-fit: contain; }
 .own .row > span { min-width: 0; } .own .row > span > span { overflow: hidden; text-overflow: ellipsis; } .own .row small { flex: none; } .own + .row { border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; margin-top: 6px; }
 .forget { width: 100%; min-height: 44px; margin-top: 4px; border-radius: 10px; text-align: left; padding: 6px 10px; opacity: .75; } .forget:hover { opacity: 1; background: rgb(255 255 255 / .08); }
+/* Friends: the link, who is there, and in which colour. */
+.main { display: block; width: calc(100% - 20px); min-height: 44px; margin: 0 10px 12px; border-radius: 10px; background: rgb(255 255 255 / .14); font-weight: 600; transition: background var(--short); } .main:hover { background: rgb(255 255 255 / .22); }
+.link { padding: 4px 10px 8px; margin: 0; } .link button { min-width: 72px; } .dot { width: 12px; height: 12px; margin: 0 4px; flex: none; border-radius: 50%; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .55); } .care { color: #f0cf9a; }
+.you { display: flex; align-items: center; gap: 12px; padding-top: 8px; } .list .row > span > span { overflow: hidden; text-overflow: ellipsis; } .list .row > span { min-width: 0; } .list .row small { flex: none; }
 /* On a phone the hint has its own line under the buttons, and the name comes below it. */
 @media (max-width: 560px) { .ground .hints { top: calc(76px + env(safe-area-inset-top)); left: 14px; right: 14px; } .hint { border-radius: 22px; } .ground .name { top: calc(136px + env(safe-area-inset-top)); } .speed { bottom: calc(var(--low) + 124px); } }

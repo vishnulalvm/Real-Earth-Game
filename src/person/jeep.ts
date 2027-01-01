@@ -6,7 +6,7 @@ import { createDriver } from './jeep-driver'
 import { createDust } from './jeep-dust'
 import { SIZE } from './jeep-feel'
 import { createKeys } from './jeep-keys'
-import { createLook } from './jeep-look'
+import { createLook, type JeepShapes } from './jeep-look'
 import { createRules, type Drive, type Rules } from './jeep-rules'
 import { TOUCH, touches, type Physics } from './physics'
 
@@ -30,6 +30,8 @@ export interface Jeep {
   readonly waiting: boolean
   readonly view: JeepView
   lights: boolean
+  /** It lies on its side or on its back, and does not get up by itself. */
+  readonly tipped: boolean
   /** Touch controls write into this. It is added to the keys. */
   readonly input: Drive
   /** Puts it there, or right beside, where it has room, and blinks once. False: no land there yet. */
@@ -59,12 +61,14 @@ export interface Jeep {
   /** The one beam of light in the world. The bike borrows it. */
   readonly light: SpotLight; readonly beam: Group
   readonly rules: Rules
+  /** For the jeeps of others. */
+  readonly shapes: JeepShapes
 }
 
 const NONE: Drive = { gas: 0, steer: 0, brake: true }, GEARS = [0, 4.2, 9, 15.5, 27]
-export function createJeep({ scene, camera, ground, look, dom, calm, physics }: { scene: Scene; camera: PerspectiveCamera; ground: Ground; look: Look; dom: HTMLElement; calm: boolean; physics: Physics }): Jeep {
-  const rules = createRules(ground, physics), shape = createLook(scene, look), dust = createDust(scene, look), eye = createJeepCamera(camera, ground, physics, calm), place = new Vector3(), q = new Quaternion(), horns = new Set<(loud: boolean) => void>(), v = new Vector3()
-  let here = false, driving = false, lights = false, blink = 9, revs = 0.2, driver: ReturnType<typeof createDriver> | null = null, owed = 0, wheel = 0, want: Drive = NONE
+export function createJeep({ scene, camera, ground, look, dom, calm, physics, shapes }: { scene: Scene; camera: PerspectiveCamera; ground: Ground; look: Look; dom: HTMLElement; calm: boolean; physics: Physics; shapes?: JeepShapes }): Jeep {
+  const rules = createRules(ground, physics), shape = createLook(scene, look, undefined, shapes), dust = createDust(scene, look), eye = createJeepCamera(camera, ground, physics, calm), place = new Vector3(), q = new Quaternion(), horns = new Set<(loud: boolean) => void>(), v = new Vector3()
+  let here = false, driving = false, lights = false, blink = 9, revs = 0.2, driver: ReturnType<typeof createDriver> | null = null, owed = 0, wheel = 0, lying = 0, want: Drive = NONE
   const keys = createKeys(dom, { active: () => driving, look: (dx, dy) => eye.turn(dx, dy), zoom: (by) => eye.zoom(by), view: () => jeep.nextView(), lights: () => { lights = !lights }, horn: (loud) => { for (const c of horns) c(loud) }, upright: () => jeep.upright() })
   const off = physics.every(() => { if (here) rules.tick(driving ? want : NONE, look.wet.value) })
   const offShift = ground.onShift((x, z) => { rules.shift(x, z); place.x += x; place.z += z; shape.group.position.copy(place); shape.beam.position.copy(place); dust.shift(x, z); eye.shift(x, z) })
@@ -87,7 +91,7 @@ export function createJeep({ scene, camera, ground, look, dom, calm, physics }: 
 
   const jeep: Jeep = {
     place, get heading() { return rules.heading() }, get speed() { return rules.speed }, get kmh() { return Math.abs(rules.speed) * 3.6 }, get revs() { return revs }, get load() { return Math.abs(rules.gas) }, get slip() { return Math.max(...rules.wheels.map((w) => w.slip)) }, get on() { return rules.wheels[2].floor },
-    get here() { return here }, get driving() { return driving }, get waiting() { return driving && rules.waiting }, get view() { return eye.view }, get lights() { return lights }, set lights(on) { lights = on }, input: keys.input, driver: shape.driver, bed: shape.bed, light: shape.light, beam: shape.beam, rules,
+    get here() { return here }, get driving() { return driving }, get waiting() { return driving && rules.waiting }, get view() { return eye.view }, get lights() { return lights }, set lights(on) { lights = on }, get tipped() { return lying > 1 }, input: keys.input, driver: shape.driver, bed: shape.bed, shapes: shape.shapes, light: shape.light, beam: shape.beam, rules,
     park(x, z, heading, near) {
       if (!rules.put(x, z, heading, near)) return false
       here = true; blink = 0; shape.group.visible = true; pose(); return true
@@ -113,7 +117,7 @@ export function createJeep({ scene, camera, ground, look, dom, calm, physics }: 
     near(x, z) { if (!here) return false; const h = rules.heading(), dx = x - place.x, dz = z - place.z, long = Math.sin(h) * dx - Math.cos(h) * dz, half = SIZE.long / 2 - 0.7, a = Math.max(Math.abs(long) - half, 0), b = Math.cos(h) * dx + Math.sin(h) * dz; return Math.hypot(a, b) < 3 },
     update(dt) {
       dt = Math.min(Math.max(dt, 0), 0.1); want = driving ? keys.read() : NONE; dust.update(dt); if (!here) return
-      pose(); shape.group.visible = driving || camera.position.distanceToSquared(place) < 900 ** 2; if (!shape.group.visible) { shape.light.intensity = 0; return }
+      pose(); lying = v.set(0, 1, 0).applyQuaternion(q).y < 0.5 && Math.abs(rules.speed) < 2 ? lying + dt : 0; shape.group.visible = driving || camera.position.distanceToSquared(place) < 900 ** 2; if (!shape.group.visible) { shape.light.intensity = 0; return }
       const ease = (k: number) => 1 - Math.exp(-dt * k), night = look.night.value, list = turned(), roll = rules.speed * dt, locked = want.brake && driving; wheel += (rules.wheels[0].turn * 2.6 - wheel) * ease(14)
       shape.wheels(list, [roll, roll, locked ? 0 : roll, locked ? 0 : roll], wheel); throwUp(dt)
       blink += dt; const flash = blink > 0.25 && blink < 0.75 ? 1 : 0, l = shape.lamps; l.x += (Math.max(lights ? 1 : 0, flash) - l.x) * ease(22); l.y += ((rules.braking && driving ? 1 : lights ? 0.32 : 0) - l.y) * ease(26); l.z += (flash - l.z) * ease(18); l.w += ((lights ? night : 0) - l.w) * ease(8)

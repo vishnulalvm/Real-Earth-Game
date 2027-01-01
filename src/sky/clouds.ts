@@ -3,9 +3,10 @@
  * one narrow strip in each frame, and the sky goes softly from one finished painting to the next. One quarter of a millisecond instead of five.
  */
 import { Color, HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, RepeatWrapping, ClampToEdgeWrapping, Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGL3DRenderTarget, WebGLRenderTarget, type Data3DTexture, type Texture, type WebGLRenderer } from 'three'
+import { AMOUNTS } from '../visit/device'
 import { SHADE_GLSL, type Shade } from './shade'
 
-const W = 3072, H = 512, PUFF = 64
+const [W, H] = AMOUNTS.heaps, PUFF = 64
 const FLAT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }'
 /** Round cells in three directions, small ones on large ones, like a cauliflower. It repeats at its sides. */
 const PUFFS = /* glsl */ `varying vec2 vUv; uniform float uSlice;

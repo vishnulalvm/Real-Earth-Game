@@ -1,12 +1,16 @@
 /** The jeep as one sees it: three draw calls (body, five wheels, the wheel for the hands), dusty paint, and lamps. */
-import { Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, SpotLight, Vector3, Vector4, type Scene } from 'three'
+import { Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, SpotLight, Vector3, Vector4, type BufferGeometry, type Scene } from 'three'
 import type { Look } from '../world/parts'
 import { HANDS, SIZE } from './jeep-feel'
 import type { Wheel } from './jeep-rules'
 import { handShape, jeepShape, wheelShape } from './jeep-shape'
 
 export type JeepLook = ReturnType<typeof createLook>
-export function createLook(scene: Scene, look: Look) {
+/** The three shapes. All jeeps of the world can share them. */
+export interface JeepShapes { body: BufferGeometry; wheel: BufferGeometry; hand: BufferGeometry }
+/** `shared`: the jeep of somebody else. It takes the shapes of the own one, and its lamps only glow: a second beam of light would cost in every point of the land. */
+/** `ready`: the shapes of the own jeep, when they were made before. */
+export function createLook(scene: Scene, look: Look, shared?: JeepShapes, ready?: JeepShapes) {
   /** How bright the lamps are: in front, brakes, orange ones, dials. */
   const lamps = { value: new Vector4() }, needle = { value: 0 }
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 })
@@ -39,20 +43,21 @@ export function createLook(scene: Scene, look: Look) {
         vec3 light = vSkin.z < 1.5 ? vec3(1., .9, .68) * 2.2 : vSkin.z < 2.5 ? vec3(1., .05, .02) * 1.6 : vSkin.z < 3.5 ? vec3(1., .42, .03) * 1.7 : vec3(.75, .9, .6) * .5; outgoingLight += light * glow; }
       #include <opaque_fragment>`)
   }
-  const group = new Group(), body = new Mesh(jeepShape(), material), wheels = new InstancedMesh(wheelShape(), material, 5), hands = new Mesh(handShape(), material), driver = new Object3D(), bed = new Object3D()
+  const shapes: JeepShapes = shared ?? ready ?? { body: jeepShape(), wheel: wheelShape(), hand: handShape() }
+  const group = new Group(), body = new Mesh(shapes.body, material), wheels = new InstancedMesh(shapes.wheel, material, 5), hands = new Mesh(shapes.hand, material), driver = new Object3D(), bed = new Object3D()
   for (const m of [body, wheels, hands]) { m.castShadow = m.receiveShadow = true; group.add(m) }
   wheels.frustumCulled = false; hands.position.set(HANDS.x, HANDS.y, HANDS.z); hands.castShadow = false
   bed.position.set(0, 0.59, 1.15); group.add(driver, bed); group.visible = false; scene.add(group)
   // One lamp for both: two would cost twice in every point of the land.
   const light = new SpotLight('#ffdfa8', 0, 90, 0.62, 1, 1.2); light.position.set(0, 0.95, -1.75); light.target.position.set(0, 0.15, -16); 
   // The lamp is always in the scene and only gets brighter or darker: when a light comes or goes, three.js prepares every material anew, and the picture stops for a second.
-  const beam = new Group(); beam.add(light, light.target); scene.add(beam)
+  const beam = new Group(); beam.add(light, light.target); if (!shared) scene.add(beam)
 
   const m = new Matrix4(), place = new Vector3(), q = new Quaternion(), turn = new Quaternion(), roll = new Quaternion(), one = new Vector3(1, 1, 1), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), flip = new Quaternion().setFromAxisAngle(Y, Math.PI), lie = new Quaternion().setFromAxisAngle(X, HANDS.tilt - Math.PI / 2), Z = new Vector3(0, 0, 1)
   wheels.setMatrixAt(4, m.compose(new Vector3(0, 0.93, 1.885), new Quaternion().setFromAxisAngle(Y, -Math.PI / 2), one))
   const rolls = [0, 0, 0, 0]
   return {
-    group, driver, bed, lamps: lamps.value, /** 0..1 of the large dial. */ needle, light, beam, material,
+    group, driver, bed, shapes, lamps: lamps.value, /** 0..1 of the large dial. */ needle, light, beam, material,
     /** Puts the wheels where the springs have them. `rolled`: metres since the last time, for each wheel. */
     wheels(list: { turn: number; up: number }[], rolled: number[], steer: number) {
       list.forEach((w, i) => {
@@ -61,7 +66,7 @@ export function createLook(scene: Scene, look: Look) {
       })
       wheels.instanceMatrix.needsUpdate = true; hands.quaternion.copy(lie).multiply(turn.setFromAxisAngle(Z, -steer))
     },
-    dispose() { group.removeFromParent(); beam.removeFromParent(); body.geometry.dispose(); hands.geometry.dispose(); wheels.geometry.dispose(); wheels.dispose(); light.dispose(); material.dispose() },
+    dispose() { group.removeFromParent(); beam.removeFromParent(); if (!shared) for (const s of Object.values(shapes) as BufferGeometry[]) s.dispose(); wheels.dispose(); light.dispose(); material.dispose() },
   }
 }
 export type { Wheel }

@@ -4,6 +4,7 @@ import { NONE, SNOW_LIES, SNOW_LOOK } from '../ground/snow'
 import type { Look } from '../world/parts'
 import { leafPicture } from './leaves'
 import { formsOf, type Kind } from './shapes'
+import { AMOUNTS } from '../visit/device'
 
 /** What one square has for itself. */
 export interface Own {
@@ -174,7 +175,7 @@ export function farMaterial(look: Look, own: Own, picture: Texture, across: numb
       common: `#include <common>\nvarying vec3 vTint, vRight, vUp, vTo, vAt; varying vec2 vCut; varying vec4 vUvs; varying float vMix; uniform sampler2D uPicture;\n#define leafy 1.\n${FRAGMENT}`,
       map_fragment: /* glsl */`
         { float g = grain(); if (g < vCut.x || g >= vCut.y) discard; }
-        vec4 seen = mix(texture2D(uPicture, vUvs.xy), texture2D(uPicture, vUvs.zw), vMix); vec2 px = vUvs.xy * 2048.; float level = max(0., .5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
+        vec4 seen = mix(texture2D(uPicture, vUvs.xy), texture2D(uPicture, vUvs.zw), vMix); vec2 px = vUvs.xy * ${AMOUNTS.plants}.; float level = max(0., .5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
         vec3 leaf = seen.rgb / max(seen.a, .05); diffuseColor.rgb *= leaf * leaf * vTint * .86; diffuseColor.a = min(1., seen.a * (1. + level * .22));
         if (uSnow < ${NONE}) {
           float deep = snowDeep(snowHigh(vViewPosition)), lies = smoothstep(-1., 1., deep), up_ = vUp.y * vAt.y + vTo.y * sqrt(max(.06, 1. - dot(vAt.xy, vAt.xy))), light = smoothstep(.15, .42, leaf.g);

@@ -32,6 +32,14 @@ uniform sampler2D uPicture, uCover, uNoise; uniform vec2 uHas, uFrom; uniform ve
 uniform float uSide, uTime, uWet, uNight, uHazeFrom, uHazeTo, uMadeGrid, uMadeHeights, uMadePicture, uBase;
 uniform vec4 uKindA[14], uKindB[14], uKindC[14];
 float gHigh = 0., gPool = 0., gTone = 1., gDrift = 0.; vec4 gBig, gWide;
+#ifdef SHARP_GROUND
+uniform sampler2D uSharp, uSharpHere; uniform vec2 uSharpAt, uSharpWho, uSharpReach; uniform float uSharpMany, uSharpOn;
+/* The live picture from sharp.ts, and in a how much of it counts here. Its colours stay as they are, only a little lighter, for the sun of our sky falls on it once more. */
+vec4 sharpAt() {
+  vec2 p = uSharpAt + vPart * 4.; float here = texelFetch(uSharpHere, ivec2(mod(floor(p), uSharpMany)), 0).r;
+  return vec4(texture2D(uSharp, p / uSharpMany).rgb * 1.25, uSharpOn * here * (1. - smoothstep(uSharpReach.x, uSharpReach.y, distance(vWorld.xz, uSharpWho))));
+}
+#endif
 ${SNOW_LIES}
 ${SNOW_LOOK}
 /* turned by whole numbers: still the same at both edges of the square */
@@ -91,9 +99,17 @@ if (away < 330. && gWhite < .995) {
   vec3 drawn = mix(low * (1. + ripple * .1), top, on), mean = mix(b.rgb, a.rgb, a.w);
   float far = smoothstep(45., 230., away + wave * 30.), here = 1. - smoothstep(120., 300., away);
   vec3 goal = mix(mix(mean, seen, max(b.w, sand)), seen, far);
-  diffuseColor.rgb = goal * mix(vec3(grain), drawn / max(mean, .01) * mix(1., grain, .6), here);
+  float drawnHere = here, blue = c.y, most = .62; vec3 tint = drawn / max(mean, .01);
+#ifdef SHARP_GROUND
+  /* At the feet one point of the sharp picture is as wide as a step. There it only gives the colour, and blades and crumbs are drawn into it. */
+  goal = mix(goal, photo.rgb, photo.a * mix(.6, 1., smoothstep(4., 40., away))); grain = mix(grain, 1., photo.a);
+  drawnHere *= 1. - photo.a * smoothstep(12., 60., away);
+  /* What is drawn gives mostly light and dark, and never more blue than the picture has: brown crumbs on a grey yard were purple. */
+  tint = mix(tint, vec3(dot(drawn, vec3(.2126, .7152, .0722)) / max(dot(mean, vec3(.2126, .7152, .0722)), .01)), photo.a * .7); blue *= 1. - photo.a; most = mix(most, goal.b / max(goal.g, .01), photo.a);
+#endif
+  diffuseColor.rgb = goal * mix(vec3(grain), tint * mix(1., grain, .6), drawnHere);
   /* earth beside green must not turn purple */
-  diffuseColor.b = mix(min(diffuseColor.b, .62 * diffuseColor.g), diffuseColor.b, c.y);
+  diffuseColor.b = mix(min(diffuseColor.b, most * diffuseColor.g), diffuseColor.b, blue);
   gHigh = mix((mix(crumb * .022 + crack * c.y * .22, .01 + blade * .007 * c.x, on) + ripple * .012) * here, gHigh, gWhite);
   /* water stands only where it is really flat */
   gPool = uWet * smoothstep(.0, .06, (gWide.r - .5) * .55 + (few.r - .5) * .85 - .24 + .1 * uWet) * smoothstep(.9965, .9993, vUp.y) * (1. - .7 * on) * (1. - sand) * (1. - smoothstep(60., 200., away)) * (1. - gWhite);
@@ -125,6 +141,9 @@ float grain = 1. + (gBig.r - .5) * .25 + (gWide.r - .5) * .5 + (gWide.g - .5) * 
 grain *= mix(1., (.5 + gWide.b) * (1. + (gBig.b - .5) * 1.5), what.z * .8);
 if (what.w > 0.) grain *= 1. + what.w * smoothstep(110., 380., away) * smoothstep(.36, .56, gWide.r * .3 + gBig.r * .7) * plots(gBig.r > .5 ? vec2(2., 1.) : vec2(3., -1.));
 diffuseColor.rgb = seen * grain;
+#ifdef SHARP_GROUND
+vec4 photo = sharpAt(); diffuseColor.rgb = mix(diffuseColor.rgb, photo.rgb, photo.a);
+#endif
 ${SNOW(soft, close)}
 ${close ? CLOSE : ''}
 diffuseColor.rgb *= (1. - .42 * uWet) * mix(vec3(1.), vec3(.6, .72, 1.), uNight);

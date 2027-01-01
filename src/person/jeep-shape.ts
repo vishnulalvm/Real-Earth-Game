@@ -71,13 +71,15 @@ function bonnet(): BufferGeometry {
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setIndex(index); g.computeVertexNormals(); return g
 }
 
-export function jeepShape(): BufferGeometry {
+/** Each `yield`: here the page may draw a picture in between. */
+function* jeepParts(): Generator<void, BufferGeometry> {
   const h = new Heap(), T = SIZE.axle
   // Below: frame, springs, axles, engine. One sees them from the side and in the mirror of wet roads.
   h.both((s) => box(0.07, 0.11, 3.3, s * 0.36, 0.49, 0), IRON)
   for (const z of [-T, T]) { h.add(round(0.042, 1.16, 0, SIZE.wheel, z, 'x', 10), IRON).add(new SphereGeometry(0.135, 14, 10).scale(1, 0.95, 0.9).translate(0.12, SIZE.wheel, z), IRON); h.both((s) => box(0.06, 0.045, 0.92, s * 0.48, 0.43, z, 0.02), IRON); h.both((s) => pipe([V(s * 0.44, 0.38, z + 0.08), V(s * 0.4, 0.66, z + 0.14)], 0.025), IRON) }
   h.add(box(0.5, 0.42, 0.85, 0, 0.66, -1.1), BLACK).add(pipe([V(-0.2, 0.45, -0.7), V(-0.2, 0.42, 0.6), V(-0.56, 0.42, 1.2), V(-0.56, 0.42, 1.76)], 0.026, 0.14), IRON)
 
+  yield
   // The front: seven slots, round lamps, a bumper of iron.
   const face = rounded(0.98, 0.53, 0.07, 0, 0.83); for (let i = -3; i <= 3; i++) face.holes.push(hole(0.046, 0.33, 0.022, i * 0.068, 0.85)); for (const s of [-1, 1]) face.holes.push(ring(0.096, s * 0.352, 0.905))
   h.add(sheet(face, 0.05, 0.007, 14).translate(0, 0, -1.61), PAINT).add(box(0.9, 0.46, 0.02, 0, 0.83, -1.575, 0.005), BLACK, LAMP.hole)
@@ -85,12 +87,14 @@ export function jeepShape(): BufferGeometry {
   h.both((s) => new SphereGeometry(0.033, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).rotateX(-Math.PI / 2).translate(s * 0.352, 0.715, -1.632), AMBER, LAMP.blink).both((s) => new TorusGeometry(0.034, 0.006, 6, 18).translate(s * 0.352, 0.715, -1.636), STEEL)
   h.add(box(1.52, 0.14, 0.08, 0, 0.545, -1.79, 0.018), IRON).both((s) => box(0.07, 0.09, 0.2, s * 0.36, 0.52, -1.68), IRON).both((s) => new TorusGeometry(0.045, 0.013, 6, 12, Math.PI * 1.4).rotateY(Math.PI / 2).translate(s * 0.36, 0.63, -1.8), IRON)
 
+  yield
   // Bonnet with latches, and the flat wings that these cars are known for.
   h.add(bonnet(), PAINT); for (const z of [-1.4, -0.8]) h.both((s) => box(0.022, 0.1, 0.045, s * (z < -1 ? 0.452 : 0.518), 0.93, z, 0.009), BLACK)
   const wing = strip([[-1.75, 0.735], [-1.755, 0.78], [-1.735, 0.835], [-1.69, 0.875], [-1.62, 0.89], [-1.2, 0.897], [-0.84, 0.893], [-0.765, 0.875], [-0.71, 0.83], [-0.665, 0.75], [-0.6, 0.6], [-0.545, 0.53]], 0.022)
   h.both((s) => along(sheet(wing, 0.4, 0.008), s * 0.625), PAINT).both((s) => box(0.02, 0.4, 1.0, s * 0.44, 0.7, -1.1, 0.005), DARK)
   h.both((s) => along(sheet(strip([[-0.62, 0.48], [0.5, 0.48], [0.62, 0.52]], 0.022), 0.15), s * 0.775), IRON)
 
+  yield
   // The tub: sides with a low way in and a round opening for the wheel, back, floor, boxes over the wheels.
   const side = new Shape(); side.moveTo(-0.66, 0.5); side.lineTo(-0.66, 1.08); side.quadraticCurveTo(-0.65, 1.125, -0.6, 1.125); side.lineTo(-0.47, 1.125); side.quadraticCurveTo(-0.4, 1.12, -0.385, 1.0); side.quadraticCurveTo(-0.36, 0.72, -0.2, 0.715); side.lineTo(0.22, 0.715); side.quadraticCurveTo(0.4, 0.72, 0.43, 0.9); side.quadraticCurveTo(0.45, 1.05, 0.56, 1.05); side.lineTo(1.7, 1.05); side.quadraticCurveTo(1.74, 1.05, 1.74, 1.01); side.lineTo(1.74, 0.56); side.lineTo(1.7, 0.5); side.lineTo(1.606, 0.5)
   side.absarc(T, 0.39, 0.47, 0.236, Math.PI - 0.236, false); side.lineTo(-0.66, 0.5)
@@ -99,30 +103,42 @@ export function jeepShape(): BufferGeometry {
   h.both((s) => pipe([V(s * 0.727, 1.055, 0.54), V(s * 0.727, 1.055, 1.73)], 0.02), PAINT).add(pipe([V(-0.727, 1.055, 1.73), V(0.727, 1.055, 1.73)], 0.02), PAINT)
   h.add(box(1.46, 0.56, 0.036, 0, 0.77, 1.73, 0.012), PAINT); for (const y of [0.66, 0.8, 0.94]) h.both((s) => box(0.24, 0.035, 0.03, s * 0.5, y, 1.748, 0.014), PAINT)
   h.add(box(1.42, 0.04, 2.24, 0, 0.56, 0.62, 0.01), DARK).both((s) => box(0.25, 0.34, 1.02, s * 0.59, 0.73, T + 0.02, 0.03), DARK); for (let i = -3; i <= 3; i++) h.add(box(0.03, 0.014, 1.05, i * 0.115, 0.585, 1.14, 0.006), DARK)
+  yield
   // Between bonnet and driver: the scuttle, with the dials.
   h.add(box(1.45, 0.3, 0.26, 0, 0.99, -0.56, 0.055), PAINT).add(box(1.42, 0.42, 0.03, 0, 0.72, -0.47, 0.008), DARK)
   h.add(box(0.44, 0.16, 0.02, 0.24, 1.01, -0.428, 0.008), BLACK).add(round(0.055, 0.016, 0.35, 1.015, -0.415, 'z'), DIAL, LAMP.dial).both((s) => round(0.028, 0.016, 0.21 + s * 0.045, 1.015, -0.415, 'z', 14), DIAL, LAMP.dial).add(box(0.4, 0.13, 0.02, -0.38, 1.0, -0.428, 0.012), DARK)
 
+  yield
   // The windscreen lies folded on the bonnet.
   const frame = rounded(1.38, 0.52, 0.05); for (const s of [-1, 1]) frame.holes.push(hole(0.615, 0.41, 0.035, s * 0.332, 0))
   const lie = (g: BufferGeometry) => g.rotateX(-Math.PI / 2 - 0.02).translate(0, 1.172, -0.85)
   h.add(lie(sheet(frame, 0.036, 0.01)), PAINT).both((s) => lie(box(0.625, 0.42, 0.01, s * 0.332, 0, 0, 0.004)), GLASS).both((s) => round(0.022, 0.09, s * 0.56, 1.15, -0.59, 'x', 12), IRON).both((s) => box(0.07, 0.05, 0.05, s * 0.3, 1.125, -1.07, 0.015), RUBBER).both((s) => lie(pipe([V(s * 0.33, -0.2, 0.03), V(s * 0.52, 0.02, 0.03)], 0.006, 0, 5)), BLACK)
 
+  yield
   // Seats of canvas on a frame, levers, the column of the wheel, pedals.
   for (const x of [-0.35, 0.35]) h.add(box(0.47, 0.13, 0.48, x, 0.775, 0.3, 0.05, 0.08), CANVAS).add(box(0.46, 0.46, 0.1, x, 1.05, 0.56, 0.045, 0.2), CANVAS).add(box(0.4, 0.13, 0.4, x, 0.65, 0.3, 0.01), BLACK).add(pipe([V(x - 0.215, 0.72, 0.5), V(x - 0.215, 1.26, 0.635), V(x + 0.215, 1.26, 0.635), V(x + 0.215, 0.72, 0.5)], 0.013, 0.08, 6), IRON)
   h.add(pipe([V(0.05, 0.58, -0.16), V(0.06, 0.75, -0.13), V(0.1, 0.96, 0.03)], 0.011, 0.08, 6), IRON).add(new SphereGeometry(0.026, 12, 8).translate(0.1, 0.97, 0.035), BLACK).add(pipe([V(-0.03, 0.58, 0.0), V(-0.03, 0.8, 0.08)], 0.01, 0, 6), IRON).add(new SphereGeometry(0.02, 10, 6).translate(-0.03, 0.81, 0.083), BLACK)
   h.add(pipe([V(HANDS.x, 0.84, -0.46), V(HANDS.x, HANDS.y, HANDS.z)], 0.024), BLACK); for (const x of [0.24, 0.35, 0.45]) h.add(box(0.06, 0.09, 0.02, x, 0.68, -0.4, 0.008, -0.5), BLACK)
 
+  yield
   // The bar over the seats, with its stays to the back.
   h.add(pipe([V(-0.66, 0.9, 0.72), V(-0.63, 1.68, 0.72), V(0.63, 1.68, 0.72), V(0.66, 0.9, 0.72)], 0.028, 0.2, 10), BLACK).both((s) => pipe([V(s * 0.625, 1.5, 0.72), V(s * 0.66, 1.05, 1.42)], 0.022), BLACK).both((s) => box(0.1, 0.02, 0.12, s * 0.665, 1.06, 1.43, 0.006), BLACK)
 
+  yield
   // Mirrors, lamps at the back, plates, the holder of the spare wheel.
   h.both((s) => pipe([V(s * 0.71, 1.1, -0.55), V(s * 0.86, 1.2, -0.55), V(s * 0.86, 1.32, -0.53)], 0.009, 0.05, 6), BLACK).both((s) => new SphereGeometry(0.076, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.4, 1).rotateX(-Math.PI / 2).translate(s * 0.86, 1.37, -0.53), BLACK).both((s) => round(0.07, 0.008, s * 0.86, 1.37, -0.528, 'z'), { ...STEEL, rough: 0.04 })
   h.both((s) => round(0.052, 0.035, s * 0.635, 0.965, 1.76, 'z'), BLACK).both((s) => round(0.044, 0.02, s * 0.635, 0.965, 1.778, 'z'), RED, LAMP.brake).both((s) => round(0.03, 0.03, s * 0.635, 0.86, 1.765, 'z', 14), AMBER, LAMP.blink)
   h.both((s) => box(0.26, 0.1, 0.06, s * 0.56, 0.5, 1.78, 0.015), IRON).add(round(0.1, 0.07, 0, 0.93, 1.77, 'z'), IRON).add(box(0.3, 0.085, 0.008, 0.53, 0.6, 1.758, 0.003), { ...DIAL, rough: 0.5 }).add(box(0.44, 0.1, 0.008, 0, 0.545, -1.834, 0.003), { ...DIAL, rough: 0.5 })
   // A can on the left side, held by a strap.
   h.add(box(0.15, 0.4, 0.3, -0.83, 0.8, 0.86, 0.035).scale(1, 0.98, 1).translate(0, 0.06, -0.24), DARK).add(box(0.162, 0.03, 0.312, -0.83, 0.86, 0.62, 0.008), BLACK).add(pipe([V(-0.83, 1.03, 0.53), V(-0.83, 1.085, 0.55), V(-0.83, 1.085, 0.68), V(-0.83, 1.03, 0.7)], 0.011, 0.03, 6), DARK)
+  yield
   return h.done()
+}
+export function jeepShape(): BufferGeometry { const parts = jeepParts(); for (;;) { const r = parts.next(); if (r.done) return r.value } }
+/** The same piece by piece: all at once takes half a second on a phone, and the picture would stop so long. */
+export async function jeepShapes(pause: () => Promise<unknown>): Promise<{ body: BufferGeometry; wheel: BufferGeometry; hand: BufferGeometry }> {
+  const parts = jeepParts(); let r = parts.next(); while (!r.done) { await pause(); r = parts.next() }
+  await pause(); const wheel = wheelShape(); await pause(); return { body: r.value, wheel, hand: handShape() }
 }
 
 /** A wheel: its middle is at zero, it turns about x, its outer side is +x. Coarse treads, a rim of painted steel with five bolts. */

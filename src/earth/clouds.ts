@@ -1,7 +1,11 @@
-/** The clouds of the Earth, painted once at the start into a cube of pictures by the graphics card, a few pieces a frame. We found no free cloud picture of NASA any more. */
+/**
+ * The clouds of the Earth, painted once at the start into a cube of pictures by the graphics card, a few pieces a frame. We found no free cloud picture of NASA any more.
+ * The card of a phone would need more than a minute for it. Phones, and computers that are too slow, take a small picture that tools/earth-clouds.mjs has painted with this same shader.
+ */
 import * as THREE from 'three'
 import { NOISE } from './shaders'
 import { spot } from './view'
+import { translated } from '../visit/ready'
 type Four = [number, number, number, number]
 /** Low pressure: latitude, longitude, size and strength. They wind the clouds into spirals. */
 const LOWS: Four[] = [
@@ -55,7 +59,11 @@ void main(){
   gl_FragColor = vec4(clamp(carried(n), 0., 1.), 0., 0., 1.);
 }`
 
-export interface Clouds { texture: THREE.CubeTexture; /** Paints the next piece. True when all is there. */ paint(renderer: THREE.WebGLRenderer): boolean; dispose(): void }
+export interface Clouds { texture: THREE.CubeTexture; /** Paints the next pieces. True when all is there. */ paint(renderer: THREE.WebGLRenderer): boolean; dispose(): void }
+/** A face is painted in so many pieces a side, and never more than so many pieces at once. */
+const CUT = 8, MOST = 64
+/** How many pieces come next: twice as many when the last ones were soon there, fewer when they took longer than three frames. Any card then works without long pauses, and never for long at a stretch. `frames`: for how long they were waited for. */
+export const morePieces = (last: number, frames: number): number => (frames <= 2 ? Math.min(MOST, last * 2) : Math.max(1, Math.floor((last * 3) / frames)))
 export function createClouds(size = 1536): Clouds {
   const target = new THREE.WebGLCubeRenderTarget(size, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 })
   const material = new THREE.ShaderMaterial({
@@ -67,22 +75,37 @@ export function createClouds(size = 1536): Clouds {
     },
   })
   const scene = new THREE.Scene(), camera = new THREE.Camera(), sheet = new THREE.Mesh(screenSheet(), material); sheet.frustumCulled = false; scene.add(sheet)
-  const cut = 4, all = 6 * cut * cut; let next = 0
+  const all = 6 * CUT * CUT; let next = 0, many = 8, frames = 0, sent: WebGLSync | null = null, ready = false, asked = false, gone = false
   const free = () => { material.dispose(); sheet.geometry.dispose() }
   return {
     texture: target.texture,
     paint(renderer) {
       if (next >= all) return true
-      const before = renderer.getRenderTarget(), side = size / cut, k = next % (cut * cut), clear = renderer.autoClear, face = Math.floor(next / (cut * cut))
-      material.uniforms.uFace.value = face; target.scissorTest = true; target.scissor.set((k % cut) * side, Math.floor(k / cut) * side, side, side); target.viewport.set(0, 0, size, size)
-      // The smaller copies for looking from far away are made once, after the last piece.
-      if (++next === all) target.texture.generateMipmaps = true
-      renderer.autoClear = false; renderer.setRenderTarget(target, face); renderer.render(scene, camera); renderer.setRenderTarget(before); renderer.autoClear = clear
-      if (next === all) free()
+      // The program is long. A phone needs up to a second to translate it: beside the drawing, so that the stars are there meanwhile.
+      if (!asked) { asked = true; void translated(renderer, scene, camera, undefined, target).catch(() => {}).then(() => { ready = true }) } if (!ready) return false
+      // Only when the last pieces are finished come new ones. All points sent at once hang a weak graphics card for seconds, and then the browser takes it away from the page.
+      const gl = renderer.getContext() as WebGL2RenderingContext
+      if (sent) { frames++; if (gl.getSyncParameter(sent, gl.SYNC_STATUS) !== gl.SIGNALED && frames < 240) return false; gl.deleteSync(sent); sent = null; many = morePieces(many, frames) }
+      const before = renderer.getRenderTarget(), side = size / CUT, clear = renderer.autoClear; renderer.autoClear = false; target.scissorTest = true; target.viewport.set(0, 0, size, size)
+      for (let i = 0; i < many && next < all; i++) {
+        const k = next % (CUT * CUT), face = Math.floor(next / (CUT * CUT)); material.uniforms.uFace.value = face; target.scissor.set((k % CUT) * side, Math.floor(k / CUT) * side, side, side)
+        // The smaller copies for looking from far away are made once, after the last piece.
+        if (++next === all) target.texture.generateMipmaps = true
+        renderer.setRenderTarget(target, face); renderer.render(scene, camera)
+      }
+      renderer.setRenderTarget(before); renderer.autoClear = clear; frames = 0; sent = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush()
+      if (next >= all) { if (sent) gl.deleteSync(sent); sent = null; if (!gone) free() }
       return next >= all
     },
-    dispose() { target.dispose(); free() },
+    dispose() { gone = true; target.dispose(); free() },
   }
+}
+/** The same clouds as a finished picture: six faces, one below the other. Each row lies as the graphics card has it. */
+export async function loadClouds(url: string, signal?: AbortSignal): Promise<THREE.CubeTexture> {
+  const r = await fetch(url, { signal }); if (!r.ok) throw new Error(`${url}: ${r.status}`)
+  const sheet = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), side = sheet.width, faces = await Promise.all([0, 1, 2, 3, 4, 5].map((f) => createImageBitmap(sheet, 0, f * side, side, side))); sheet.close()
+  const t = new THREE.CubeTexture(faces as unknown as HTMLImageElement[]), close = () => { for (const f of faces) f.close() }; t.format = THREE.RedFormat; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.flipY = false; t.anisotropy = 2; t.needsUpdate = true
+  t.onUpdate = () => { close(); t.onUpdate = null }; t.addEventListener('dispose', close); return t
 }
 /** One triangle that covers the whole screen. */
 export function screenSheet(): THREE.BufferGeometry { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); return g }

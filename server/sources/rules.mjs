@@ -6,7 +6,7 @@ export function forLand(source) {
   return source
 }
 
-// The second lock: even a source with wrong marks cannot write anything of Google to the disk.
-const SHOW_ONLY = /(^|\.)(google|googleapis|googleusercontent|gstatic|ggpht)\.com$/i
+// The second lock: even a source with wrong marks cannot write anything of Google or Mapbox to the disk.
+const SHOW_ONLY = /(^|\.)(google|googleapis|googleusercontent|gstatic|ggpht|mapbox)\.com$/i
 /// Gives the address back, or stops when its content may not be stored.
-export function forDisk(url) { if (SHOW_ONLY.test(new URL(url).hostname)) throw Error('nothing of Google may be stored'); return url }
+export function forDisk(url) { if (SHOW_ONLY.test(new URL(url).hostname)) throw Error('nothing of Google or Mapbox may be stored'); return url }

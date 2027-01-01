@@ -1,13 +1,14 @@
 /** Draws houses. All that is fine is in the shader: windows with frames and bars, doors, shutters of shops, rows of tiles, stains of rain. From afar it goes over into its mean, so nothing flickers. */
 import { DoubleSide, MeshDepthMaterial, MeshLambertMaterial, Vector3, type Mesh } from 'three'
 import type { Drawn, Look } from '../world/parts'
+import { AMOUNTS } from '../visit/device'
 import { STEP, THIN, WIDE, type HouseData } from './houses.build'
 import { REGIONS } from './regions'
 import { blockOf, colours, dress, shapeOf, type Fields, type Words } from './shade'
 
 const FIELDS: Fields = [['position', 'shorts', 0, 3], ['aPlace', 'shorts', 0, 4], ['aHome', 'shorts', 4, 4], ['aLast', 'shorts', 8, 1], ['normal', 'bytes', 0, 3], ['aOf', 'bytes', 0, 4], ['aWall', 'bytes', 4, 4]]
 /** Metres from the camera within which porches, sunshades and tanks are drawn. */
-const FINE = 260
+const FINE = AMOUNTS.porches
 
 const HEAD = /* glsl */ `
 attribute vec4 aPlace, aHome, aOf, aWall; attribute float aLast;
@@ -158,5 +159,5 @@ export function drawHouses(data: HouseData, look: Look): Drawn {
     if (fine) near.push({ at: new Vector3(p.ball[0], p.ball[1], p.ball[2]), far: FINE + p.ball[3], mesh: fine })
     free.push(() => { shape.main.dispose(); shape.fine?.dispose() }); return block
   })
-  return { blocks, born, update: (camera) => { for (const n of near) n.mesh.visible = n.at.distanceToSquared(camera) < n.far * n.far }, dispose: () => { for (const f of free) f() } }
+  return { blocks, born, plain: null, update: (camera) => { for (const n of near) n.mesh.visible = n.at.distanceToSquared(camera) < n.far * n.far }, dispose: () => { for (const f of free) f() } }
 }

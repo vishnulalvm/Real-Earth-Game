@@ -1,9 +1,10 @@
-/** How the ground looks. One material for each square, since each has its own picture; all of them share four programs: near or not, still being made or not. */
+/** How the ground looks. One material for each square, since each has its own picture; all of them share four programs: near or not, still being made or not. A fifth one is for sharp ground: see sharp.ts. */
 import { Color, DataTexture, Mesh, MeshLambertMaterial, Vector2, Vector4, type BufferGeometry, type Camera, type Material, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three'
 import type { Look } from '../world/parts'
 import { KIND_ROWS } from './kinds'
 import { across, EDGES, meet, type Edge, type Sheet } from './meet'
 import { groundNoise } from './noise'
+import { sharpCorner, sharpLook, sharpProgram } from './sharp'
 import { FRAGMENT_COLOUR, FRAGMENT_END, FRAGMENT_HEAD, FRAGMENT_NORMAL, MAKING, softPicture, VERTEX_HEAD, VERTEX_NORMAL, VERTEX_PLACE } from './shader'
 
 export interface GroundSkin {
@@ -14,6 +15,8 @@ export interface GroundSkin {
   /** Width of what the material lies on, in metres. uv 0,0 is its north-west corner, 1,1 its south-east corner. */
   side: number
   detail: 'near' | 'middle' | 'far'
+  /** Which square it is. Only a near square that says so can show sharp ground. */
+  tile?: { x: number; y: number }
 }
 
 const base = { value: 0 }
@@ -32,41 +35,43 @@ const FINISHED = { near: 4200, middle: 15_000, far: 15_000 }
 
 export const groundMaterial = (skin: GroundSkin, look: Look): Material => build(skin, look, false)
 
-function build(skin: GroundSkin, look: Look, finished: boolean): MeshLambertMaterial {
+function build(skin: GroundSkin, look: Look, finished: boolean, sharply = false): MeshLambertMaterial {
   const near = skin.detail === 'near', material = new MeshLambertMaterial(), [x, y, z, w] = repeats(skin.side), { grid, heights, picture } = look.made
   const uniforms = {
     uPicture: { value: skin.picture ?? nothing() }, uCover: { value: skin.cover ?? nothing() }, uNoise: { value: groundNoise() }, uHas: { value: new Vector2(skin.picture ? 1 : 0, skin.cover ? 1 : 0) },
     uSide: { value: skin.side }, uMany: { value: new Vector4(x, y, z, w) }, uPlain: { value: new Color('#7f8a55') }, uKindA: { value: KIND_ROWS.a }, uKindB: { value: KIND_ROWS.b }, uKindC: { value: KIND_ROWS.c },
     uTime: look.time, uWet: look.wet, uNight: look.night, uSnow: look.snow, uSun: look.sun, uHaze: look.haze, uHazeFrom: look.hazeFrom, uHazeTo: look.hazeTo,
     uFrom: look.from, uMadeGrid: grid, uMadeHeights: heights, uMadePicture: picture, uBase: base,
+    ...(near && skin.tile && { ...sharpLook, uSharpAt: { value: sharpCorner(skin.tile) } }),
   }
   const isMaking = () => !finished && Math.min(grid.value, heights.value, picture.value) < FINISHED[skin.detail]
-  let making = isMaking()
+  const isSharp = () => sharply || (near && !finished && !!skin.tile && !isMaking() && sharpProgram.wanted && sharpProgram.ready)
+  let making = isMaking(), sharp = isSharp()
   material.onBeforeCompile = (s) => {
     const close = near && !making; Object.assign(s.uniforms, uniforms)
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`).replace('#include <beginnormal_vertex>', VERTEX_NORMAL).replace('#include <begin_vertex>', VERTEX_PLACE)
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAGMENT_HEAD}\n${softPicture(near)}\n${making ? MAKING : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${sharp ? '#define SHARP_GROUND\n' : ''}${FRAGMENT_HEAD}\n${softPicture(near)}\n${making ? MAKING : ''}`)
       .replace('#include <map_fragment>', FRAGMENT_COLOUR(near, close)).replace('#include <opaque_fragment>', FRAGMENT_END(close, making))
     if (close) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', FRAGMENT_NORMAL)
   }
-  material.customProgramCacheKey = () => `ground ${near ? 'near' : 'plain'} ${making ? 'making' : 'made'}`
+  material.customProgramCacheKey = () => `ground ${near ? 'near' : 'plain'} ${making ? 'making' : 'made'}${sharp ? ' sharp' : ''}`
   const place = skin.detail === 'far' || finished ? null : join(material, skin)
   material.onBeforeRender = (renderer, scene, camera, geometry, object) => {
-    const now = isMaking(); if (now !== making) { making = now; material.needsUpdate = true }
+    const now = isMaking(), keen = isSharp(); if (now !== making || keen !== sharp) { making = now; sharp = keen; material.needsUpdate = true }
     place?.(geometry, object)
-    if (making) prepare(renderer, scene, camera, object as Mesh, skin, look)
+    if (making) prepare(renderer, scene, camera, object as Mesh, skin, look); else if (near && skin.tile && sharpProgram.wanted && !sharpProgram.ready) prepare(renderer, scene, camera, object as Mesh, skin, look, true)
   }
   return material
 }
 
 /** While the land is being made, the program for afterwards is translated already, beside the drawing. Otherwise the page would stop for a moment just when the camera comes down. */
 const prepared = new WeakMap<WebGLRenderer, Map<string, Material>>()
-function prepare(renderer: WebGLRenderer, scene: Scene, camera: Camera, like: Mesh, skin: GroundSkin, look: Look): void {
-  const all = prepared.get(renderer) ?? new Map<string, Material>(), key = skin.detail === 'near' ? 'near' : 'plain'; if (all.has(key)) return
-  const spare = build(skin, look, true), mesh = new Mesh(like.geometry, spare); mesh.receiveShadow = like.receiveShadow
+function prepare(renderer: WebGLRenderer, scene: Scene, camera: Camera, like: Mesh, skin: GroundSkin, look: Look, sharply = false): void {
+  const all = prepared.get(renderer) ?? new Map<string, Material>(), key = sharply ? 'sharp' : skin.detail === 'near' ? 'near' : 'plain'; if (all.has(key)) return
+  const spare = build(skin, look, true, sharply), mesh = new Mesh(like.geometry, spare); mesh.receiveShadow = like.receiveShadow
   all.set(key, spare); prepared.set(renderer, all)
   // not now: this is the middle of drawing a picture
-  setTimeout(() => { void renderer.compileAsync(mesh, camera, scene).catch(() => {}) }, 0)
+  setTimeout(() => { void renderer.compileAsync(mesh, camera, scene).catch(() => {}).then(() => { if (sharply) sharpProgram.ready = true }) }, 0)
 }
 
 /* ---------- squares that meet ---------- */

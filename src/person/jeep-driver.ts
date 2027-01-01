@@ -1,12 +1,12 @@
 /** The same person who walks, sitting in the jeep with the hands on the wheel. The shape is made when somebody drives for the first time. */
 import { Quaternion, Vector3, type Object3D } from 'three'
-import { createFigure } from './figure'
+import { createFigure, type Body } from './figure'
 import { HANDS, SEAT } from './jeep-feel'
 import { ARM } from './shape'
 
 const UPPER = 0.285, FORE = 0.25 + 0.05, X = new Vector3(1, 0, 0)
-export function createDriver(slot: Object3D) {
-  const figure = createFigure(), bones = Object.fromEntries(figure.mesh.skeleton.bones.map((b) => [b.name, b]))
+export function createDriver(slot: Object3D, body?: Body) {
+  const figure = createFigure(body), bones = Object.fromEntries(figure.mesh.skeleton.bones.map((b) => [b.name, b]))
   // The hips of the figure are 0.95 m over its feet.
   figure.group.position.set(SEAT.x, SEAT.y - 0.95, SEAT.z); slot.add(figure.group)
   const bend = (name: string, x: number, y = 0, z = 0) => bones[name]?.rotation.set(x, y, z, 'YXZ'), lean = -0.13

@@ -3,28 +3,29 @@ import { Box3, BufferAttribute, CanvasTexture, CircleGeometry, DoubleSide, Group
 import type { Ground } from '../world/parts'
 import { toMetres, toPlace } from '../world/geo'
 import { mainColour, seatOf } from './ride'
-import type { Asset, Spot } from './shelf'
+import type { Asset, Rider, Spot } from './shelf'
 
 /** Metres from the visitor up to which they are drawn, and for how long they grow in. */
 const FAR = 450, GROW = 0.8
 interface Made { thing: Object3D; free: () => void; /** Of a photo. */ paint?: string; /** Of a 3D file: which way it looks, and how high one sits on it. */ front?: number; seat?: number }
-interface Standing { key: string; asset: Asset; group: Group; born: number; made: Made | null; /** Somebody sits on it. */ ridden: boolean }
+interface Standing { key: string; asset: Asset; group: Group; born: number; made: Made | null; /** Its file is being read. */ waits: boolean; /** Somebody sits on it. */ ridden: boolean }
 export type Assets = ReturnType<typeof createAssets>
 
 export function createAssets({ scene, ground, calm, level, say }: { scene: Scene; ground: Ground; calm: boolean; /** How high the road or the land is there. `low`: under the bridge. */ level: (x: number, z: number, low?: boolean) => number | null; say: (text: string) => void }) {
   const all = new Map<string, Standing>(); let gone = false
   /** A new place alone does not need the file again. */
-  const keyOf = (a: Asset) => `${a.kind} ${a.wide} ${a.high} ${a.file.size}`
-  function add(asset: Asset): void {
-    const s: Standing = { key: keyOf(asset), asset, group: new Group(), born: 0, made: null, ridden: false }; all.set(asset.id, s); s.group.visible = false; scene.add(s.group)
-    void (asset.kind === 'photo' ? photo(asset) : model(asset)).then((made) => { if (gone || all.get(asset.id) !== s) return made.free(); s.made = made; s.group.add(made.thing) }, () => { if (!gone && all.get(asset.id) === s) say(`"${asset.name}" cannot be shown. Add it again on the page "Make a place better".`) })
+  const keyOf = (a: Asset) => `${a.kind} ${a.wide} ${a.high} ${a.file.size} ${a.added}`
+  /** `old`: a better one came for this. The old one stands there until the new one is ready. */
+  function add(asset: Asset, old: Standing | null = null): void {
+    const s: Standing = { key: keyOf(asset), asset, group: new Group(), born: old?.born ?? 0, made: old?.made ?? null, waits: true, ridden: false }; old?.group.removeFromParent(); all.set(asset.id, s); if (s.made) s.group.add(s.made.thing); s.group.visible = false; scene.add(s.group)
+    void (asset.kind === 'photo' ? photo(asset) : model(asset)).then((made) => { if (gone || all.get(asset.id) !== s) return made.free(); if (s.made) { s.made.thing.removeFromParent(); s.made.free(); s.born = 0.4 } s.waits = false; s.made = made; s.group.add(made.thing) }, () => { if (!gone && all.get(asset.id) === s) say(`"${asset.name}" cannot be shown. Add it again on the page "Make a place better".`) })
   }
   function remove(s: Standing): void { all.delete(s.asset.id); s.group.removeFromParent(); s.made?.thing.removeFromParent(); s.made?.free() }
   return {
     /** All things of the visitor. Those that stand nowhere are not loaded. */
     show(list: Asset[]) {
       const want = new Map(list.filter((a) => a.at).map((a) => [a.id, a]))
-      for (const s of all.values()) { const a = want.get(s.asset.id); if (!a || keyOf(a) !== s.key) remove(s); else { if (a.at!.lat !== s.asset.at!.lat || a.at!.lon !== s.asset.at!.lon || a.at!.low !== s.asset.at!.low) s.born = 0; s.asset = a } }
+      for (const s of all.values()) { const a = want.get(s.asset.id); if (!a) remove(s); else if (keyOf(a) !== s.key && !s.ridden) add(a, s); else { if (a.at!.lat !== s.asset.at!.lat || a.at!.lon !== s.asset.at!.lon || a.at!.low !== s.asset.at!.low) s.born = 0; s.asset = a } }
       for (const a of want.values()) if (!all.has(a.id)) add(a)
     },
     update(camera: Camera, focus: { x: number; z: number }, dt: number) {
@@ -37,19 +38,19 @@ export function createAssets({ scene, ground, calm, level, say }: { scene: Scene
     },
     /** The nearest one that can be ridden, within some steps. */
     near(x: number, z: number): { id: string; far: number } | null {
-      let best: { id: string; far: number } | null = null; for (const s of all.values()) { if (!s.asset.ride || !s.made || s.ridden) continue; const p = toMetres(ground.frame, s.asset.at!), far = Math.hypot(p.x - x, p.z - z); if (far < 4.2 && far < (best?.far ?? 1e9)) best = { id: s.asset.id, far } } return best
+      let best: { id: string; far: number } | null = null; for (const s of all.values()) { if (!s.asset.ride || !s.made || s.waits || s.ridden) continue; const p = toMetres(ground.frame, s.asset.at!), far = Math.hypot(p.x - x, p.z - z); if (far < 4.2 && far < (best?.far ?? 1e9)) best = { id: s.asset.id, far } } return best
     },
     /** Somebody gets on: it is not drawn here any more. `thing`: a 3D file with its front to the north. */
     take(id: string) {
-      const s = all.get(id); if (!s?.made || !s.asset.ride) return null; s.ridden = true; s.group.visible = false; let own: { thing: Object3D; seat: number } | null = null
-      if (s.asset.kind === 'model') { const thing = new Group().add(s.made.thing); thing.rotation.y = s.made.front ?? 0; own = { thing, seat: s.made.seat ?? 0.8 } }
+      const s = all.get(id); if (!s?.made || s.waits || !s.asset.ride) return null; s.ridden = true; s.group.visible = false; let own: { thing: Object3D; seat: number; hands?: Rider['hands']; feet?: Rider['feet'] } | null = null
+      if (s.asset.kind === 'model') { const thing = new Group().add(s.made.thing); thing.rotation.y = s.made.front ?? 0; own = { thing, seat: s.made.seat ?? 0.8, hands: s.asset.rider?.hands, feet: s.asset.rider?.feet } }
       return { kind: s.asset.ride, name: s.asset.name, ...toMetres(ground.frame, s.asset.at!), paint: s.made.paint ?? null, own }
     },
     /** A place in metres as it is kept. `heading`: radians, where its front looks. */
     at(id: string, x: number, z: number, heading: number, low: boolean): Spot { const d = ((heading - (all.get(id)?.made?.front ?? 0)) * 180) / Math.PI; return { ...toPlace(ground.frame, x, z), turn: Math.round(((d % 360) + 360) % 360), ...(low && { low }) } },
     /** Somebody got off. Gives the place to remember. */
     back(id: string, x: number, z: number, heading: number, low: boolean): Spot {
-      const s = all.get(id), at = this.at(id, x, z, heading, low); if (s) { s.ridden = false; s.born = 1; s.asset = { ...s.asset, at }; if (s.made) s.group.add(s.made.thing) } return at
+      const s = all.get(id), at = this.at(id, x, z, heading, low); if (s) { s.ridden = false; s.born = 1; s.asset = { ...s.asset, at }; if (s.made) s.group.add(s.made.thing); /* A better one came while somebody sat on it. */ if (keyOf(s.asset) !== s.key) add(s.asset, s) } return at
     },
     /** Where they stand, for the map. */
     spots: () => [...all.values()].filter((s) => !s.ridden).map((s) => toMetres(ground.frame, s.asset.at!)),
@@ -79,11 +80,13 @@ async function model(a: Asset): Promise<Made> {
   thing.traverse((o) => {
     // A new lamp would make three.js prepare every material of the land again.
     if ((o as { isLight?: boolean }).isLight || (o as { isCamera?: boolean }).isCamera) return void lamps.push(o)
-    const m = o as Mesh; if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; used.add(m.geometry)
+    const m = o as Mesh; if (!m.isMesh) return; m.receiveShadow = true; m.castShadow = !(Array.isArray(m.material) ? m.material : [m.material]).every((k) => k.transparent) /* Glass lets the sun through. */; used.add(m.geometry)
     for (const k of Array.isArray(m.material) ? m.material : [m.material]) { used.add(k); for (const v of Object.values(k)) if (v instanceof Texture) used.add(v); const metal = k as MeshStandardMaterial; if (metal.metalness > 0.4) metal.metalness = 0.4 }  // There is no picture of the surroundings, so pure metal would be black.
   })
   for (const l of lamps) l.removeFromParent()
   const box = new Box3().setFromObject(thing), size = box.getSize(new Vector3()), middle = box.getCenter(new Vector3()), long = Math.max(size.x, size.z), free = () => { for (const d of used) d.dispose() }
   if (!(long > 0) || !Number.isFinite(long)) { free(); throw new Error('nothing in it') }
+  // It comes in its real size, and turns around its zero while one rides.
+  if (a.rider) return { thing: new Group().add(thing), free, front: 0, seat: a.rider.seat }
   const k = a.wide / long; const whole = new Group().add(thing); whole.scale.setScalar(k); whole.position.set(-middle.x * k, -box.min.y * k, -middle.z * k); return { thing: whole, free, ...(a.ride ? seatOf(whole) : {}) }
 }

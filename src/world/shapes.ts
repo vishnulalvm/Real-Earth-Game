@@ -58,6 +58,21 @@ export function nearShapes(h: Float32Array, n: number, side: number): Shape[] {
   const deep = gap(h, n)
   return Array.from({ length: BLOCKS * BLOCKS }, (_, k) => block(h, n, side, (k % BLOCKS) * NEAR, Math.floor(k / BLOCKS) * NEAR, NEAR, 1, deep, -Infinity))
 }
+/**
+ * A near square as one single block of 64 cells, for when it is far from the camera. It lies nowhere above the real land, or it would cover the roads and the feet of the houses:
+ * each cell sinks by as much as it would stand out.
+ */
+export function plainShape(h: Float32Array, n: number, side: number): Shape {
+  const every = (n - 1) / NEAR, w = NEAR + 1, wide = n + 2, down = new Float32Array(w * w), at = (i: number, j: number) => h[(j + 1) * wide + i + 1]; let most = 0
+  for (let j = 0; j < NEAR; j++) for (let i = 0; i < NEAR; i++) {
+    const x = i * every, y = j * every, a = at(x, y), b = at(x, y + every), d = at(x + every, y), e = at(x + every, y + every); let over = 0
+    for (let q = 0; q <= every; q++) for (let p = 0; p <= every; p++) { const u = p / every, v = q / every; over = Math.max(over, (u + v <= 1 ? a + (d - a) * u + (b - a) * v : e + (b - e) * (1 - u) + (d - e) * (1 - v)) - at(x + p, y + q)) }
+    for (const k of [j * w + i, j * w + i + 1, (j + 1) * w + i, (j + 1) * w + i + 1]) down[k] = Math.max(down[k], over); most = Math.max(most, over)
+  }
+  const s = block(h, n, side, 0, 0, NEAR, every, gap(h, n), -Infinity); for (let k = 0; k < w * w; k++) s.position[k * 3 + 1] -= down[k]
+  for (let r = 0; r < 4; r++) for (let i = 0; i < w; i++) s.position[(w * w + r * w + i) * 3 + 1] -= down[rim(w, r, i)]
+  return { ...s, low: s.low - most }
+}
 /** `sea`: the height of the sea, when this square has some: its floor is not drawn from far away. */
 export function middleShape(h: Float32Array, n: number, side: number, sea = -Infinity): Shape {
   if (n !== MIDDLE * STEP + 1) throw new PackError('the heights have too few points')

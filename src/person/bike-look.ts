@@ -6,7 +6,8 @@ import { bikeShapes, headMatrix } from './bike-shape'
 
 export type BikeLook = ReturnType<typeof createBikeLook>
 interface Built { group: Group; steer: Group; wheels: [Mesh, Mesh]; crank: Mesh | null; free: () => void }
-export function createBikeLook(scene: Scene, look: Look) {
+/** `shapesOf`: where the shapes come from, so that the bikes of several people can share them. */
+export function createBikeLook(scene: Scene, look: Look, shapesOf: (k: BikeKind) => ReturnType<typeof bikeShapes> = bikeShapes) {
   /** How bright the lamps are: in front, brake, orange ones, dials. */
   const lamps = { value: new Vector4() }, paint = { value: new Color('#8d1712') }, material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 })
   material.onBeforeCompile = (s) => {
@@ -22,8 +23,10 @@ export function createBikeLook(scene: Scene, look: Look) {
       #include <opaque_fragment>`)
   }
   const group = new Group(), rider = new Object3D(), slot = new Group(), built = new Map<BikeKind, Built>(); group.add(rider, slot); group.visible = false; scene.add(group); let now: Built | null = null, kind: BikeKind = 'motorbike', rolled = 0, trod = 0
+  /** What turns on a thing that the visitor's AI made: its file says it (contract.txt, AI). */
+  const turning: { roll: Object3D[]; steer: Object3D[]; pedals: Object3D[] } = { roll: [], steer: [], pedals: [] }
   function build(k: BikeKind): Built {
-    const shapes = bikeShapes(k), g = new Group(), mesh = (geometry: Mesh['geometry']) => { const m = new Mesh(geometry, material); m.castShadow = m.receiveShadow = true; return m }, head = new Group(), steer = new Group(), front = mesh(shapes.wheel), back = mesh(shapes.wheel), axle = new Vector3(0, FEEL[k].wheel, -FEEL[k].base / 2)
+    const shapes = shapesOf(k), g = new Group(), mesh = (geometry: Mesh['geometry']) => { const m = new Mesh(geometry, material); m.castShadow = m.receiveShadow = true; return m }, head = new Group(), steer = new Group(), front = mesh(shapes.wheel), back = mesh(shapes.wheel), axle = new Vector3(0, FEEL[k].wheel, -FEEL[k].base / 2)
     head.position.set(0, HEAD[k].y, HEAD[k].z); head.rotation.x = HEAD[k].rake; head.add(steer); steer.add(mesh(shapes.front), front); front.position.copy(axle.clone().applyMatrix4(headMatrix(k).invert())); back.position.copy(axle).setZ(-axle.z); g.add(mesh(shapes.body), head, back)
     const crank = shapes.crank && mesh(shapes.crank); if (crank) { crank.position.set(0, CRANK.y, CRANK.z); g.add(crank) } g.visible = false; group.add(g)
     return { group: g, steer, wheels: [front, back], crank, free: () => { g.removeFromParent(); for (const s of [shapes.body, shapes.front, shapes.wheel, shapes.crank]) s?.dispose() } }
@@ -33,9 +36,9 @@ export function createBikeLook(scene: Scene, look: Look) {
     /** Makes the shapes before somebody needs them. */
     ready(k: BikeKind) { if (!built.has(k)) built.set(k, build(k)); return built.get(k)!.group },
     /** Shows one of the bikes, or the visitor's own 3D file in its place. */
-    wear(k: BikeKind, own: Object3D | null) { kind = k; for (const b of built.values()) b.group.visible = false; slot.clear(); now = null; if (own) slot.add(own); else { this.ready(k); now = built.get(k)!; now.group.visible = true } },
+    wear(k: BikeKind, own: Object3D | null) { kind = k; for (const b of built.values()) b.group.visible = false; slot.clear(); now = null; for (const l of Object.values(turning)) l.length = 0; if (own) { slot.add(own); own.traverse((o) => { const t: unknown = o.userData.turns; if (t === 'roll' || t === 'steer' || t === 'pedals') turning[t].push(o) }) } else { this.ready(k); now = built.get(k)!; now.group.visible = true } },
     /** `far`: metres since the last time. `bar`: to the right. `treads`: the feet push. */
-    move(far: number, bar: number, treads: boolean) { rolled = (rolled - far / FEEL[kind].wheel) % (Math.PI * 2); if (treads) trod = (trod - far / 0.95) % (Math.PI * 2); if (!now) return; now.steer.rotation.y = -bar; for (const w of now.wheels) w.rotation.x = rolled; if (now.crank) now.crank.rotation.x = trod },
+    move(far: number, bar: number, treads: boolean) { rolled = (rolled - far / FEEL[kind].wheel) % (Math.PI * 2); if (treads) trod = (trod - far / 0.95) % (Math.PI * 2); for (const o of turning.roll) o.rotation.x = rolled; for (const o of turning.steer) o.rotation.y = -bar; for (const o of turning.pedals) o.rotation.x = trod; if (!now) return; now.steer.rotation.y = -bar; for (const w of now.wheels) w.rotation.x = rolled; if (now.crank) now.crank.rotation.x = trod },
     /** The angle of the pedals: 0 = the right one is down. */
     get trod() { return trod }, get steer() { return now?.steer ?? null },
     dispose() { for (const b of built.values()) b.free(); group.removeFromParent(); material.dispose() },
