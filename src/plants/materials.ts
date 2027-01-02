@@ -4,7 +4,6 @@ import { NONE, SNOW_LIES, SNOW_LOOK } from '../ground/snow'
 import { BARE_GLSL } from '../world/bare'
 import type { Look } from '../world/parts'
 import { leafPicture } from './leaves'
-import { formsOf, type Kind } from './shapes'
 import { AMOUNTS } from '../visit/device'
 
 /** What one square has for itself. */
@@ -142,12 +141,7 @@ export function plantShadow(look: Look, own: Own, detail: 0 | 1 | 2, rows = fals
 /** Views from the side, from half above and from above are in the picture of the far plants. */
 export const VIEWS = 3
 export const VIEW_STEP = 0.72
-/** What plants do in the snow, as the far picture knows them, by the number of their form. 1: needles, 2: they lose their leaves, 0: they keep them. */
-const inSnow = (many: number): string => {
-  const is = (kinds: Kind[]) => kinds.flatMap(formsOf).filter((f) => f < many).map((f) => `abs(aForm - ${f}.) < .5`).join(' || ') || 'false'
-  return `(${is(['fir'])}) ? 1. : (${is(['broad', 'slim', 'bush', 'hedge', 'leafy', 'birch', 'acacia'])}) ? 2. : 0.`
-}
-/** Far away a plant is one small picture that always turns to the camera, also upwards, for the flight. `forms`: middle and half size of each form, for a plant of size 1. */
+/** Far away a plant is one small picture that always turns to the camera, also upwards, for the flight. `forms`: middle and half size of each form, for a plant of size 1, its place in the picture, and what it does in the snow (1: needles, 2: loses its leaves, 0: keeps them). */
 export function farMaterial(look: Look, own: Own, picture: Texture, across: number, forms: Vector4[]): MeshLambertMaterial {
   const m = new MeshLambertMaterial({ alphaTest: 0.36, ...SOFT }), extra: Uniforms = { ...shared(look), ...own, uForms: { value: forms }, uPicture: { value: picture } }
   m.onBeforeCompile = (s) => {
@@ -161,7 +155,7 @@ export function farMaterial(look: Look, own: Own, picture: Texture, across: numb
         float mirror = own > .5 ? 1. : -1., view = clamp(asin(clamp(to.y, 0., 1.)) / ${VIEW_STEP}, 0., ${VIEWS - 1}.), first = min(floor(view), ${VIEWS - 2}.); vMix = view - first;
         vec2 q = position.xy, cell = q * .47 + .5; cell.x = (cell.x - .5) * mirror + .5; float at = form.z + first;
         vUvs = vec4(mod(at, ${across}.) + cell.x, floor(at / ${across}.) + cell.y, mod(at + 1., ${across}.) + cell.x, floor((at + 1.) / ${across}.) + cell.y) / ${across}.;
-        vCut = vec2(1. - smoothstep(uNear - 12., uNear, away), smoothstep(uSmall, uSmall * 1.35, form.y * size / away)); vAt = vec3(q, ${inSnow(forms.length)}); vRight = right; vUp = up; vTo = to;
+        vCut = vec2(1. - smoothstep(uNear - 12., uNear, away), smoothstep(uSmall, uSmall * 1.35, form.y * size / away)); vAt = vec3(q, form.w); vRight = right; vUp = up; vTo = to;
         vTint = mix(vec3(.84, 1., .95), vec3(1.2, 1.03, .8), aMore.y) * mix(.76, 1.2, aMore.z);
         vec3 transformed = middle + (right * q.x * mix(.86, 1.16, aMore.w) + up * q.y) * form.y * size;
         if (vCut.x >= vCut.y || grown <= 0.) transformed = vec3(0., -1e4, 0.);`,

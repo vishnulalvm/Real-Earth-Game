@@ -1,7 +1,7 @@
 /** Roads as plain arrays, in the worker: flat bands with round corners and ends, sides that hang down, bridges with a slab, rails and pillars, and railways. The surface is drawn by the shader. */
 import { COVER, heightIn, ROAD, type Pack } from '../data/pack'
 import { layRoads, LIFT, type Cut, type Laid } from './lay'
-import { regionOf } from './regions'
+import { REGIONS, regionOf } from './regions'
 import { EMPTY, room, Sheet, Streets, transfer, type Part } from './shape'
 import { across, SEVEN } from './skin'
 import { SOLID, solid } from './solid'
@@ -93,7 +93,7 @@ export function buildRoads(pack: Pack, side: number): { data: RoadData; transfer
       if (!thin) for (const [k, g] of [[l, 1], [q, -1]]) { level(a, g); const p = at(a, k, y0, y0); at(b, k, y0, y0); at(b, k, y1, y1); at(a, k, y1, y1); if (g > 0) { s!.tri(p, p + 2, p + 1); s!.tri(p, p + 3, p + 2) } else { s!.tri(p, p + 1, p + 2); s!.tri(p, p + 2, p + 3) } }
       nx = nz = 0; ny = 1; const p = at(a, q, y1, y1); at(b, q, y1, y1); at(b, l, y1, y1); at(a, l, y1, y1); s!.tri(p, p + 1, p + 2); s!.tri(p, p + 2, p + 3)
     }
-    function rails(c: Cut[]) { const g = GAUGE[region < 2 ? 0 : 1]; for (let i = 1; i < n; i++) { s = sheets[quarter(c[i - 1].x, c[i - 1].z, c[i].x, c[i].z)] ?? s; for (const x of [g, -g]) bar(c[i - 1], c[i], x, 0.07, LIFT, LIFT + 0.13, OF.steel) } }
+    function rails(c: Cut[]) { const g = GAUGE[REGIONS[region].broad ? 0 : 1]; for (let i = 1; i < n; i++) { s = sheets[quarter(c[i - 1].x, c[i - 1].z, c[i].x, c[i].z)] ?? s; for (const x of [g, -g]) bar(c[i - 1], c[i], x, 0.07, LIFT, LIFT + 0.13, OF.steel) } }
     /** Black and yellow stones along large roads in towns, but not across the mouths of other streets. */
     function kerbs(c: Cut[]) {
       const self = streets.roads.indexOf(r)

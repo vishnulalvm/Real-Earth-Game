@@ -3,11 +3,12 @@ import { farPicture, heightTiles, heightsAround } from '../data/far'
 import { WATER } from '../data/pack'
 import { browserStore, gate, getSquare, Trouble } from '../data/squares'
 import { builders, farther } from './builders'
+import { take, type Taken } from '../commons/taken'
 import { farShape, levelsOf, middleShape, nearShapes, plainShape, FAR_CELLS, type Levels, type Shape } from './shapes'
 import { FAR, type Failure } from './stream'
 
-export interface Order { id: number; far: boolean; x: number; y: number; near: boolean; side: number; server: string; sure: boolean; /** Zoom of the far heights. */ zoom: number; asks: number; /** A near square gets a plain form too, see plainShape. */ plain: boolean }
-export type ToWorker = Order | { stop: number }
+export interface Order { id: number; far: boolean; x: number; y: number; near: boolean; side: number; server: string; sure: boolean; /** Zoom of the far heights. */ zoom: number; asks: number; /** A near square gets a plain form too, see plainShape. */ plain: boolean; /** The ground is there already, only what stands on it is made anew. */ only?: boolean }
+export type ToWorker = Order | { stop: number } | { /** What people changed in the plants and houses of the game: it counts for all orders that come after it. */ commons: Taken }
 export interface Counts { [name: string]: number }
 /** The ground of a square or a piece of far land. For a near square its package comes too. */
 export interface GroundDone { id: number; is: 'ground'; shapes: Shape[]; levels: Levels | null; cover: { n: number; cells: Uint8Array } | null; version: number; size: number; asked: boolean; silent: boolean; faults: string[]; bytes?: ArrayBuffer; heights?: Float32Array; plain?: Shape; counts: Counts }
@@ -30,12 +31,11 @@ async function square(o: Order, signal: AbortSignal) {
   const counts: Counts = {}, common = { id: o.id, is: 'ground' as const, levels: square, faults, version: pack.version, size: pack.bytes.byteLength, asked, silent, counts }
   if (!o.near) {
     const sea = safe('waters', undefined, () => pack.waters().find((w) => w.kind === WATER.sea)), shapes = [middleShape(h, pack.n, o.side, sea?.level)]
-    post({ ...common, shapes, cover: cover && { n: cover.n, cells: cover.cells.slice() } }, buffers(shapes, square))
+    if (!o.only) post({ ...common, shapes, cover: cover && { n: cover.n, cells: cover.cells.slice() } }, buffers(shapes, square))
     return stand(farther)
   }
   counts.roads = safe('roads', 0, () => pack.roads().length); counts.houses = safe('houses', 0, () => pack.houses().length); counts.waters = safe('waters', 0, () => pack.waters().length)
-  const shapes = nearShapes(h, pack.n, o.side), plain = o.plain ? plainShape(h, pack.n, o.side) : undefined
-  post({ ...common, shapes, cover: cover && { n: cover.n, cells: cover.cells.slice() }, bytes: pack.bytes, heights: h, plain }, buffers(plain ? [...shapes, plain] : shapes, square))
+  if (!o.only) { const shapes = nearShapes(h, pack.n, o.side), plain = o.plain ? plainShape(h, pack.n, o.side) : undefined; post({ ...common, shapes, cover: cover && { n: cover.n, cells: cover.cells.slice() }, bytes: pack.bytes, heights: h, plain }, buffers(plain ? [...shapes, plain] : shapes, square)) }
   await stand(o.plain ? { ...builders, ...farther } : builders)
 
   /** Builds what stands on the square, one kind after the other. */
@@ -75,6 +75,7 @@ function seaIn(p: Uint8Array, h: (i: number, j: number) => number): (i: number, 
 
 self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
   if ('stop' in data) { running.get(data.stop)?.abort(); return }
+  if ('commons' in data) { take(data.commons); return }
   const stop = new AbortController(); running.set(data.id, stop); through ??= gate(data.asks)
   try { await (data.far ? far : square)(data, stop.signal) } catch (e) {
     if (!stop.signal.aborted) post({ id: data.id, is: 'failed', why: (e as Error).message, ...(e instanceof Trouble ? { how: e.how, pause: e.pause } : { how: 'refused' as const, pause: 0 }) })

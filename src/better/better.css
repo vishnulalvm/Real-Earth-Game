@@ -1,0 +1,44 @@
+/* "Make the game better". The quiet look of the game: white on dark, one typeface. What has colour are the things themselves. */
+:root { --ground: #0d1013; --up: #171b20; --text: 15px; --small: 13px; }
+html, body { height: auto; min-height: 100%; overflow: visible; background: var(--ground); } body { padding: 0 max(20px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); } html { scrollbar-gutter: stable; }
+#better { max-width: 1280px; margin-inline: auto; } h1 { font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -.015em; text-wrap: balance; } h2 { font-size: 17px; font-weight: 600; } b { font-weight: 600; } small { font-size: var(--small); }
+.top { display: flex; gap: 24px; } .top a { display: flex; align-items: center; min-height: 52px; text-decoration: none; color: var(--ink-2); transition: color var(--short); } .top a:first-child { color: var(--ink); font-weight: 600; } .top a:hover { color: var(--ink); }
+.choice { margin: 0; width: fit-content; max-width: 100%; } .choice span { height: 38px; padding: 0 16px; font-size: var(--small); white-space: nowrap; }
+
+/* the list */
+.all-things header { padding: 28px 0 28px; max-width: 62ch; display: grid; gap: 12px; } .all-things header p { color: var(--ink-2); font-size: 17px; line-height: 1.5; text-wrap: pretty; }
+.tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+input:is([type='search'], .ask-for input) { height: 44px; width: 100%; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: rgb(0 0 0 / .25); color: inherit; font: inherit; font-size: 16px; } input::placeholder { color: #8b949e; opacity: 1; } .tools input[type='search'] { width: min(280px, 100%); }
+.cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 28px 20px; }
+.card { display: block; text-decoration: none; border-radius: 14px; } .card canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 14px; background: var(--up); opacity: 0; transition: opacity var(--soft), filter var(--short); } .card canvas[data-drawn] { opacity: 1; } .card:hover canvas { filter: brightness(1.06); }
+.what { display: grid; gap: 2px; padding: 10px 2px 0; } .what small { color: var(--ink-2); } small.new { color: #9fd3a6; } .card:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgb(255 255 255 / .4); }
+.plus { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 14px; background: var(--up); box-shadow: inset 0 0 0 1px var(--line); transition: background var(--short); } .plus svg { width: 44px; height: 44px; stroke-width: 1.2; } .card:hover .plus { background: #20262d; }
+.more { display: block; margin: 32px auto 0; } .none { padding: 20px 0; color: var(--ink-2); } .trouble { padding: 12px 14px; border-radius: 10px; background: rgb(240 207 154 / .1); color: #f0cf9a; margin-bottom: 20px; }
+footer { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 28px 40px; margin-top: 64px; padding-top: 28px; border-top: 1px solid var(--line); } footer section { display: grid; gap: 6px; align-content: start; } footer p { color: var(--ink-2); line-height: 1.5; } footer a { color: var(--ink); }
+
+/* one thing: the view stays, the words beside it scroll */
+.one { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; align-items: start; } .view { position: sticky; top: 16px; height: calc(100dvh - 84px); min-height: 360px; border-radius: 18px; overflow: hidden; background: #d5e3e8; } .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; } .view canvas:active { cursor: grabbing; }
+.round.leave { animation: none; color: var(--ink); } .view .leave { position: absolute; left: 14px; top: 14px; z-index: 1; }
+.past { position: absolute; left: 50%; bottom: 18px; translate: -50% 0; width: max-content; max-width: calc(100% - 28px); padding: 10px 18px; border-radius: 22px; background: rgb(18 22 27 / .88); } .past button { margin-left: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.side { display: grid; gap: 30px; padding-bottom: 30px; } .side header { display: grid; gap: 4px; } .side header p { color: var(--ink-2); } .side header small { display: block; } .side .now { margin-top: 6px; color: var(--ink); }
+.step { display: grid; gap: 12px; align-content: start; } .step > p { color: var(--ink-2); line-height: 1.5; } .fine { font-size: var(--small); } .ask-for { display: grid; gap: 6px; } .ask-for span { font-size: var(--small); color: var(--ink-2); }
+.say { display: grid; gap: 8px; } .say textarea { width: 100%; resize: none; field-sizing: content; padding: 12px 14px; border-radius: 10px; border: 0; background: var(--up); color: var(--ink); font: inherit; line-height: 1.5; }
+.do { min-height: 46px; padding: 0 18px; border-radius: 10px; background: var(--ink); color: #14181d; font-weight: 600; transition: background var(--short), transform var(--press) ease-out; } .do:hover { background: #fff; } .do:active { transform: scale(.985); }
+/* before there is a link, the link is the first thing to do */
+.do.later { background: rgb(255 255 255 / .12); color: var(--ink); } .do.later:hover { background: rgb(255 255 255 / .2); }
+.quiet { min-height: 36px; padding: 0 12px; border-radius: 9px; background: rgb(255 255 255 / .09); font-size: var(--small); font-weight: 600; white-space: nowrap; transition: background var(--short); } .quiet:hover { background: rgb(255 255 255 / .17); }
+.versions { list-style: none; padding: 0; display: grid; } .versions li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 12px 0; border-top: 1px solid var(--line); } .versions li > span:first-child { display: grid; flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; } .versions small { color: var(--ink-2); } .versions em { font-style: normal; font-size: var(--small); color: #9fd3a6; } .acts { display: flex; gap: 6px; }
+.out { justify-self: start; color: #f0b3a4; } .step .state { flex-wrap: wrap; } .step .state .quiet { margin-left: auto; }
+/* the explanation from the game, here without its panel */
+.step .ai { margin: 0; border: 0; } .step .ai > *, .step .ai .hows > *, .step .ai .choice { margin-inline: 0; padding-inline: 0; } .step .ai h3 { padding-top: 0; font-size: 17px; } .step .ai .main { width: 100%; } .step .ai .choice { padding: 3px; width: 100%; } .step .ai .choice span { padding: 0 4px; } .step .ai .note { padding-bottom: 12px; }
+
+/* something new */
+.add header { padding: 20px 0 28px; display: grid; gap: 12px; max-width: 62ch; } .add header p { color: var(--ink-2); font-size: 17px; line-height: 1.5; } .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 48px; max-width: 980px; } .add fieldset { padding: 0; } .add .choice { margin-top: 6px; }
+.came { display: flex; align-items: center; gap: 18px; margin-bottom: 24px; padding: 12px; border-radius: 16px; background: var(--up); text-decoration: none; animation: rise var(--soft) var(--out); } .came canvas { width: 160px; height: 120px; border-radius: 10px; } .came span { display: grid; gap: 4px; } .came small { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 860px) {
+  .one { grid-template-columns: minmax(0, 1fr); gap: 20px; } .view { position: relative; top: 0; height: min(56dvh, 480px); min-height: 300px; margin-inline: -20px; border-radius: 0; } .two { grid-template-columns: minmax(0, 1fr); gap: 36px; } .two > :last-child { order: -1; }
+  h1 { font-size: 26px; } .all-things header { padding: 14px 0 22px; } .tools input[type='search'] { width: 100%; } .tools .choice { width: 100%; } .tools .choice span { padding: 0 8px; } .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+}
+@media (pointer: coarse) { .quiet { min-height: 44px; } .choice span { height: 44px; } }
+@media (prefers-reduced-motion: reduce) { *, *::after { animation-duration: .01s !important; transition-duration: .01s !important; } }

@@ -18,11 +18,13 @@ const physicsAside = (): Plugin => ({
     return { code: `${code.slice(0, m.index)}fetch(import.meta.ROLLUP_FILE_URL_${file})${code.slice(m.index + m[0].length)}`, map: null }
   },
 })
+/** The page "Make the game better" has the address /better, as on our own server. */
+const better = (): Plugin => ({ name: 'better', configureServer(s) { s.middlewares.use((req, _res, next) => { if (/^\/better\/?(\?|$)/.test(req.url ?? '')) req.url = '/better.html'; next() }) } })
 export default defineConfig({
-  plugins: [physicsAside()],
+  plugins: [physicsAside(), better()],
   cacheDir: process.argv.includes('--port') ? `node_modules/.vite-${port}` : 'node_modules/.vite',
   server: { port: 5173, strictPort: true, proxy: { '/api': { target: server, ws: true }, '/give': server, '/mcp': server }, watch: { ignored: ['**/store/**', '**/shots/**', '**/Real Earth Game Plan/**'] } },
-  build: { target: 'es2023', chunkSizeWarningLimit: 1500 },
+  build: { target: 'es2023', chunkSizeWarningLimit: 1500, rolldownOptions: { input: ['index.html', 'better.html'] } },
   worker: { format: 'es' },
   test: { include: ['tests/**/*.test.ts'] },
 })

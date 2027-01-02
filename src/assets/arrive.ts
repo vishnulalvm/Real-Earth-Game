@@ -23,6 +23,6 @@ export function welcome(shelf: AssetShelf, show: () => Promise<unknown>, where: 
   ui.on(() => { const s = ui.get(); if (offered && s.hint?.text !== offered.text) offered = null; if (offered && standing(offered.ids)) { const { done, ids } = offered; offered = null; say(`${done} ${seen(ids)}`, { stays: 7 }) } hint() })
   ai.start({
     shelf, where, wear: keeping.wear, changed: () => void keeping.changed(), tell(came) { void show().then(() => keeping.changed()).then(() => { for (const c of came) news.set(c.id, news.has(c.id) ? { ...c, how: news.get(c.id)!.how } : c); hint() }) },
-    trouble: () => say('There is no room for more own things. Delete one on the page "Make a place better".', { stays: 9 }),
+    trouble: () => say('There is no room for more own things. Delete one on the page "Photos and maps of your place".', { stays: 9 }),
   })
 }

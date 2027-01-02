@@ -6,6 +6,8 @@ import { groundMaterial } from '../ground/material'
 import { SETTINGS } from '../settings'
 import { AMOUNTS } from '../visit/device'
 import { drawers } from './drawers'
+import type { Commons } from '../commons/live'
+import type { Taken } from '../commons/taken'
 import type { RoadSurface } from '../person/surface'
 import { cornerOf, frameAt, toMetres, type Place } from './geo'
 import type { Counts, FromWorker, GroundDone, ThingsDone, ToWorker } from './land.worker'
@@ -49,10 +51,12 @@ const PLAIN = AMOUNTS.plain, LEAN = PLAIN < Infinity
 function handed(this: BufferAttribute) { this.array = this.array.slice(0, 3) }
 const soft = (t: number) => t * t * (3 - 2 * t)
 
-export function createLand({ scene, look, place, server = '', makeWorker = () => new Worker(new URL('./land.worker.ts', import.meta.url), { type: 'module' }) }: { scene: Scene; look: Look; place: Place; server?: string; makeWorker?: () => Worker }): Land {
+export function createLand({ scene, look, place, server = '', commons, makeWorker = () => new Worker(new URL('./land.worker.ts', import.meta.url), { type: 'module' }) }: { scene: Scene; look: Look; place: Place; server?: string; /** What people changed in the game itself. The first squares wait for it, or they would be made twice. */ commons?: Commons; makeWorker?: () => Worker }): Land {
   const frame = frameAt(place), side = frame.side, begin = toMetres(frame, place), at: Walk = { ...begin, dirX: 0, dirZ: -1, speed: 0 }
   const stream = new Stream({ near: S.near, middle: S.middle, far: S.far / side, margin: S.margin, asks: S.asks }), kept = new Kept(browserStore(), S.kept * 1e6), workers = [makeWorker(), makeWorker()]
-  const spots = new Map<string, Spot>(), coming = new Map<string, Spot>(), jobs = new Map<number, Job & { worker: Worker; done?: Spot }>(), byKey = new Map<string, number>()
+  const spots = new Map<string, Spot>(), coming = new Map<string, Spot>(), jobs = new Map<number, Job & { worker: Worker; done?: Spot; /** Only what stands on it is made anew. */ again?: boolean; /** Something changed while it was made, so it is made once more. */ old?: boolean }>(), byKey = new Map<string, number>()
+  /** Squares on which everything has to be made anew. */
+  const redo = new Set<string>(); let begun = !commons
   /** Versions that the server called the newest in this visit. */
   const sure = new Map<string, number>()
   const onPieces = new Set<() => void>(), onShift = new Set<(x: number, z: number) => void>()
@@ -182,7 +186,8 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
   // ---- talking with the workers ----
   function hear({ data: r }: MessageEvent<FromWorker>) {
     const job = jobs.get(r.id); if (!job) return
-    if (r.is === 'things') { jobs.delete(r.id); if (r.faults.length) console.warn(`Square ${job.x}/${job.y}: ${r.faults.join('; ')}`); work.push({ key: job.key, run: () => { const s = job.done; if (s && (spots.get(s.key) === s || coming.get(s.key) === s)) dress(s, r) } }); return }
+    if (job.again && r.is !== 'things') { jobs.delete(r.id); return }
+    if (r.is === 'things') { jobs.delete(r.id); if (r.faults.length) console.warn(`Square ${job.x}/${job.y}: ${r.faults.join('; ')}`); work.push({ key: job.key, run: () => { const s = job.done; if (s && (spots.get(s.key) === s || coming.get(s.key) === s)) dress(s, r); if (job.old) redo.add(job.key) } }); return }
     if (byKey.get(job.key) === r.id) byKey.delete(job.key)
     if (r.is === 'failed') { jobs.delete(r.id); why = r.why; stream.failed(job.key, r.how, performance.now(), r.pause); return }
     if (job.far) jobs.delete(r.id)
@@ -203,10 +208,10 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
   /** The Earth goes round: beyond the last tile comes the first. */
   const name = (x: number, y: number) => `${((x % 32768) + 32768) % 32768}/${y}`
   const has = (x: number, y: number) => kept.has(name(x, y))
+  const order = (job: Omit<Job, 'key'>) => { const n = job.far ? 32768 / FAR : 32768; return { far: job.far, x: ((job.x % n) + n) % n, y: job.y, near: job.detail === 'near', side, server, sure: sure.has(`${job.x}/${job.y}`) || (stream.quiet() && has(job.x, job.y)), zoom: S.farZoom, asks: S.asks / 2, plain: LEAN } }
   function send(job: Job) {
-    const id = next++, worker = workers[job.far ? 1 : (job.x + job.y) & 1], n = job.far ? 32768 / FAR : 32768
-    jobs.set(id, { ...job, worker }); byKey.set(job.key, id)
-    worker.postMessage({ id, far: job.far, x: ((job.x % n) + n) % n, y: job.y, near: job.detail === 'near', side, server, sure: sure.has(`${job.x}/${job.y}`) || (stream.quiet() && has(job.x, job.y)), zoom: S.farZoom, asks: S.asks / 2, plain: LEAN } satisfies ToWorker)
+    const id = next++, worker = workers[job.far ? 1 : (job.x + job.y) & 1]
+    jobs.set(id, { ...job, worker }); byKey.set(job.key, id); worker.postMessage({ ...order(job), id } satisfies ToWorker)
   }
   function wanted() {
     for (const g of stream.look(frame.zero.x + at.x / side, frame.zero.y + at.z / side, at.dirX, at.dirZ, at.speed)) {
@@ -214,8 +219,18 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
       for (const [k, j] of jobs) if (j.key === g.key) { j.worker.postMessage({ stop: k } satisfies ToWorker); jobs.delete(k) }
       remove(g.key)
     }
+    if (!begun) return
     for (let j = stream.next(now, has); j; j = stream.next(now, has)) send(j)
+    // The nearest first, and only two at a time: new land is more urgent.
+    for (let free = 2 - [...jobs.values()].filter((j) => j.again).length; redo.size && free > 0; free--) {
+      let best: Spot | null = null, least = Infinity; for (const key of redo) { const s = spots.get(key); if (!s?.things) { redo.delete(key); continue } const d = Math.hypot(s.group.position.x + side / 2 - at.x, s.group.position.z + side / 2 - at.z); if (d < least) { least = d; best = s } }
+      if (!best) break; redo.delete(best.key)
+      const id = next++, worker = workers[(best.x + best.y) & 1]; jobs.set(id, { key: best.key, far: false, x: best.x, y: best.y, detail: best.detail, worker, done: best, again: true })
+      worker.postMessage({ ...order(best), id, sure: true, only: true } satisfies ToWorker)
+    }
   }
+  const tell = (all: Taken) => { for (const w of workers) w.postMessage({ commons: all } satisfies ToWorker) }
+  function renew(what: { plants: boolean; styles: boolean }) { for (const s of [...spots.values(), ...coming.values()]) if (!s.far && (what.styles || s.detail === 'near')) redo.add(s.key); for (const j of jobs.values()) if (!j.far) j.old = true }
   /** What got better on the server since the last question. */
   async function askNews() {
     asking = now
@@ -279,6 +294,7 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
   const under = () => stream.round()[Math.floor((2 * S.near + 1) ** 2 / 2)]
   const back = () => stream.wake(); addEventListener('online', back)
   for (const w of workers) { w.onmessage = hear; w.onerror = (e) => { why = e.message; console.error('land worker:', e.message) } }
+  if (commons) { let over = false; const off = commons.onChange((c) => { tell(c.all); if (begun) renew(c) }); stop.signal.addEventListener('abort', () => { over = true; off(); commons.dispose() }); tell(commons.all); void commons.first.then(() => { if (over) return; begun = true; looked = -1 }) }
   void kept.load(); wanted(); void askNews()
   return {
     frame, height, update,
@@ -294,7 +310,7 @@ export function createLand({ scene, look, place, server = '', makeWorker = () =>
     },
     numbers() {
       const n = stream.count()
-      return { 'land near': n.near, 'land middle': n.middle, 'land far': n.far, 'land missing': n.missing, 'blocks drawn': `${seenBefore} of ${[...spots.values()].reduce((a, s) => a + s.meshes.length, 0)}`, 'land asked for': stream.waiting(), 'land kept MB': Math.round(kept.megabytes()), 'metres from zero': Math.round(Math.hypot(at.x, at.z)) }
+      return { 'land near': n.near, 'land middle': n.middle, 'land far': n.far, 'land missing': n.missing, 'land made anew': redo.size + [...jobs.values()].filter((j) => j.again).length, ...(commons && { 'made by people': `${commons.all.plants.length} plants, ${commons.all.styles.length} styles of houses` }), 'blocks drawn': `${seenBefore} of ${[...spots.values()].reduce((a, s) => a + s.meshes.length, 0)}`, 'land asked for': stream.waiting(), 'land kept MB': Math.round(kept.megabytes()), 'metres from zero': Math.round(Math.hypot(at.x, at.z)) }
     },
     message() {
       if (stream.offline()) return navigator.onLine ? 'The server for the land does not answer. New land comes by itself when it is back.' : 'There is no internet. New land comes by itself when it is back.'

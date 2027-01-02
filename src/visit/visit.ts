@@ -1,6 +1,7 @@
 /** One visit to a place: the land there, its sky, the making of it in front of the visitor, and the person who walks. It is loaded only when a place is chosen. */
 import * as THREE from 'three'
 import { createLand } from '../world/land'
+import { createCommons } from '../commons/live'
 import { createMaking } from '../world/making'
 import { setMakingBase } from '../ground/material'
 import { makingPlain } from '../ground/plain'
@@ -127,7 +128,8 @@ export function openVisit({ renderer, dom, place, sound, parked, file, moved, to
   look.from.value.set(at.x, at.z); for (const l of LAYERS) look.made[l].value = 0
   const seatAt = new THREE.Vector3()
   let roof = false, jeep: Jeep | null = null, bike: Bike | null = null, others: Others | null = null, sits: Passenger | null = null, /* who drives, as long as the visitor rides along */ driver = '', unseen = 0, rides: string | null = null, theirs = false, readAgain = 0, thumb = false, remember = 0, mine: Asset[] = [], heard: Part | null = null, look2 = 0, gun: GunInHand | null = null, /* what is in the hand, and whether it stands in the world for everybody */ armed: { id: string; theirs: boolean; has: Has; seen: boolean } | null = null, told3 = false, around: Near | null = null; const air = { wind: 0, rain: 0, night: 0, trees: 0, warm: 0, water: 0, morning: 0, homes: 0 }
-  const land = createLand({ scene, look, place }), sky = createSky({ scene, renderer, look, calm, height: land.height, covered: () => roof, thunder: (m) => sound.thunder(m) }), weather = createWeather({}), making = createMaking({ calm })
+  let standsAt = (): Place => place; const commons = createCommons({ here: () => standsAt() })
+  const land = createLand({ scene, look, place, commons }), sky = createSky({ scene, renderer, look, calm, height: land.height, covered: () => roof, thunder: (m) => sound.thunder(m) }), weather = createWeather({}), making = createMaking({ calm })
   const hour = createHour(byDay()), life = createLife({ scene, look, calm, height: land.height, region: () => ({ lat: place.lat, lon: place.lon, green: 0.35 + 0.65 * air.trees }), ground: land }), grass = createGrass({ scene, look, ground: land }), animals = createAnimals({ scene, look, ground: land, calm, place })
   let person: Awaited<ReturnType<typeof createPerson>> | null = null, physics: Awaited<ReturnType<typeof createPhysics>> | null = null, gone = false
   let phase: 'waiting' | 'making' | 'landing' | 'walking' = 'waiting', turn = -0.6, since = 0, waited = 0, high = FALL, /* so long something has been in the way of what should go down */ caught = 0, ended: ((e: Ending) => void) | null = null, heightKnown = false, named = '', nameAgain = 0, unknown = false, free = 0
@@ -156,7 +158,7 @@ export function openVisit({ renderer, dom, place, sound, parked, file, moved, to
   /** What the visitor drives, for the seats beside them. */
   const vehicle = (): Car | null => (jeep?.driving && jeep.driver.parent ? { kind: 'jeep', drive: null, group: jeep.driver.parent, rise: 0, heading: jeep.heading, speed: jeep.speed, lights: jeep.lights } : bike?.driving ? { kind: bike.kind, drive: bike.drive, group: bike.group, rise: bike.rise, heading: bike.heading, speed: bike.speed, lights: bike.lit } : null)
   /** What one sees everything from, and around what the land is there. */
-  const middle = () => (jeep?.driving ? jeep.place : bike?.driving ? bike.place : sits?.on ? sits.place : person?.visible ? person.place : home)
+  const middle = () => (jeep?.driving ? jeep.place : bike?.driving ? bike.place : sits?.on ? sits.place : person?.visible ? person.place : home); standsAt = () => { const p = middle(); return toPlace(land.frame, p.x, p.z) }
   /** Under a bridge, or in a gallery: what is put down there does not belong on top of it. */
   const under = (p: { x: number; y: number; z: number }) => { const top = physics?.level(p.x, p.z); return !!top && top - p.y > 1.6 }
   const lies = new THREE.Euler(0, 0, 0, 'YXZ'), wheel = new THREE.Vector3()

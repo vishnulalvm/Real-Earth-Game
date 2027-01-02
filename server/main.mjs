@@ -13,6 +13,7 @@ import { openLive } from './together/live.mjs'
 import { openMcp } from './mcp/index.mjs'
 import { openWorkshop } from './mcp/workshop.mjs'
 import { openShared } from './shared/index.mjs'
+import { openCommons } from './commons/index.mjs'
 import { gate } from './visitors.mjs'
 import { fromHere } from './giving/guard.mjs'
 import { keeps, openSending } from './sending.mjs'
@@ -31,12 +32,13 @@ export function serve({ root = join(HERE, '../store'), game = process.env.GAME ?
   let giving, shared; const squares = openSquares(root, { sources, given: (x, y) => giving.blocks(x, y), hiding: (x, y) => shared.hiding(x, y) }), known = openSources({ google, mapbox }), weather = openWeather({ root, stations: async (lat, lon) => giving.stations?.(lat, lon) ?? [] })
   giving = openGiving({ root, squares, ...gifts })
   const making = gate(makes, { ms: 600e3 }), live = openLive(), shop = openWorkshop(); shared = openShared({ root: things, squares, shop, guard: giving.guard })
-  const mcp = openMcp({ shop, shared, squares, giving: giving.hand }), sending = openSending(game)
+  const commons = openCommons({ root: things, shop, ownerOf: shared.ownerOf, guard: giving.guard })
+  const mcp = openMcp({ shop, shared, squares, giving: giving.hand, commons }), sending = openSending(game)
   const ways = [
     ['GET', /^\/api\/world$/, (m, q, req) => { const to = host === '0.0.0.0' && fromHere(req) && homeAddress(); return { start, ...known.world, ...to && { wifi: `http://${to}:${server.address().port}` } } }],
     ['GET', /^\/api\/square\/15\/(\d{1,5})\/(\d{1,5})$/, async (m, q, req) => { if (q.has('gift')) return giving.preview(+m[1], +m[2], q.get('gift'), req); if (!squares.has(+m[1], +m[2]) && !making(req)) throw no(429, 'You asked for very much new land. Wait a few minutes.'); const s = await squares.get(+m[1], +m[2]); return +q.get('have') === s.version ? null : await squares.bytes(s).then(b => Object.assign(b, { same: `${s.x}/${s.y}/${b.readUInt32LE(20)}` })) }],
     ['GET', /^\/api\/changes$/, (m, q) => squares.since(Math.max(0, Math.floor(+q.get('since')) || 0))],
-    ...farWays(root, squares.sources), ...known.ways, ...weather.ways, ...openClouds({ root }).ways, ...giving.ways, ...mcp.ways, ...shared.ways,
+    ...farWays(root, squares.sources), ...known.ways, ...weather.ways, ...openClouds({ root }).ways, ...giving.ways, ...mcp.ways, ...shared.ways, ...commons.ways,
   ]
   const server = createServer(async (req, res) => {
     // Shared memory for the threads of the game needs the first two.
@@ -58,13 +60,13 @@ export function serve({ root = join(HERE, '../store'), game = process.env.GAME ?
       if (method !== 'GET') throw no(405, 'Only GET works here.')
       const path = normalize(decodeURIComponent(url.pathname)); if (path.includes('\0') || path.split('/').some(p => p.startsWith('.'))) throw no(404, 'There is no such page.')
       const page = await giving.page(path); if (page) { Object.assign(heads, page.heads); return void await send(200, page.body, page.type) }
-      const name = path === '/' ? '/index.html' : path, type = KINDS[extname(name)] ?? 'application/octet-stream', file = await sending.file(name, type, accept); if (!file) throw no(404, path === '/' ? 'The page is not built yet. Run: npm run build' : 'There is no such page.')
+      const name = { '/': '/index.html', '/better': '/better.html' }[path] ?? path, type = KINDS[extname(name)] ?? 'application/octet-stream', file = await sending.file(name, type, accept); if (!file) throw no(404, path === '/' || path === '/better' ? 'The page is not built yet. Run: npm run build' : 'There is no such page.')
       heads['Cache-Control'] = keeps(name, type); heads.ETag = file.tag; if (req.headers['if-none-match'] === file.tag) return void res.writeHead(304, heads).end()
       answer(200, type, file)
     } catch (e) { if (!e.status) console.error(e); if (!res.headersSent) await send(e.status ?? 502, JSON.stringify({ error: e.status ? e.message : 'The land could not be made just now. Try again.' }), KINDS['.json']); else res.destroy() }
   })
   server.on('upgrade', live.up)
-  return new Promise((ok, bad) => server.once('error', bad).listen(port, host, () => ok({ port: server.address().port, squares, close: () => live.close().then(() => new Promise(f => { server.closeAllConnections(); server.close(() => { weather.close(); giving.close(); mcp.close(); shared.close(); squares.close(); f() }) })) })))
+  return new Promise((ok, bad) => server.once('error', bad).listen(port, host, () => ok({ port: server.address().port, squares, close: () => live.close().then(() => new Promise(f => { server.closeAllConnections(); server.close(() => { weather.close(); giving.close(); mcp.close(); shared.close(); commons.close(); squares.close(); f() }) })) })))
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) { for (const f of ['.env', '../.env']) try { process.loadEnvFile(join(HERE, f)) } catch (e) { if (e.code !== 'ENOENT') throw e }; const s = await serve({ port: +(process.env.PORT ?? 8787), ...process.env.OPEN_TO_WIFI === '1' && { host: '0.0.0.0' } }); console.log(`Real Earth: http://localhost:${s.port}`)
   if (process.env.OPEN_TO_WIFI === '1') console.log(`Open for every device in this network: http://${homeAddress() ?? '(no network found)'}:${s.port}`)

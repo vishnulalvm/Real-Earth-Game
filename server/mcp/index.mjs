@@ -10,18 +10,18 @@ import { tidy } from './recipe.mjs'
 import { TOOLS, openTools } from './tools.mjs'
 import { openWorkshop } from './workshop.mjs'
 
-const INFO = { name: 'real-earth', title: 'Real Earth', version: '2.1.0', description: 'Makes 3D things, shops, billboards, avatars and better places for the game Real Earth' }
+const INFO = { name: 'real-earth', title: 'Real Earth', version: '2.2.0', description: 'Makes 3D things, shops, billboards, avatars and better places for the game Real Earth, and improves its trees and houses' }
 /// The names under which the programs introduce themselves, as people know them.
 const KNOWN = [[/claude[-_ ]?code/i, 'Claude Code'], [/claude|anthropic/i, 'Claude'], [/openai|chatgpt/i, 'ChatGPT'], [/cursor/i, 'Cursor'], [/gemini/i, 'Gemini'], [/copilot|visual studio code|vscode/i, 'VS Code']]
 const nameOf = c => { const t = tidy(c?.title, 30) || tidy(c?.name, 30); return t && (KNOWN.find(([re]) => re.test(`${c.name} ${t}`))?.[1] ?? t) }
 
 /// `shared`: the library and the world, from server/shared/index.mjs. `shop`: the thread that builds, when somebody else needs it too.
-export function openMcp({ now = Date.now, rate = {}, time, shop = openWorkshop({ time }), shared = null, squares = null, giving = null } = {}) {
+export function openMcp({ now = Date.now, rate = {}, time, shop = openWorkshop({ time }), shared = null, squares = null, giving = null, commons = null } = {}) {
   const boxes = openBoxes({ now }), gates = Object.fromEntries(Object.entries({ ...RATE, ...rate }).map(([k, [most, ms]]) => [k, gate(most, { ms, now })]))
   /// The same gate, for a link instead of an address.
   const often = (what, b) => gates[what]({ socket: { remoteAddress: b.id } })
 
-  const tools = openTools({ boxes, shop, now, shared, squares, giving, may: b => often('land', b) })
+  const tools = openTools({ boxes, shop, now, shared, squares, giving, commons, may: b => often('land', b) })
   /// The box of a link, with the person to whom it belongs. Null when the link is over.
   const open = key => { const b = shared?.store.isOver(boxes.hash(key)) ? null : boxes.open(key); if (b && shared) b.owner ??= shared.store.ownerOf(b.id); return b }
 
@@ -41,7 +41,7 @@ export function openMcp({ now = Date.now, rate = {}, time, shop = openWorkshop({
       const where = `${/^https$/i.test(req.headers['x-forwarded-proto'] ?? '') || req.socket.encrypted ? 'https' : 'http'}://${/^[\w.:[\]-]{1,255}$/.test(req.headers.host ?? '') ? req.headers.host : 'localhost'}`
       const a = await answer({ info: INFO, instructions: INSTRUCTIONS, tools: TOOLS, has: tools.has, met(c) { b.used = now(); const n = nameOf(c); if (n) b.who = n },
         // What goes wrong in a tool is said to the AI, so that it can do it better. It is no error of the protocol.
-        async call(name, q) { const bad = text => ({ content: [{ type: 'text', text }], isError: true }); b.used = now(); if (!often('link', b) || (/^(make|change|look)/.test(name) && !often('makes', b))) return bad('That was a lot in a short time. Wait a minute, then go on.'); try { return { content: await tools.call(b, name, q, where), isError: false } } catch (e) { if (!e.status) console.error('mcp:', e.stack); return bad(e.status ? e.message : 'This could not be done just now. Try it again.') } },
+        async call(name, q) { const bad = text => ({ content: [{ type: 'text', text }], isError: true }); b.used = now(); if (!often('link', b) || (/^(make|change|look|improve_game|add_game)/.test(name) && !often('makes', b))) return bad('That was a lot in a short time. Wait a minute, then go on.'); try { return { content: await tools.call(b, name, q, where), isError: false } } catch (e) { if (!e.status) console.error('mcp:', e.stack); return bad(e.status ? e.message : 'This could not be done just now. Try it again.') } },
       }, m, req.headers); return say(a.status, a.body)
     } catch (e) { if (!e.status) console.error('mcp:', e.stack); if (!res.headersSent) wrong(e.status ?? 500, e.status ? e.message : 'Something went wrong here. Try it again.'); else res.destroy() }
   }

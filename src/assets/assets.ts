@@ -24,7 +24,7 @@ export function createAssets({ scene, ground, calm, level, say, living = null, f
   /** `old`: a better one came for this. The old one stands there until the new one is ready. */
   function add(asset: Asset, old: Standing | null = null): void {
     const s: Standing = { key: keyOf(asset), asset, group: new Group(), born: old?.born ?? 0, made: old?.made ?? null, waits: true, ridden: false, lives: false }; if (old) still(old); old?.group.removeFromParent(); all.set(asset.id, s); if (s.made) s.group.add(s.made.thing); s.group.visible = false; scene.add(s.group)
-    void (asset.kind === 'photo' ? photo(asset) : model(asset)).then((made) => { if (gone || all.get(asset.id) !== s) return made.free(); if (s.made) { s.made.thing.removeFromParent(); s.made.free(); s.born = 0.4 } s.waits = false; s.made = made; s.group.add(made.thing) }, () => { if (!gone && all.get(asset.id) === s) say(`"${asset.name}" cannot be shown. Add it again on the page "Make a place better".`) })
+    void (asset.kind === 'photo' ? photo(asset) : model(asset)).then((made) => { if (gone || all.get(asset.id) !== s) return made.free(); if (s.made) { s.made.thing.removeFromParent(); s.made.free(); s.born = 0.4 } s.waits = false; s.made = made; s.group.add(made.thing) }, () => { if (!gone && all.get(asset.id) === s) say(`"${asset.name}" cannot be shown. Add it again on the page "Photos and maps of your place".`) })
   }
   /** It is not alive any more: it only stands there again. */
   function still(s: Standing): void { if (s.lives) living?.remove(s.asset.id); s.lives = false }

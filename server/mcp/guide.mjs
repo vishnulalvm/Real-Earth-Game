@@ -4,6 +4,7 @@ import { PLAN } from './build.mjs'
 import { EXAMPLES } from './examples.mjs'
 import { ON } from './worn.mjs'
 import { most } from './life.mjs'
+import { GUIDE, HELLO } from '../commons/tools.mjs'
 
 const BASICS = `HOW THINGS ARE BUILT HERE
 All numbers are metres, real size. x = right, y = up, z = back. THE FRONT LOOKS TO -z: a headlight is at negative z, a tail light at positive z. The ground is y = 0. Build around x = 0, z = 0.
@@ -53,7 +54,7 @@ WHAT MAKES IT LOOK GOOD
 
 REAL SIZES (length x width x height): bicycle 1.75 x 0.6 x 1.05, motorbike 2.0 x 0.8 x 1.1, scooter 1.9 x 0.7 x 1.15, auto rickshaw 2.65 x 1.3 x 1.75, small car 3.7 x 1.65 x 1.5, street dog 0.95 x 0.25 x 0.6 (shoulder 0.5), goat 1.0 x 0.3 x 0.95 (shoulder 0.65), cow 2.2 x 0.6 x 1.4, chair 0.5 x 0.5 x 0.9 (seat 0.45), table 1.2 x 0.7 x 0.75, tea stall 2.0 x 1.4 x 2.3, door 2.1 high, coconut palm 12 high, a person 1.7 high.
 
-Call read_guide again with "about" for an exact plan: bicycle, motorbike, car, truck, van, auto, bus, boat, helicopter, balloon, glider, animal, bird, hunter, pet, gun, house, shop, stall, tree, billboard, avatar, outfit, place.`
+Call read_guide again with "about" for an exact plan: bicycle, motorbike, car, truck, van, auto, bus, boat, helicopter, balloon, glider, animal, bird, hunter, pet, gun, house, shop, stall, tree, billboard, avatar, outfit, place. And for the trees and houses of the game itself: game_plant, game_houses.`
 
 const B = PLAN.bicycle, M = PLAN.motorbike, [bx, by, bz] = B.hands, [mx, my, mz] = M.hands, [fx, fy, fz] = M.feet
 const RIDE = `The player sits on it, so some places are fixed. Keep to them and the body fits:`
@@ -272,6 +273,7 @@ The game draws the real Earth out of public data. Houses are plain there, and ma
 Never put in names of private people, number plates, or persons who were on the photos. Never copy from Google Maps, Street View or another company's map.
 Files, for an AI that can run commands: drone pictures north up as "file":"picture", heights as "file":"height" (GeoTIFF, .asc, .hgt, a GPX track), a map as "file":"map" (GeoJSON).`,
 }
+Object.assign(ABOUT, GUIDE)
 export const TOPICS = Object.keys(ABOUT)
 export const guide = about => about ? ABOUT[about] : BASICS
 /// The first thing that an AI gets to know about this server. The first 500 letters have to be enough.
@@ -288,4 +290,4 @@ It is a walk on the real Earth. Besides things you make shops and billboards at 
 - "Here are photos of my village", "this house has two floors": read_guide "place", look_at_place, improve_place, and models of special buildings with make_asset and place_asset "instead_of_house".
 - "What did I make?": list_assets.
 Call read_guide first. Metres, y up, front = -z. Places are degrees, turn 0 = north, 90 = east. Without coordinates a place means where the player stands now.
-Put things into the world or change the map only when the player wants that. Tell the player in one or two sentences what you made and where it is. Do not paste recipes into the chat. When something would make it better, offer one next step.`
+Put things into the world or change the map only when the player wants that. Tell the player in one or two sentences what you made and where it is. Do not paste recipes into the chat. When something would make it better, offer one next step.${HELLO}`

@@ -1,8 +1,9 @@
 /** What grows where: one table for each kind of land on Earth. */
+import { within, type Area } from '../commons/area'
 import { COVER, type Pack } from '../data/pack'
 import { placeAt } from '../world/geo'
 import type { Kind } from './shapes'
-import { clamp } from './random'
+import { clamp, hash } from './random'
 
 export type RegionName = 'kerala' | 'hills' | 'warm' | 'dry' | 'mild' | 'cold'
 type Covers = Partial<Record<keyof typeof COVER, number>>
@@ -83,6 +84,31 @@ export const REGIONS: Record<RegionName, Region> = {
     ],
   },
 }
+/* ---------- what people added ---------- */
+
+/** Where an added plant belongs, in the words of contract.txt. */
+export interface Where { places: Area[]; low?: number; high?: number; on?: string[]; how_often?: string; size?: [number, number]; apart?: number }
+/** A round for one plant that somebody added. It is sown before those of the region, so the plants of the region leave room for it. */
+export interface AddedRound { round: Round; forms: number[]; seed: number; weight: number; places: Area[]; low: number; high: number }
+export const ADDED: AddedRound[] = []
+/** Plants on a hectare, for a tree five metres wide. Small ones stand twice as thick, large ones half as thick. A garden of Kerala has some 110 coconut palms on it. */
+const OFTEN: Record<string, number> = { few: 3, some: 12, many: 45 }
+const ON: Record<string, Covers> = { village: { built: 1 }, 'palm gardens': { palms: 1 }, forest: { wood: 1 }, fields: { farmland: 1 }, meadow: { grass: 1, unknown: 0.6 }, scrub: { scrub: 1, bare: 0.5 }, sand: { sand: 1 }, tea: { tea: 1 } }
+/** `id` decides the chances: so a new plant does not move the others about. */
+export function roundFor(id: string, w: Where, forms: number[], wide: number): AddedRound {
+  const on: Covers = {}, apart = w.apart ?? Math.max(1.4, wide * 0.9), every = Math.min(40, Math.max(3, apart * 1.2)), weight = (OFTEN[w.how_often ?? 'some'] ?? OFTEN.some) * clamp(5 / Math.max(wide, 0.1), 0.5, 2), p = Math.min(0.5, (weight * every * every) / 10_000), has = (k: string) => (w.on ?? ['near houses', 'village']).includes(k)
+  for (const k of w.on ?? ['near houses', 'village']) for (const [c, share] of Object.entries(ON[k] ?? {})) on[c as keyof Covers] = Math.max(on[c as keyof Covers] ?? 0, share * p)
+  let seed = 7; for (let k = 0; k < id.length; k++) seed = hash(seed, id.charCodeAt(k), k)
+  return { forms, seed, weight, places: w.places, low: w.low ?? -500, high: w.high ?? 9000, round: { kinds: {}, every, on, ...(has('near houses') && { house: Math.min(0.8, p * 1.7) }), ...(has('roads') && { road: p }), ...(has('water') && { bank: p * 1.4 }), size: w.size ?? [0.8, 1.15], apart } }
+}
+/** All that were added here together are at most so many on a hectare, or nothing of the region would be left. */
+const ENOUGH = 60
+/** Those for this square, and how much each of them is thinned out. */
+export function addedAt(lat: number, lon: number): { a: AddedRound; share: number }[] {
+  const all = ADDED.flatMap((a) => { const share = a.places.reduce((m, p) => Math.max(m, within(p, lat, lon)), 0); return share > 0 ? [{ a, share }] : [] }), sum = all.reduce((n, o) => n + o.a.weight * o.share, 0), less = Math.min(1, ENOUGH / Math.max(sum, 1e-6))
+  return all.map((o) => ({ a: o.a, share: o.share * less }))
+}
+
 const names = Object.keys(COVER) as (keyof typeof COVER)[]
 /** The table by the numbers of COVER. */
 export const byNumber = (c: Covers): Float32Array => { const out = new Float32Array(names.length); for (const k of names) out[COVER[k]] = c[k] ?? 0; return out }

@@ -56,6 +56,7 @@ Do the steps in this order. Each one needs the one before it.
 - [x] **Step 8.** For those who want a goal: the farm. Built, and taken out again on 31 December 2026 by the wish of the owner. It is still in git, in commit 284421a
 - [x] **Step 9.** Places, settings, sound, saving, and giving data
 - [ ] **Step 10.** Phones, speed and getting ready to publish
+- [x] **Step 13.** Make the game better, together: everybody improves the plants and houses of the game with their own AI, and adds those of their region. Part 1 of 5 is built: plants and house styles
 
 Steps 1 to 9 were built on 31 December 2026. Of step 10, parts 1 and 2 (phones and speed) were built on 1 January 2027 and tried on one real Android phone, a moto g85: only sideways, a joystick, a name before the first flight, 30 steady pictures a second. An iPhone, a phone with little memory and a real voice were not tried. Part 3, getting ready to publish, is open, and nothing is published.
 

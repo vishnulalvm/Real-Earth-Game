@@ -9,6 +9,9 @@ import { readRecipe } from './recipe.mjs'
 import { buildWorn, readWorn } from './worn.mjs'
 
 const DO = {
+  /// A plant or the houses of the game itself: see server/commons/. Read only when somebody works on them.
+  async plant(q) { return (await import('../commons/work.mjs')).plant(q) },
+  async houses(q) { return (await import('../commons/work.mjs')).houses(q) },
   make({ raw, picture, pictures }) { const r = readRecipe(raw), { glb, facts } = build(r, pictures), g = readGlb(glb, { most: 1e6 }); return { glb, facts, name: r.name, what: r.what, pet: r.pet, hunts: r.hunts, small: icon(g), picture: picture ? draw(g, { what: r.what, rider: facts.rider, life: facts.life, rooms: facts.rooms }) : null } },
   look({ raw, sees, pictures, floor }) { const r = readRecipe(raw), { glb, facts } = build(r, pictures); return { picture: draw(readGlb(glb, { most: 1e6 }), { what: r.what, rider: facts.rider, life: facts.life, sees, rooms: facts.rooms, floor }) } },
   /// A picture for a sign, without what a camera wrote into it.

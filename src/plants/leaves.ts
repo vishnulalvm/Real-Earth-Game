@@ -86,6 +86,13 @@ const DRAW: Record<Cell, (c: C) => void> = {
   bark: (c) => { c.fillStyle = css([112, 96, 78]); c.fillRect(0, 0, 128, 256); const r = seeded(14); for (let k = 0; k < 420; k++) { const x = r() * 128, y = r() * 256, l = 14 + r() * 46; c.strokeStyle = r() < 0.55 ? `rgba(48,38,30,${0.2 + r() * 0.4})` : `rgba(176,160,136,${0.15 + r() * 0.35})`; c.lineWidth = 0.8 + r() * 2.4; c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + (r() - 0.5) * 10, y + l * 0.3, x + (r() - 0.5) * 10, y + l * 0.7, x + (r() - 0.5) * 8, y + l); c.stroke() } },
   rings: (c) => { c.fillStyle = css([142, 130, 112]); c.fillRect(0, 0, 128, 256); const r = seeded(15); for (let y = 0; y < 256; y += 64) { c.fillStyle = 'rgba(66,56,44,.55)'; c.fillRect(0, y + r() * 4, 128, 9); c.fillStyle = 'rgba(200,190,170,.35)'; c.fillRect(0, y + 14, 128, 12) } for (let k = 0; k < 220; k++) { c.strokeStyle = r() < 0.5 ? 'rgba(60,50,40,.28)' : 'rgba(206,198,180,.24)'; c.lineWidth = 0.8 + r() * 1.6; const x = r() * 128, y = r() * 256; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 22, y + (r() - 0.5) * 8); c.stroke() } },
   white: (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 256) },
+  // these three are a quarter as large, and pale, since the colour is given to them later
+  blossom: (c) => {
+    c.scale(0.5, 0.5); const r = seeded(16)
+    for (let k = 0; k < 30; k++) { const a = r() * 6.2832, d = 100 * Math.sqrt(r()), x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, turn = r() * 6, light = 0.72 + 0.28 * (k / 30); for (let p = 0; p < 5; p++) { c.save(); c.translate(x, y); c.rotate(turn + p * 1.2566); c.beginPath(); c.ellipse(13, 0, 13.5, 9, 0, 0, 7); c.fillStyle = css([236, 234, 232], light * (0.9 + 0.1 * r())); c.fill(); c.restore() } c.fillStyle = css([214, 200, 150], light); c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill() }
+  },
+  pale: (c) => { c.scale(0.5, 0.5); bunch(c, { seed: 17, many: 120, long: 40, wide: 13, dark: [150, 150, 148], bright: [238, 238, 234], twigs: [150, 140, 126] }) },
+  blade: (c) => { c.scale(0.5, 0.5); bunch(c, { seed: 18, many: 110, long: 70, wide: 6.5, dark: [150, 150, 148], bright: [238, 238, 234], twigs: [150, 140, 126], droop: 0.5 }) },
 }
 
 /** The points of the picture. It can be drawn in a worker as well: on a phone it takes half a second. */

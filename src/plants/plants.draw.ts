@@ -9,7 +9,7 @@ import { teaShape } from './shapes'
 import { plantAmount } from './amount'
 import { trunksNear, type Trunk } from './trunks'
 import { AMOUNTS } from '../visit/device'
-import { ACROSS, farPicture, formShape, geometryOf, SIZES, takePictures } from './far'
+import { ACROSS, farPicture, formShape, geometryOf, hold, SIZES, takePictures } from './far'
 import { farMaterial, fieldMaterial, plantMaterial, plantShadow, type Own } from './materials'
 
 /** Metres: all leaves up to FINE, fewer leaves up to NEAR (less where very many plants stand). Tea is low, so it changes earlier. */
@@ -58,7 +58,7 @@ export function draw(data: PlantData, look: Look): PlantsDrawn {
   const born = { value: 1 }, eye = new Vector3(0, 1e6, 0), own: Own = { uEye: { value: eye }, uBorn: born, uFine: { value: FINE }, uNear: { value: NEAR }, uSmall: { value: 0.0032 } }, ownTea: Own = { ...own, uFine: { value: TEA_FINE }, uNear: { value: TEA_NEAR } }
   const { plants, tea, fields, side } = data, w = side / BLOCKS, materials: Material[] = [], own_: BufferGeometry[] = [], keep = <M extends Material>(m: M): M => { materials.push(m); return m }
   const forms = new Set(plants.form), far = plants.form.length ? keep(farMaterial(look, own, farPicture().texture, ACROSS, SIZES)) : null, body = tea.more.length ? keep(plantMaterial(look, ownTea, 0, true)) : null, bodyShadow = body ? keep(plantShadow(look, ownTea, 0, true)) : null, field = fields.some(Boolean) ? keep(fieldMaterial(look, own)) : null
-  let waiting = forms.size > 0
+  let waiting = forms.size > 0; const release = hold(forms)
   const low: Low[] = [], distant: { geometry: InstancedBufferGeometry; tall: number; all: number; x: number; y: number; z: number }[] = []
   const blocks = Array.from({ length: BLOCKS * BLOCKS }, (_, b): Group | null => {
     const group = new Group(), x = (b % BLOCKS) * w, z = Math.floor(b / BLOCKS) * w, [lo, hi] = [data.high[b * 2], data.high[b * 2 + 1]], bounds = (g: BufferGeometry, over: number) => { g.boundingBox = new Box3(new Vector3(x - 8, lo - 1, z - 8), new Vector3(x + w + 8, hi + over, z + w + 8)); g.boundingSphere = g.boundingBox.getBoundingSphere(new Sphere()) }
@@ -144,7 +144,7 @@ export function draw(data: PlantData, look: Look): PlantsDrawn {
       for (const f of distant) { const d = Math.max(0, Math.hypot(f.x - eye.x, f.z - eye.z, f.y - eye.y) - w * 0.72); f.geometry.instanceCount = 2.2 / Math.max(d, 1) < own.uSmall.value ? f.tall : f.all }
       for (const l of low) l.mesh.visible = Math.hypot(l.x - eye.x, l.z - eye.z, l.y - eye.y) < (l.tea ? TEA_FAR : 480) + w * 0.72
     },
-    dispose: () => { for (const g of own_) g.dispose(); for (const p of pools.values()) p.mesh.geometry.dispose(); for (const m of materials) m.dispose(); for (const b of blocks) b?.removeFromParent() },
+    dispose: () => { release(); for (const g of own_) g.dispose(); for (const p of pools.values()) p.mesh.geometry.dispose(); for (const m of materials) m.dispose(); for (const b of blocks) b?.removeFromParent() },
   }
 }
 interface Low { mesh: Mesh; tea: boolean; x: number; y: number; z: number }

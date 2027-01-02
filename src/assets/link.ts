@@ -33,7 +33,7 @@ const listeners = new Set<() => void>(), set = (change: Partial<LinkShown>) => {
 /** What the panel shows. */
 export const useLink = (): LinkShown => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l) } }, () => state)
 
-let shelf: AssetShelf | null = null, tell: (came: Came[]) => void = () => {}, trouble: () => void = () => {}, where: () => { lat: number; lon: number; heading: number } | null = () => null, wear: (code: string) => void = () => {}, changed: () => void = () => {}, world: number | null = null
+let shelf: AssetShelf | null = null, tell: (came: Came[]) => void = () => {}, trouble: () => void = () => {}, where: () => { lat: number; lon: number; heading: number } | null = () => null, wear: ((code: string) => void) | null = null, changed: () => void = () => {}, world: number | null = null
 /** How many look at "My assets" just now, until when it is asked often, what could not be kept, and what is here although the server may not know it yet. */
 let watched = 0, until = 0, clock = 0, asking = false, again = false, misses = 0; const stuck = new Set<string>(), here = new Set<string>()
 /** Only while one stands on the ground: so the AI knows what "here" is. */
@@ -68,8 +68,8 @@ async function look(): Promise<void> {
     for (const id of gone) if (await shelf.drop(MADE + id)) out.push(id)
     if (came.length || out.length) { until = Math.max(until, Date.now() + 10 * MINUTE); if (came.length) set({ full: false }); tell(came) }
     // One who talks with the AI about their clothes sees the next change soon too.
-    if (code) { until = Math.max(until, Date.now() + 10 * MINUTE); wear(code) } if (world !== null && world !== now) { until = Math.max(until, Date.now() + 10 * MINUTE); changed() } world = now
-    if (Object.keys(had).length || out.length || code) { const ok = await ask('/had', mine, { things: had, gone: out, ...(code && { wear: code }) }); if (!ok.ok) throw new Error(String(ok.status)) }
+    const dressed = code && wear ? code : null; if (dressed) { until = Math.max(until, Date.now() + 10 * MINUTE); wear!(dressed) } if (world !== null && world !== now) { until = Math.max(until, Date.now() + 10 * MINUTE); changed() } world = now
+    if (Object.keys(had).length || out.length || dressed) { const ok = await ask('/had', mine, { things: had, gone: out, ...(dressed && { wear: dressed }) }); if (!ok.ok) throw new Error(String(ok.status)) }
     if (broke) throw broke
   } catch { misses++; if (key === mine) set({ lost: misses > 1 }) } finally { asking = false; if (again) { again = false; until = Math.max(until, Date.now() + SOON) } plan() }
 }
@@ -78,7 +78,7 @@ const end = (k: string) => { void ask('/end', k, {}).catch(() => {}) }
 
 export const ai = {
   /** Begins when the page does. `tell`: this came, or with an empty list: something went. `trouble`: no room. */
-  start(o: { shelf: AssetShelf; tell: (came: Came[]) => void; trouble: () => void; /** Where the visitor stands and looks (degrees), or null. */ where: typeof where; wear: typeof wear; /** The AI changed something in the world. */ changed: () => void }): void {
+  start(o: { shelf: AssetShelf; tell: (came: Came[]) => void; trouble: () => void; /** Where the visitor stands and looks (degrees), or null. */ where: typeof where; /** null: this page has no avatar, so the clothes wait on the server for the game. */ wear: typeof wear; /** The AI changed something in the world. */ changed: () => void }): void {
     ({ shelf, tell, trouble, where, wear, changed } = o); let old: string | null = null; try { old = localStorage.getItem(KEPT) } catch { /* fine */ } if (old && KEY.test(old)) use(old)
     document.addEventListener('visibilitychange', () => { if (document.hidden) return clearTimeout(clock); until = Math.max(until, Date.now() + 2 * MINUTE); void look() })
     addEventListener('storage', (e) => { if (e.key !== KEPT && e.key !== null) return; const k = e.key === null ? null : e.newValue; if (k === key) return; use(k && KEY.test(k) ? k : null); void look() })

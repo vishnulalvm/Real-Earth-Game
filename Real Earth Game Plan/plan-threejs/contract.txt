@@ -273,6 +273,25 @@ SHOPS AND BILLBOARDS
           "came": somebody stood before it long enough to read, 3 seconds within 12 metres. "seen" in /api/things/mine is the sum of the last 30 days
   Beside the road: the land knows the real roads, so place_asset can put a shop along the road with its front to it, or a billboard across to it, so that those who drive see it.
 
+THE THINGS OF THE GAME ITSELF
+  The page /better shows them (better.html, src/better/), the game asks for them while one is on the ground (src/commons/).
+  Plants and house styles of the game are numbers, no files. Everybody may make them better or add some, with their own AI through /mcp/KEY. Kept in things/commons.db on the server (server/commons/), for good.
+  An asset: id (like "coconut-palm"), kind "plant" or "houses", name, region (words), where (only for added ones), versions. Version 0 is what the code of the game has (src/plants/shapes.ts, src/built/regions.ts); it is never stored and can always be had again.
+  Every change is a new version: rev, recipe, what the AI said about it, the name of the AI, the time, the hash of the person, state "live". "waiting" and "refused" are kept free for the time in which changes are asked for first. Going back makes a new version too, so nothing is lost.
+  Anybody changes anything. Only who added an asset (or the owner of the server) takes it out.
+  A plant:  grows "palm", "banana", "tree", "fir" or "free", and the words of GROWTH in src/plants/recipe.ts in metres, colours as "#rrggbb"; "clusters": leaves at any place; "variants": up to 3 that differ in some words; "parts": as in make_asset, without wheel, sign, room and glass.
+            At most 5,000 triangles near and 1,200 far. The parts are built on the server and sent as a mesh: {"fine","coarse"}, each {"p","n","c","i","g"}: base64 of Int16 x,y,z in 2 mm, Int8 normals, Uint8 red,green,blue (linear), Uint16 corners, and g = [points, middle height in mm] for each part.
+  Houses:   the words of STYLE in src/built/style.ts.
+  where:    {"places":[{"lat","lon","km"}|{"south","north","west","east"}],"low","high" metres above the sea,"on":["near houses","roads","water","village","palm gardens","forest","fields","meadow","scrub","sand","tea"],"how_often":"few"|"some"|"many" (3, 12, 45 on a hectare),"size":[from,to],"apart" metres}
+            Houses have only "places". The smallest place that holds a house counts.
+  GET  /api/commons                   for the page: {"n","assets":[{"id","kind","name","region","built","rev","changes","who","at","where"}]}. built: it is from the code of the game
+  GET  /api/commons/ID                the same with "recipe","mesh","note" and "versions":[{"rev","who","note","at","mine"}], the newest first. ?rev=N: as it was then
+  GET  /api/commons/near/X/Y?have=N   for the game: {"n","plants":[{"id","rev","recipe","mesh","where"}],"styles":[{"id","rev","recipe","where"}]}: what was changed, and what was added within 100 km of this square. n: a sum of this list. 204 when it is still N.
+                                      Asked every 8 seconds while one is on the ground. The same list always gives the same plants at the same places, for everybody.
+  POST /api/commons/ID/back           {"rev"}: as it was then, for everybody. From our own page only, with My-Key
+  POST /api/commons/ID/out            takes an added one out. Only for who added it
+  Tools of /mcp/KEY: list_game_assets, look_at_game_asset, improve_game_asset, add_game_asset, undo_game_asset. 40 changes an hour for one person.
+
 AVATARS
   The body that one has in the game. The form is in src/person/avatar.ts, the only place that knows it; page and server read it from there.
   LOOK: {"body":{"shape","height","build"},"skin","face":{"eyes","beard","glasses"},"hair":{"style","color"},"top":{"kind","color","second","pattern","sleeves"},"bottom":{...},"shoes":{...},"bag":{...},"hat":{...}}. What is missing is as in PLAIN. Colours as "#rrggbb".

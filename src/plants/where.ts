@@ -5,7 +5,7 @@ import { BLOCKS, type PlantData, type Rows } from './data'
 import { coverAt, Fields } from './fields'
 import { BY_HOUSE, BY_ROAD, BY_WATER, Mask, NARROW, nearThings, NO_TREE } from './mask'
 import { clamp, hash, patches } from './random'
-import { byNumber, pictureAt, regionOf, treeLine } from './regions'
+import { addedAt, byNumber, pictureAt, regionOf, treeLine, type Round } from './regions'
 import { FORMS, formsOf, TEA, type Kind } from './shapes'
 
 /** At most so many plants on one square, rows of tea not counted. */
@@ -13,10 +13,9 @@ export const MOST = 13_000
 const TINY = 1 / 4294967296
 /** The picture decides here, since the map often knows little about open land. */
 const OPEN = new Set<number>([COVER.unknown, COVER.farmland, COVER.grass, COVER.scrub, COVER.bare, COVER.sand, COVER.rock])
-const LOW = new Set<Kind>(['bush', 'hedge', 'scrub', 'banana'])
 
 export function plantsOf(pack: Pack, side: number): PlantData {
-  const region = regionOf(pack), mask = new Mask(pack, side), near = nearThings(pack, side), fields = new Fields(pack, side, region.rice), cover = pack.cover(), h = pack.heights(), n = pack.n, line = treeLine(placeAt({ x: pack.x, y: pack.y + 0.5 }).lat)
+  const region = regionOf(pack), middle = placeAt({ x: pack.x + 0.5, y: pack.y + 0.5 }), mask = new Mask(pack, side), near = nearThings(pack, side), fields = new Fields(pack, side, region.rice), cover = pack.cover(), h = pack.heights(), n = pack.n, line = treeLine(placeAt({ x: pack.x, y: pack.y + 0.5 }).lat)
   const px: number[] = [], py: number[] = [], pz: number[] = [], sizes: number[] = [], forms: number[] = [], more: number[] = [], tile = hash(pack.x, pack.y, 77)
   // who stands near: lists of plants in cells of 8 m
   const wide = Math.ceil(side / 8) + 1, head = new Int32Array(wide * wide).fill(-1), next: number[] = [], room: number[] = []
@@ -25,15 +24,17 @@ export function plantsOf(pack: Pack, side: number): PlantData {
     for (let b = Math.max(0, j - 1); b <= Math.min(wide - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(wide - 1, i + 1); a++) for (let k = head[b * wide + a]; k >= 0; k = next[k]) { const d = Math.min(8, Math.max(r, room[k])), dx = px[k] - x, dz = pz[k] - z; if (dx * dx + dz * dz < d * d * 0.8) return false }
     return true
   }
-  if (cover) region.rounds.forEach((round, turn) => {
-    const cells = Math.floor(side / round.every), step = side / cells, on = byNumber(round.on), kinds = Object.entries(round.kinds) as [Kind, number][], all = kinds.reduce((s, k) => s + k[1], 0), pick = kinds.map(([k]) => formsOf(k)), seed = hash(tile, turn, 3), most = Math.max(...on, round.house ?? 0, round.road ?? 0, round.bank ?? 0) * 1.3
+  /** `pick`: the forms, and how large a part of the plants each list of them gets. `share` thins all of it out. */
+  const sow = (round: Round, seed: number, pick: [number[], number][], share = 1, low_ = -Infinity, high_ = Infinity) => {
+    const cells = Math.floor(side / round.every), step = side / cells, on = byNumber(round.on), all = pick.reduce((s, k) => s + k[1], 0), most = Math.max(...on, round.house ?? 0, round.road ?? 0, round.bank ?? 0) * 1.3 * share
     for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) {
       const a = hash(seed, i, j), r = a * TINY; if (r >= most) continue
       const x = (i + 0.06 + 0.88 * hash(a, 1) * TINY) * step, z = (j + 0.06 + 0.88 * hash(a, 2) * TINY) * step
       // the edge of a cell of the map would be seen as a straight row of trees, so the cell is asked a little beside the place
-      const shake = hash(a, 3), c = coverAt(cover, (x + ((shake & 255) / 255 - 0.5) * 18) / side, (z + (((shake >> 8) & 255) / 255 - 0.5) * 18) / side), by = near.cells[Math.min(near.n - 1, ((z / side) * near.n) | 0) * near.n + Math.min(near.n - 1, ((x / side) * near.n) | 0)]
+      const shake = hash(a, 3), c = coverAt(cover!, (x + ((shake & 255) / 255 - 0.5) * 18) / side, (z + (((shake >> 8) & 255) / 255 - 0.5) * 18) / side), by = near.cells[Math.min(near.n - 1, ((z / side) * near.n) | 0) * near.n + Math.min(near.n - 1, ((x / side) * near.n) | 0)]
       let p = on[c]
       if (c !== COVER.water) { if (by & BY_HOUSE && round.house) p = Math.max(p, round.house); if (by & BY_ROAD && round.road) p = Math.max(p, round.road); if (by & BY_WATER && round.bank) p = Math.max(p, round.bank) }
+      p *= share
       if (r >= p * 1.3) continue
       const pic = pictureAt(pack, x / side, z / side)
       if (pic && OPEN.has(c) && !(by & BY_HOUSE)) p *= (0.3 + clamp((pic.green + 0.005) / 0.05)) * (pic.bright > 0.88 ? 0.3 : 1) // white sand, salt or snow: next to nothing
@@ -43,17 +44,21 @@ export function plantsOf(pack: Pack, side: number): PlantData {
       const m = mask.at(x, z); if (m >= NO_TREE) continue
       const field = fields.at(x, z); if (field && !(by & (BY_WATER | BY_ROAD)) && (field.edge > 0.9 || r > p * 0.35)) continue
       if (field && field.edge > 0.9) continue
-      let q = (hash(a, 4) * TINY * 0.6 + patches(x / 26 + 7, z / 26, seed) * 0.4) * all, k = 0; while (k < kinds.length - 1 && q > kinds[k][1]) q -= kinds[k++][1]
-      const kind = kinds[k][0], low = LOW.has(kind), list = pick[k], form = list[hash(a, 5) % list.length], size = round.size[0] + (round.size[1] - round.size[0]) * hash(a, 6) * TINY
+      let q = (hash(a, 4) * TINY * 0.6 + patches(x / 26 + 7, z / 26, seed) * 0.4) * all, k = 0; while (k < pick.length - 1 && q > pick[k][1]) q -= pick[k++][1]
+      const list = pick[k][0], form = list[hash(a, 5) % list.length], { kind, low } = FORMS[form], size = round.size[0] + (round.size[1] - round.size[0]) * hash(a, 6) * TINY
       if (m === NARROW && FORMS[form].wide * size > 2.6 && kind !== 'coconut') continue
       const u = x / side, v = z / side, y = heightIn(h, n, u, v), e = 4 / side, slope = Math.hypot(heightIn(h, n, u + e, v) - heightIn(h, n, u - e, v), heightIn(h, n, u, v + e) - heightIn(h, n, u, v - e)) / 8
-      if (slope > (low ? 1.3 : 0.9) || (!low && y > line) || !free(x, z, round.apart)) continue
+      if (slope > (low ? 1.3 : 0.9) || (!low && y > line) || y < low_ || y > high_ || !free(x, z, round.apart)) continue
       const cell = ((z / 8) | 0) * wide + ((x / 8) | 0); next.push(head[cell]); head[cell] = px.length; room.push(round.apart * 0.6)
       const b = hash(a, 7); px.push(x); py.push(y - slope * FORMS[form].trunk); pz.push(z); sizes.push(size); forms.push(form); more.push(b & 255, (b >> 8) & 255, (b >> 16) & 255, (b >> 24) & 255)
     }
-  })
+  }
+  if (cover) {
+    for (const { a, share } of addedAt(middle.lat, middle.lon)) sow(a.round, hash(tile, a.seed, 5), [[a.forms, 1]], share, a.low, a.high)
+    region.rounds.forEach((round, turn) => sow(round, hash(tile, turn, 3), (Object.entries(round.kinds) as [Kind, number][]).map(([k, n]) => [formsOf(k), n])))
+  }
   // too many: leave some out everywhere
-  const keep = Math.min(1, MOST / Math.max(1, px.length)) * 4294967296, all = px.flatMap((_, i) => (hash(tile, i, 8) < keep ? [i] : [])), small = (i: number) => LOW.has(FORMS[forms[i]].kind), who = [...all.filter((i) => !small(i)), ...all.filter(small)]
+  const keep = Math.min(1, MOST / Math.max(1, px.length)) * 4294967296, all = px.flatMap((_, i) => (hash(tile, i, 8) < keep ? [i] : [])), small = (i: number) => FORMS[forms[i]].low, who = [...all.filter((i) => !small(i)), ...all.filter(small)]
   const w = side / BLOCKS, blockAt = (x: number, z: number) => Math.min(BLOCKS - 1, (z / w) | 0) * BLOCKS + Math.min(BLOCKS - 1, (x / w) | 0), plants = rows(who.map((i) => blockAt(px[i], pz[i]))), form = new Uint8Array(who.length)
   who.forEach((i, k) => { const at = plants.at[k]; plants.place.set([px[i], py[i], pz[i], sizes[i]], at * 4); for (let q = 0; q < 4; q++) plants.more[at * 4 + q] = more[i * 4 + q]; form[at] = forms[i] })
   const tall = new Uint32Array(BLOCKS * BLOCKS); who.forEach((i, k) => { if (!small(i)) { const b = blockAt(px[i], pz[i]); tall[b] = Math.max(tall[b], plants.at[k] - plants.starts[b] + 1) } })

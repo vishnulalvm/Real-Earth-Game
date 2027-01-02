@@ -256,7 +256,7 @@ function Corner() {
             <Row icon={<Icon.View />} onClick={() => open('avatar')}>My avatar</Row>
             {mode === 'ground' && <Row icon={<Icon.Star />} onClick={() => { open(null); act.keep() }}>Save this place</Row>}
             {mode === 'ground' && <Row icon={<Icon.Globe />} onClick={() => { open(null); act.earth() }}>Back to the Earth</Row>}
-            <Row icon={<Icon.Heart />} onClick={() => window.open('/give', '_blank', 'noopener')}>Make a place better</Row>
+            <Row icon={<Icon.Heart />} onClick={() => window.open('/better', '_blank', 'noopener')}>Make the game better</Row>
             <Row icon={<Icon.Tune />} onClick={() => open('settings')}>Settings</Row>
             <Row icon={<Icon.Info />} onClick={() => open('credits')}>Credits</Row>
             {HANDHELD && <FullRow />}

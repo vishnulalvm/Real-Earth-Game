@@ -7,6 +7,7 @@ import { TOOLS as AVATARS, openAvatars } from './avatar.mjs'
 import { TOOLS as SHOPS, openShops } from './shop.mjs'
 import { WHAT, changed, readLength, readName, readWhat } from './recipe.mjs'
 import { VIEWS } from './picture.mjs'
+import { TOOLS as GAME, openGameTools } from '../commons/tools.mjs'
 
 const NAME = { type: 'string', description: 'Name in the game, at most 40 letters, for example "Red bicycle".' }, WHAT_IS = { type: 'string', enum: WHAT, description: 'What it is decides what it does in the game. Driven: car, auto (rickshaw), truck, van, bus, boat. Ridden: bicycle, motorbike (also a scooter). Flown: helicopter, balloon, glider (a motor glider or another small plane); only small ones for 1 to 4 people fly, larger ones only stand there. Alive: dog, cow, animal (all others that walk or creep, also a dinosaur), bird (all that flies). Held in the hand: gun (also a bow or a toy gun). house, shop (something that sells), stall, billboard, tree, furniture: stand there. Everything else: other.' }, ID = { type: 'string', description: 'The id that make_asset or list_assets gave.' }, LENGTH = { type: 'number', description: 'Optional. Scales the whole thing so that its longest side on the ground has this many metres. Leave it out when the parts have their real size.' }
 const PET = { type: 'boolean', description: 'Only for dog, cow, animal and bird. true: it belongs to the player and follows them, once place_asset has put it into the world.' }, HUNTS = { type: 'boolean', description: 'Only for dog, cow, animal and bird. true: it hunts other animals, like a dinosaur or a tiger. It never hurts people or pets.' }
@@ -32,7 +33,7 @@ A vehicle or an animal from before that only stands there: call this with nothin
   { name: 'remove_asset', title: 'Take a thing away', annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, description: 'Deletes a thing or an avatar for good: out of the library, out of the game, and from all places in the world where it stands. This cannot be undone. Only when the player asks for it, or for a failed try of your own. To take it only from a place, use take_away.', inputSchema: { type: 'object', required: ['id'], properties: { id: ID }, additionalProperties: false } },
   { name: 'upload_asset', title: 'Upload a finished GLB file', annotations: make, description: `Only for an AI that can run commands on a computer and has a finished 3D file there, for example from Blender. Gives an address to which that file is sent with curl. GLB, at most ${FILE >> 20} MB and ${FILE_TRIANGLES / 1000} thousand triangles, no compression (Draco, Meshopt), everything inside the one file, pictures at most 2048 points a side. It only stands there: what shall be driven, live or be held has to come from make_asset. Without such a file use make_asset.`, inputSchema: { type: 'object', required: ['name', 'length'], properties: { name: NAME, what: WHAT_IS, length: { type: 'number', description: 'Real length in metres of its longest side on the ground. The file is scaled to it.' }, front: { type: 'string', enum: ['+z', '-z', '+x', '-x'], description: 'To which side the front of the thing looks inside the file (y is up). +z if left out, as glTF says.' } }, additionalProperties: false } },
 ]
-export const TOOLS = [...THINGS, ...PLACES, ...SHOPS, ...AVATARS]
+export const TOOLS = [...THINGS, ...PLACES, ...SHOPS, ...AVATARS, ...GAME]
 
 const ago = ms => ms < 90e3 ? 'less than two minutes' : ms < 5400e3 ? `${Math.round(ms / 60e3)} minutes` : `${Math.round(ms / 3600e3)} hours`
 /// What becomes of it now, honestly: whether a game is there to take it.
@@ -57,7 +58,7 @@ const notes = t => { const l = t.facts.notes.filter(n => n !== t.facts.why); ret
 const text = t => ({ type: 'text', text: t }), image = b => ({ type: 'image', data: Buffer.from(b).toString('base64'), mimeType: 'image/png' })
 
 /// What the tools do. `where` gives the address of this server as the AI sees it. `shared` is the library and the world (server/shared/index.mjs); without it things only go into the browser.
-export function openTools({ boxes, shop, now = Date.now, shared = null, squares = null, giving = null, may = () => true }) {
+export function openTools({ boxes, shop, now = Date.now, shared = null, squares = null, giving = null, commons = null, may = () => true }) {
   const names = l => l.slice(0, 40).map(t => `${t.short ?? t.id} (${t.name})`).join(', ')
   /// Whose things these are. A link belongs to somebody from the moment in which the game asks with it for the first time.
   const owner = (b, must) => { if (!b.owner && must) throw no(shared ? 'For this the game has to be open once: tell the player to open it in the same browser in which they copied your address. Then try again.' : 'This server cannot do that.', 409); return b.owner }
@@ -103,10 +104,10 @@ export function openTools({ boxes, shop, now = Date.now, shared = null, squares 
       const how = { name: readName(q.name), what: readWhat(q.what), length: readLength(q.length), front: q.front ?? '+z' }; if (how.length === null) throw no('"length" is missing. Say how long the real thing is in metres, for example 1.8.'); if (!['+z', '-z', '+x', '-x'].includes(how.front)) throw no('"front" must be one of +z, -z, +x, -x.')
       const to = `${where}/mcp/file/${boxes.ticket(b, how)}`; return [text(`Send the file with this command, within half an hour. The address works for one file.\n\ncurl -sS -T thing.glb "${to}"\n\nThe answer says whether it was taken, or what has to be changed in the file; then the same address can be used again. After that call look_at_asset with the id from the answer.`)]
     },
-    ...place?.DO, ...shops?.DO, ...avatars?.DO,
+    ...place?.DO, ...shops?.DO, ...avatars?.DO, ...commons && openGameTools({ commons, owner, now }),
   }
   // Without a library the tools for the world are there, and say that this server cannot do them.
-  for (const t of [...PLACES, ...SHOPS, ...AVATARS]) DO[t.name] ??= () => { throw no('This server cannot do that.', 409) }
+  for (const t of [...PLACES, ...SHOPS, ...AVATARS, ...GAME]) DO[t.name] ??= () => { throw no('This server cannot do that.', 409) }
   return {
     settle, has: name => Object.hasOwn(DO, name),
     async call(b, name, q, where) { if (q === undefined || q === null) q = {}; if (typeof q !== 'object' || Array.isArray(q)) throw no('"arguments" must be an object.'); await settle(b); return DO[name](b, q, where) },

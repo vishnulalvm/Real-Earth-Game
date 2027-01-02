@@ -1,4 +1,4 @@
-/** "Make things with your AI", inside "My assets": the link to give to an AI, and how each of them takes it. The names of their menus are from their own help pages, read on 1 January 2027. */
+/** "Make things with your AI", inside "My assets", and the same on the page "Make the game better": the link to give to an AI, and how each of them takes it. The names of their menus are from their own help pages, read on 1 January 2027. */
 import { useEffect, useRef, useState } from 'react'
 import { ai, useLink } from '../assets/link'
 import { onlyHere } from '../together/wire'
@@ -26,7 +26,8 @@ function How({ to, link, renewed }: { to: Which; link: string; renewed: boolean 
       : <>Cursor and other programs: paste the link where they ask for the <b>URL</b> of an <b>MCP server</b>.</>}</p>
 }
 
-export function ConnectAI() {
+/** `game`: on the page where the things of the game itself are made better. */
+export function ConnectAI({ game = false }: { game?: boolean }) {
   const { link, used, who, lost, full } = useLink(), [to, setTo] = useState<Which>(HERE ? 'code' : 'claude'), [sure, setSure] = useState(false), [fresh, setFresh] = useState(false), /* The program has the old link under the same name. */ [renewed, setRenewed] = useState(false)
   useEffect(() => ai.watch(), [])
   // The panel of a phone is low: what was just made or chosen moves into it by itself.
@@ -35,22 +36,22 @@ export function ConnectAI() {
   const make = () => { setRenewed(!!link); show(box.current, 'start'); const l = ai.make(); setSure(false); setFresh(false); navigator.clipboard?.writeText(l).then(() => setFresh(true), () => {}) }
   return (
     <section className="ai" aria-labelledby="ai-h" ref={box}>
-      <h3 id="ai-h">Make things with your AI</h3>
+      <h3 id="ai-h">{game ? 'Connect your AI' : 'Make things with your AI'}</h3>
       {!link ? <>
-        <p className="note">Tell Claude, ChatGPT or another AI what you want, for example a red bicycle, your shop with its tables, a billboard or new clothes. It comes here by itself.</p>
+        <p className="note">{game ? 'Claude, ChatGPT or another AI gets a link from you, once. From then on it can see and change what stands in the game.' : 'Tell Claude, ChatGPT or another AI what you want, for example a red bicycle, your shop with its tables, a billboard or new clothes. It comes here by itself.'}</p>
         <button type="button" className="main" onClick={make}>Make and copy the link</button>
       </> : <>
         <p className={`note state${used ? ' on' : ''}`} role="status"><i />{lost ? 'The server does not answer. It is tried again.' : used ? `${who ?? 'Your AI'} used it ${ago(used)}.` : 'Waiting for your AI.'}</p>
-        {full && <p className="note care">There is no room for what came. Delete something on the page "Make a place better", then open this again.</p>}
+        {full && <p className="note care">There is no room for what came. Delete something on the page "Photos and maps of your place", then open this again.</p>}
         <Copy key={`${link} ${fresh}`} text={link} label="The link for your AI" done={fresh} />
         <div className="choice" role="radiogroup" aria-label="Your AI">{(Object.keys(NAMES) as Which[]).map((w) => <label key={w}><input type="radio" name="ai" checked={to === w} onChange={() => { setTo(w); show(how.current, 'nearest') }} /><span>{NAMES[w]}</span></label>)}</div>
         <div className="hows" ref={how}>
         {!SAFE && (to === 'claude' || to === 'chatgpt') && <p className="note care">{HERE ? `${NAMES[to]} cannot reach this computer from outside. It works when the game is online with https. Until then take Claude Code on this computer.` : `${NAMES[to]} needs an address with https that everybody can reach. This page does not have one.`}</p>}
         <How to={to} link={link} renewed={renewed} />
-        <p className="note">Then say: <q>Make me a red bicycle.</q></p>
+        <p className="note">Then say: <q>{game ? 'Show me what is in the game.' : 'Make me a red bicycle.'}</q></p>
         </div>
-        <ul className="note tells">{ASKS.map((a) => <li key={a}><q>{a}</q></li>)}</ul>
-        <p className="note">While you stand on the ground, your AI is told where that is. So it knows what "here" means. On the Earth it is told nothing.</p>
+        {!game && <><ul className="note tells">{ASKS.map((a) => <li key={a}><q>{a}</q></li>)}</ul>
+        <p className="note">While you stand on the ground, your AI is told where that is. So it knows what "here" means. On the Earth it is told nothing.</p></>}
         <p className="note">Keep the link to yourself. Who has it can put things into the world in your place, and take yours away.</p>
         <button type="button" className="forget" onBlur={() => setSure(false)} onClick={() => { if (sure) make(); else setSure(true) }}>{sure ? 'Tap again: the old link ends' : 'Make a new link'}</button>
       </>}
