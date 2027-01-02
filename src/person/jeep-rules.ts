@@ -19,7 +19,7 @@ export interface Rules {
   /** The land ahead is not there yet. */
   waiting: boolean
   readonly asleep: boolean
-  /** `near`: over or under a bridge, see `level` in the physics. */
+  /** `near`: over or under a bridge, see `level` in the physics. False: no land there yet, or no room among the houses. */
   put: (x: number, z: number, heading: number, near?: number) => boolean
   /** Back on its wheels, where it is. */
   upright: () => void
@@ -61,7 +61,8 @@ export function createRules(ground: Ground, physics: Physics): Rules {
   /** The height of what carries wheels there: not physics.under, for that would find the jeep itself. */
   const top = (x: number, z: number, y: number) => { const hit = world.castRay(new R.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), 30, true, undefined, solid); return hit && hit.timeOfImpact > 0 ? y - hit.timeOfImpact : ground.height(x, z) }
   const box = new R.Cuboid(0.85, 0.4, 1.95)
-  const good = (x: number, z: number, heading: number, near?: number) => { const s = Math.sin(heading), c = -Math.cos(heading), y = physics.level(x, z, near); return y !== null && !world.intersectionWithShape({ x, y: y + 1.1, z }, { x: 0, y: Math.sin(-heading / 2), z: 0, w: Math.cos(heading / 2) }, box, undefined, touches(0xffff, TOUCH.STOP)) && [-1.5, 0, 1.5].every((d) => ground.height(x + s * d, z + c * d) !== null && !physics.inHouse(x + s * d, z + c * d, 1)) }
+  /** Is there room for it? `space`: so many metres to the houses beside. With 0 it may stand close to a wall, but not in it. */
+  const good = (x: number, z: number, heading: number, near?: number, space = 1) => { const s = Math.sin(heading), c = -Math.cos(heading), y = physics.level(x, z, near); return y !== null && !world.intersectionWithShape({ x, y: y + 1.1, z }, { x: 0, y: Math.sin(-heading / 2), z: 0, w: Math.cos(heading / 2) }, box, undefined, touches(0xffff, space ? TOUCH.STOP : TOUCH.STOP | TOUCH.WALL)) && [-1.5, 0, 1.5].every((d) => ground.height(x + s * d, z + c * d) !== null && !physics.inHouse(x + s * d, z + c * d, space)) }
   /** On what does a wheel stand? */
   function floorOf(i: number, x: number, y: number, z: number): Floor {
     const is = (car.wheelGroundObject(i)?.collisionGroups() ?? 0) >>> 16
@@ -85,8 +86,8 @@ export function createRules(ground: Ground, physics: Physics): Rules {
     fwd.set(s * 2 * SIZE.axle, front - back, c * 2 * SIZE.axle).normalize(); right.set(-c * 2 * SIZE.track, r - l, s * 2 * SIZE.track); up.crossVectors(right, fwd).normalize(); right.crossVectors(fwd, up)
     set(x, (front + back) / 2 + lift, z, new Quaternion().setFromRotationMatrix(basis.makeBasis(right, up, v.copy(fwd).negate())))
   }
-  /** The nearest place where the jeep has room. */
-  const room = (x: number, z: number, heading: number, near?: number) => { for (let i = 0; i < 500; i++) { const a = i * 2.39996, d = 0.8 * Math.sqrt(i), q = { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d }; if (good(q.x, q.z, heading, near)) return q } return { x, z } }
+  /** The nearest place where the jeep has room. In narrow lanes close to a wall is good enough. Null: everything here is full of houses. */
+  const room = (x: number, z: number, heading: number, near?: number) => { for (const space of [1, 0]) for (let i = 0; i < 500; i++) { const a = i * 2.39996, d = 0.8 * Math.sqrt(i), q = { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d }; if (good(q.x, q.z, heading, near, space)) return q } return null }
 
   /** So fast may it go, that it stands before the land ends. */
   function lookAhead(): void {
@@ -101,11 +102,11 @@ export function createRules(ground: Ground, physics: Physics): Rules {
     get asleep() { return asleep },
     put(x, z, heading, near) {
       physics.around([{ x, z }], true); const h = ground.height(x, z); if (h === null) return false
-      const p = good(x, z, heading, near) ? { x, z } : room(x, z, heading, near), y = physics.level(p.x, p.z, near)!
+      const p = room(x, z, heading, near); if (!p) return false; const y = physics.level(p.x, p.z, near)!
       lay(p.x, p.z, heading, y + 1.2, 0.02); out = true; return true
     },
     upright() {
-      if (!out) return; const heading = rules.heading(), p = good(rules.at.x, rules.at.z, heading, rules.at.y) ? rules.at : room(rules.at.x, rules.at.z, heading, rules.at.y), land = ground.height(p.x, p.z); if (land === null) return
+      if (!out) return; const heading = rules.heading(), p = room(rules.at.x, rules.at.z, heading, rules.at.y) ?? rules.at, land = ground.height(p.x, p.z); if (land === null) return
       lay(p.x, p.z, heading, Math.max(rules.at.y + 0.9, land + 0.9), 0.35)
     },
     tick(want, wet) {

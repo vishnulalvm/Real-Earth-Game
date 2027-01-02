@@ -7,17 +7,18 @@ import type { Piece } from '../src/world/parts'
 import { makeLook } from '../src/world/look'
 import { createJeep } from '../src/person/jeep'
 import { createPhysics, STEP } from '../src/person/physics'
+import { buildHouses } from '../src/built/houses.build'
 import { follow, gas, landOf, none, run, start, up, type Land } from './jeep.help'
 
 /** Land from a formula, `across` squares wide and one high, with a road of so many points: x, z in metres. */
-function pretend(height: (x: number, z: number) => number, line: [number, number][], { across = 3, surface = SURFACE.tar as number, width = 6, house = null as [number, number, number, number] | null, cover = -1 } = {}): Land {
+function pretend(height: (x: number, z: number) => number, line: [number, number][], { across = 3, surface = SURFACE.tar as number, width = 6, house = null as [number, number, number, number] | null, /** Its outline runs the wrong way round. */ back = false, roof = 0, cover = -1 } = {}): Land {
   const frame = frameAt({ lat: 10.77, lon: 76.74 }), side = frame.side, n = 257, cell = side / (n - 1)
   const pieces = Array.from({ length: across * 2 }, (_, k): Piece => {
     const tile: Tile = { x: frame.zero.x + (k % across), y: frame.zero.y + Math.floor(k / across) }, at = cornerOf(frame, tile), h = new Float32Array((n + 2) ** 2)
     for (let j = 0; j < n + 2; j++) for (let i = 0; i < n + 2; i++) h[j * (n + 2) + i] = height(at.x + (i - 1) * cell, at.z + (j - 1) * cell)
     const inside = line.filter(([x, z], i) => [line[i - 1], [x, z], line[i + 1]].some((p) => p && p[0] >= at.x - 1 && p[0] <= at.x + side + 1 && p[1] >= at.z && p[1] < at.z + side))
     const roads: Road[] = inside.length > 1 ? [{ kind: 3, surface, bridge: false, width, name: 'Pretend Road', points: Float32Array.from(inside.flatMap(([x, z]) => [(x - at.x) / side, height(x, z), (z - at.z) / side])) }] : []
-    return { tile, version: 1, ...at, pack: { side, n, heights: () => h, roads: () => roads, houses: () => (house && house[0] >= at.x && house[0] < at.x + side && house[1] >= at.z && house[1] < at.z + side ? [{ kind: 0, floors: 1, roof: 0, colour: 0, floor: height(house[0], house[1]), height: 4, seed: 1, rings: [Float32Array.from([[0, 0], [1, 0], [1, 1], [0, 1]].flatMap(([a, b]) => [(house[0] + a * house[2] - at.x) / side, (house[1] + b * house[3] - at.z) / side]))] }] : []), waters: () => [], cover: () => (cover < 0 ? null : { n: 1, cells: Uint8Array.of(cover) }) } as unknown as Pack }
+    return { tile, version: 1, ...at, pack: { side, n, heights: () => h, roads: () => roads, houses: () => (house && house[0] >= at.x && house[0] < at.x + side && house[1] >= at.z && house[1] < at.z + side ? [{ kind: 0, floors: 1, roof, colour: 0, floor: height(house[0], house[1]), height: 4, seed: 1, rings: [Float32Array.from((back ? [[0, 1], [1, 1], [1, 0], [0, 0]] : [[0, 0], [1, 0], [1, 1], [0, 1]]).flatMap(([a, b]) => [(house[0] + a * house[2] - at.x) / side, (house[1] + b * house[3] - at.z) / side]))] }] : []), waters: () => [], cover: () => (cover < 0 ? null : { n: 1, cells: Uint8Array.of(cover) }) } as unknown as Pack }
   })
   return landOf(pieces, frame)
 }
@@ -66,6 +67,33 @@ test('a rice field holds it, and from its roof it comes back on its wheels', asy
   const { physics, jeep } = await start(pretend(() => 50, straight(40, 1190), { cover: COVER.rice }), 300, 700, 0); run(physics, jeep, gas, 8); console.log('rice field', (jeep.speed * 3.6).toFixed(1), 'km/h'); expect(jeep.speed).toBeGreaterThan(1); expect(jeep.speed * 3.6).toBeLessThan(12)
   physics.world.forEachRigidBody((b) => { b.setRotation({ x: 0, y: 0, z: 1, w: 0 }, true); b.setTranslation({ x: 300, y: 52.2, z: 640 }, true) }); run(physics, jeep, none, 5); expect(up(jeep)).toBeLessThan(0.5); const y = jeep.at.y
   jeep.upright(); run(physics, jeep, none, 3); console.log('upside down at', y.toFixed(2), 'then', jeep.at.y.toFixed(2), 'up', up(jeep).toFixed(3)); expect(up(jeep)).toBeGreaterThan(0.99); expect(Math.abs(jeep.at.y - 50)).toBeLessThan(0.05)
+})
+
+test('no house lets it in, from no side and at no speed, and one that came over it lets it out again', async () => {
+  const line = straight(40, 1190), square: [number, number, number, number] = [500, 585, 30, 30]; let fast = 0
+  for (const back of [false, true]) for (const far of [8, 40, 200]) for (const turn of [0, 0.5, 1, 1.4]) {
+    const { physics, jeep } = await start(pretend(() => 50, line, { width: 400, house: square, back }), 500 - Math.cos(turn) * far, 600 - Math.sin(turn) * far * 0.95, Math.PI / 2 + turn); let inn = false
+    run(physics, jeep, gas, 14, () => { fast = Math.max(fast, jeep.speed); inn ||= physics.inHouse(jeep.at.x, jeep.at.z) }); expect(inn, `from ${far} m, turned by ${turn}, outline ${back}`).toBe(false); physics.dispose()
+  }
+  for (const back of [false, true]) {
+    const { physics, jeep } = await start(pretend(() => 50, line, { width: 400, house: square, back }), 480, 600, Math.PI / 2); physics.world.forEachRigidBody((b) => b.setTranslation({ x: 515, y: 50, z: 600 }, true)); run(physics, jeep, none, 0.5); expect(physics.inHouse(jeep.at.x, jeep.at.z)).toBe(true)
+    run(physics, jeep, gas, 8); expect(physics.inHouse(jeep.at.x, jeep.at.z)).toBe(false); physics.dispose()
+  }
+  console.log('fastest against a wall', (fast * 3.6).toFixed(0), 'km/h')
+})
+
+test('the walls of a hall are there before one reaches them, and nobody gets the jeep inside of it', async () => {
+  // Its middle is in a block that begins 110 m behind its wall.
+  const hall: [number, number, number, number] = [340, 400, 400, 400], { physics, jeep } = await start(pretend(() => 50, straight(40, 1190), { width: 400, house: hall }), 200, 600, Math.PI / 2); let far = -1e9
+  run(physics, jeep, gas, 15, () => { far = Math.max(far, jeep.at.x) }); console.log('stands', (340 - far).toFixed(1), 'm before the wall'); expect(far).toBeLessThan(340); expect(far).toBeGreaterThan(336)
+  expect(jeep.put(540, 600, 0)).toBe(false); expect(jeep.put(345, 600, 0)).toBe(true); expect(physics.inHouse(jeep.at.x, jeep.at.z)).toBe(false); physics.dispose()
+})
+
+test('down a hill it does not roll in over the wall of a house that stands deep in the slope', async () => {
+  for (const roof of [0, 1]) {
+    const land = pretend((x) => 50 + x * 0.27, straight(40, 1190), { width: 400, house: [500, 590, 14, 20], roof }), solids = new Map(land.pieces().map((p) => [p, [buildHouses(p.pack, land.frame.side).data.solids]])); Object.assign(land, { solids: (p: Piece) => solids.get(p) })
+    const { physics, jeep } = await start(land, 540, 600, -Math.PI / 2); let near = 1e9; run(physics, jeep, gas, 10, () => { near = Math.min(near, jeep.at.x) }); console.log('roof', roof, 'stands', (near - 514).toFixed(1), 'm above the house'); expect(near).toBeGreaterThan(514); expect(near).toBeLessThan(518); physics.dispose()
+  }
 })
 
 test('the whole jeep: getting in, keys, camera, horn, lamps, and out again where there is room', async () => {

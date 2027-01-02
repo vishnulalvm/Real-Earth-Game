@@ -64,15 +64,15 @@ export interface Physics {
   dispose: () => void
 }
 
-interface Index { roads: { road: Road; from: number }[][]; houses: House[][]; waters: { water: Water; box: number[]; level: boolean }[] }
+interface Index { roads: { road: Road; from: number }[][]; houses: House[][]; /** How far the houses of a block reach out of it, in shares of the square. */ reach: number[]; waters: { water: Water; box: number[]; level: boolean }[] }
 const indexes = new WeakMap<Pack, Index>()
 /** Sorts what a square holds into its blocks, once. */
 function indexOf(pack: Pack): Index {
   const known = indexes.get(pack); if (known) return known
   const lists = <T>() => Array.from({ length: BLOCKS * BLOCKS }, (): T[] => []), cell = (u: number) => Math.min(Math.max(Math.floor(u * BLOCKS), 0), BLOCKS - 1)
-  const index: Index = { roads: lists(), houses: lists(), waters: [] }
+  const index: Index = { roads: lists(), houses: lists(), reach: Array.from({ length: BLOCKS * BLOCKS }, () => 0), waters: [] }
   for (const road of pack.roads()) { const p = road.points; for (let i = 0; i + 5 < p.length; i += 3) index.roads[cell((p[i + 2] + p[i + 5]) / 2) * BLOCKS + cell((p[i] + p[i + 3]) / 2)].push({ road, from: i }) }
-  for (const h of pack.houses()) { const r = h.rings[0]; if (!r || r.length < 6) continue; let x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; z += r[i + 1] } index.houses[cell((z * 2) / r.length) * BLOCKS + cell((x * 2) / r.length)].push(h) }
+  for (const h of pack.houses()) { const r = h.rings[0]; if (!r || r.length < 6) continue; let x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; z += r[i + 1] } const i = cell((x * 2) / r.length), j = cell((z * 2) / r.length), k = j * BLOCKS + i; index.houses[k].push(h); for (const o of h.rings) for (let q = 0; q < o.length; q += 2) index.reach[k] = Math.max(index.reach[k], i / BLOCKS - o[q], o[q] - (i + 1) / BLOCKS, j / BLOCKS - o[q + 1], o[q + 1] - (j + 1) / BLOCKS) }
   for (const water of pack.waters()) {
     const r = water.rings[0]; if (!r?.length) continue
     const box = [1e9, 1e9, -1e9, -1e9]; let lo = 1e9, hi = -1e9
@@ -126,13 +126,20 @@ function strips(parts: { road: Road; from: number }[], side: number): { points: 
   return { points, index }
 }
 
-/** Upright walls and a lid. They start a little below the floor, so that nobody slips under them. */
-function walls(house: House, side: number): { points: Float32Array; index: Uint32Array } {
-  const flat = house.rings.filter((r) => r.length >= 6).map((r) => { const l: Vector2[] = []; for (let i = 0; i < r.length; i += 2) l.push(new Vector2(r[i] * side, r[i + 1] * side)); return l })
+/**
+ * Upright walls and a lid. They start a little below the floor, so that nobody slips under them.
+ * With FIX_INTERNAL_EDGES a wall only holds what comes from its front, so all of them look out of the house: nothing drives in, and a jeep that is inside all the same, for the house came after it, drives out again.
+ */
+export function walls(house: House, side: number): { points: Float32Array; index: Uint32Array } {
+  const rings = house.rings.filter((r) => r.length >= 6), flat = rings.map((r) => {
+    const l: Vector2[] = []; for (let i = 0; i < r.length; i += 2) l.push(new Vector2(r[i] * side, r[i + 1] * side))
+    // The outside clockwise on the map, a yard the other way. Not every package has it so, nor the outside first: a yard is what lies in another ring.
+    const yard = rings.filter((o) => o !== r && inside([o], 2, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2)).length % 2 === 1; return ShapeUtils.area(l) > 0 === yard ? l.reverse() : l
+  }).sort((a, b) => Math.abs(ShapeUtils.area(b)) - Math.abs(ShapeUtils.area(a)))
   const all = flat.flat(), n = all.length, points = new Float32Array(n * 6), index: number[] = []
   all.forEach((p, i) => { points.set([p.x, house.floor - 0.8, p.y], i * 3); points.set([p.x, house.floor + house.height, p.y], (n + i) * 3) })
   let from = 0
-  for (const ring of flat) { for (let i = 0; i < ring.length; i++) { const a = from + i, b = from + ((i + 1) % ring.length); index.push(a, b, n + a, n + a, b, n + b) } from += ring.length }
+  for (const ring of flat) { for (let i = 0; i < ring.length; i++) { const a = from + i, b = from + ((i + 1) % ring.length); index.push(a, n + a, b, n + a, n + b, b) } from += ring.length }
   for (const [a, b, c] of ShapeUtils.triangulateShape(flat[0], flat.slice(1))) index.push(n + a, n + c, n + b)
   return { points, index: new Uint32Array(index) }
 }
@@ -186,16 +193,19 @@ export async function createPhysics(ground: Ground): Promise<Physics> {
   /** Metres from the nearest of the places to a block. */
   const away = (b: { piece: Piece; i: number; j: number }) => { const w = side() / BLOCKS, x = b.piece.x + b.i * w, z = b.piece.z + b.j * w; let d = Infinity; for (const p of seen) d = Math.min(d, Math.hypot(Math.max(x - p.x, 0, p.x - x - w), Math.max(z - p.z, 0, p.z - z - w))); return d }
 
+  /** Metres by which the walls of a block can be nearer than the block itself: a large hall reaches far out of it. */
+  const reach = (b: { piece: Piece; i: number; j: number }) => indexOf(b.piece.pack).reach[b.j * BLOCKS + b.i] * side()
+
   function scan(): void {
     const near = SETTINGS.walk.physics, pieces = ground.pieces()
     for (const [key, b] of blocks) {
-      const d = pieces.includes(b.piece) ? away(b) : Infinity
-      if (d > near * 1.25) { drop(b.ground); drop(b.walls); blocks.delete(key) } else if (d > WALLS * 1.6 && b.left) { drop(b.walls); b.left = null }
+      const d = pieces.includes(b.piece) ? away(b) : Infinity, wall = d - reach(b)
+      if (d > near * 1.25 && wall > WALLS * 1.6) { drop(b.ground); drop(b.walls); blocks.delete(key) } else if (wall > WALLS * 1.6 && b.left) { drop(b.walls); b.left = null }
     }
     for (const piece of pieces) for (let j = 0; j < BLOCKS; j++) for (let i = 0; i < BLOCKS; i++) {
-      const key = `${piece.tile.x}/${piece.tile.y}/${i}/${j}`, d = away({ piece, i, j }); if (d > near) continue
+      const key = `${piece.tile.x}/${piece.tile.y}/${i}/${j}`, d = away({ piece, i, j }), wall = d - reach({ piece, i, j }); if (d > near && wall > WALLS) continue
       let b = blocks.get(key); if (!b) { b = { piece, i, j, ground: [], walls: [], left: null, bare: true, rough: true }; blocks.set(key, b); lay(b) } else if (b.rough && ground.roads?.(piece)) { drop(b.ground); lay(b) }
-      if (d < WALLS && !b.left) { b.left = [...indexOf(piece.pack).houses[j * BLOCKS + i]]; b.bare = true }
+      if (wall < WALLS && !b.left) { b.left = [...indexOf(piece.pack).houses[j * BLOCKS + i]]; b.bare = true }
       if (b.left && b.bare) { const made = ground.solids?.(piece); if (made) { b.bare = false; for (const s of made) b.left.push(...barsOf(s, side())[j * BLOCKS + i]) } }
     }
   }
@@ -279,7 +289,7 @@ export async function createPhysics(ground: Ground): Promise<Physics> {
       const s = side(), w = s / BLOCKS
       for (const b of blocks.values()) {
         // The middle of a house is in the block, its walls can reach out of it.
-        const bx = b.piece.x + b.i * w, bz = b.piece.z + b.j * w; if (x < bx - 60 || z < bz - 60 || x > bx + w + 60 || z > bz + w + 60) continue
+        const bx = b.piece.x + b.i * w, bz = b.piece.z + b.j * w, r = reach(b) + space; if (x < bx - r || z < bz - r || x > bx + w + r || z > bz + w + r) continue
         const u = (x - b.piece.x) / s, v = (z - b.piece.z) / s
         for (const h of indexOf(b.piece.pack).houses[b.j * BLOCKS + b.i]) if (inside(h.rings, 2, u, v) || (space && h.rings.some((r) => nearest(r, 2, u, v, true).d2 * s * s < space * space))) return true
       }

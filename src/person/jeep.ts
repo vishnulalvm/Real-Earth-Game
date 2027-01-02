@@ -36,7 +36,7 @@ export interface Jeep {
   readonly tipped: boolean
   /** Touch controls write into this. It is added to the keys. */
   readonly input: Drive
-  /** Puts it there, or right beside, where it has room, and blinks once. False: no land there yet. */
+  /** Puts it there, or right beside, where it has room, and blinks once. False: no land there yet, or no room among the houses. */
   park: (x: number, z: number, heading: number, near?: number) => boolean
   /** Driving on. The camera flies to it from where it is. False: it is not here. */
   take: () => boolean

@@ -3,6 +3,7 @@ import { heightIn, HOUSE, ROOF, type House, type Pack } from '../data/pack'
 import { apart, rest, type Body } from './party'
 import { onPorch, POST, porchOf, postsOf, solidPorch, STAIR, stepsOf, type Porch } from './porch'
 import { isTower, REGIONS, regionOf } from './regions'
+import { SOLID, solid } from './solid'
 import { chance, EMPTY, flat, hips, inside, moved, room, Sheet, Streets, tidy, transfer, turn, type Part, type Ring } from './shape'
 
 /** What a face is made of, as the shader knows it. */
@@ -12,6 +13,8 @@ export const WIDE = 10, THIN = 8
 export const STEP = { bay: 256, metre: 100, wide: 0.08, high: 0.05 } as const
 export interface HouseData { parts: (Part | null)[]; region: number; count: number; porches: Porch[]; /** What of the porches is solid, for the physics: see solid.ts. */ solids: Float32Array }
 
+/** A wall that stands out of the ground less than this does not hold a jeep: its bumper is higher. */
+const CLIMB = 1.2
 interface Own extends Body, Plan { h: House; rings: Ring[]; x: number; z: number; base: number; mark: number; colour: number }
 /** What is decided before anything is drawn: where the front is, how high the house stands, and its roof. */
 interface Plan { road: ReturnType<Streets['nearest']>; front: number; foot: number; over: number; bones: ReturnType<typeof hips>; rim: number; steep: number; size: number; mansard: boolean; sloped: boolean; tower: boolean }
@@ -37,9 +40,14 @@ export function buildHouses(pack: Pack, side: number): { data: HouseData; transf
     for (const o of list) house(s, o)
     parts[k] = s.done()
   })
-  const hard: number[] = []; for (const p of porches) solidPorch(p, hard); const solids = Float32Array.from(hard)
+  const hard: number[] = []; for (const p of porches) solidPorch(p, hard); for (const o of town) if (!o.gone) uphill(o, hard); const solids = Float32Array.from(hard)
   return { data: { parts, region, count, porches, solids }, transfer: solids.length ? [...transfer(parts), solids.buffer as ArrayBuffer] : transfer(parts) }
 
+  /** In a steep hill the ground behind a house is as high as its walls: there the roof, as high as it is drawn, stops what drives, or a jeep would roll in over the wall. */
+  function uphill({ h, rings: [out], peak }: Own, to: number[]): void {
+    const lid = h.floor + h.height; if (peak - lid < 0.1) return
+    for (let i = 0, n = out.length; i < n; i += 2) { const j = (i + 2) % n, x0 = out[i], z0 = out[i + 1], x1 = out[j], z1 = out[j + 1]; if ([0, 0.25, 0.5, 0.75, 1].some((t) => high(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t) > lid - CLIMB)) solid(to, SOLID.stop, [x0, lid, z0], [x1, lid, z1], 0.1, peak - lid) }
+  }
   function plan(h: House, rings: Ring[], x: number, z: number): Plan & Omit<Body, 'rings'> {
     // The house is let into the hill, and its door is where the road is.
     const [out] = rings, n = out.length, size = turn(out) / 2, seed = h.seed, road = streets!.nearest(x, z, 60); let front = 0, best = -1e9
