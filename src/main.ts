@@ -12,6 +12,7 @@ import { createEarth, type Earth } from './earth/earth'
 import { placeFrom, type Place } from './world/geo'
 import { SETTINGS } from './settings'
 import { openSaves } from './saving/saving'
+import { add, NONE, type Deed } from './saving/trophies'
 import { welcome } from './assets/arrive'
 import { ai } from './assets/link'
 import { openAssets } from './assets/shelf'
@@ -58,6 +59,11 @@ function start(): void {
   for (const e of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(e, () => sound.wake(), { passive: true })
   document.querySelector('#ui')!.addEventListener('click', (e) => { if ((e.target as Element).closest('button')) sound.click() })
   const showKept = async () => { const kept = await saves.places(); ui.set({ kept }) }
+  /** What was hunted counts at once, and is written down a moment later: many shots, one time writing. */
+  const deeds: Deed[] = []; let writes = 0
+  const keepHunt = async () => { writes = 0; const now = deeds.splice(0), all = await saves.hunt(now); if (all) ui.set({ hunt: deeds.reduce(add, all) }); else if (now.length) say(saves.trouble(), { stays: 6 }) }
+  const tally = (d: Deed) => { deeds.push(d); const hunt = add(ui.get().hunt, d); ui.set({ hunt }); writes ||= window.setTimeout(() => void keepHunt(), 400); return hunt }
+  addEventListener('pagehide', () => { if (writes) { clearTimeout(writes); void keepHunt() } }); void keepHunt()
   /** The visitor's own things: in the menu, and in the world. */
   const own = openAssets(), showOwn = async () => { const list = await keeping.show(); visit?.assets(list); return list }
   whenShown(showOwn); own.onChange(() => void showOwn()); keeping.start({ shelf: own, visit: () => visit, go: (p) => void go(p) }); welcome(own, showOwn, () => (visit && ui.get().mode === 'ground' ? { ...visit.here(), heading: visit.heading() } : null))
@@ -94,7 +100,7 @@ function start(): void {
     if (mine !== going || !earth) return
     ui.set({ mode: 'flying', making: null }); from = p
     // The land is asked for at once, so that most of the waiting happens during the flight.
-    let wore = ''; const loading = Promise.all([import('./visit/visit'), prepare()]).then(([m]) => (mine === going ? m.openVisit({ renderer, dom: canvas, place: p, sound, parked: (id, at) => void own.place(id, at), file: things.file, moved: (spot, at) => void things.put({ spot }, at).then(() => keeping.changed()).catch(() => {}), together, dressed }) : null)).then((v) => { wore = ui.get().look; if (v) void dressed(wore).then((d) => { if (d) v.wear(d) }); return v })
+    let wore = ''; const loading = Promise.all([import('./visit/visit'), prepare()]).then(([m]) => (mine === going ? m.openVisit({ renderer, dom: canvas, place: p, sound, parked: (id, at) => void own.place(id, at), file: things.file, moved: (spot, at) => void things.put({ spot }, at).then(() => keeping.changed()).catch(() => {}), together, dressed, tally }) : null)).then((v) => { wore = ui.get().look; if (v) void dressed(wore).then((d) => { if (d) v.wear(d) }); return v })
     loading.catch(() => {})
     // By night one falls through dark clouds.
     const light = byDay() ? 1 : Math.min(1, Math.max(0, (sunHigh(p, Date.now()) + 0.2) / 0.3)); veil.style.background = `rgb(${[24 + 196 * light, 32 + 199 * light, 45 + 193 * light].map(Math.round).join(' ')})`
@@ -133,7 +139,7 @@ function start(): void {
   act.asset = (id) => void keeping.put(id)
   act.keep = () => { if (!visit) return; const name = ui.get().name ?? 'My place'; void saves.keepPlace({ name, ...visit.here() }).then((p) => { say(p ? `${p.name} is saved in this browser.` : saves.trouble(), { stays: 4 }); void showKept() }) }
   act.forget = (id) => void saves.forgetPlace(id).then(showKept)
-  act.forgetAll = () => void saves.forgetEverything().then((ok) => { ai.end(); ui.set(FRESH); try { localStorage.clear() } catch { /* fine */ } const stays = keeping.stays(); say(!ok ? saves.trouble() : stays ? 'Everything is forgotten. What you put into the world stays there, and this browser can still take it away.' : 'Everything is forgotten.', { stays: stays ? 9 : 4 }); void showKept() })
+  act.forgetAll = () => void saves.forgetEverything().then((ok) => { ai.end(); deeds.length = 0; ui.set({ ...FRESH, hunt: NONE }); try { localStorage.clear() } catch { /* fine */ } const stays = keeping.stays(); say(!ok ? saves.trouble() : stays ? 'Everything is forgotten. What you put into the world stays there, and this browser can still take it away.' : 'Everything is forgotten.', { stays: stays ? 9 : 4 }); void showKept() })
   act.stick = (x, y, run) => visit?.stick(x, y, run)
   act.view = () => visit?.nextView()
   act.map = (c, big) => visit?.map(c, big)

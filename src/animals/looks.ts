@@ -22,4 +22,11 @@ export const LOOKS: Record<Name, Coat[]> = {
   capybara: [{ tone: '#8a5e3c' }, { tone: '#7a5236' }, { tone: '#9a6e46' }],
   reindeer: [{ tone: '#6d5c4f' }, { tone: '#7f7064' }, { tone: '#5b4a3f' }, { tone: '#b3a99b', often: 0.4 }],
   llama: [{ tone: '#ddd3c1', pattern: 'wool' }, { tone: '#7a4c30', pattern: 'wool' }, { tone: '#d6cbb8', second: '#5f3b28', pattern: 'patches', much: 0.5 }, { tone: '#4a3429', pattern: 'wool', often: 0.6 }],
+  tiger: [{ tone: '#b97834', second: '#14100e', pattern: 'tiger' }, { tone: '#c4853f', second: '#171210', pattern: 'tiger' }, { tone: '#ad6c2e', second: '#120f0d', pattern: 'tiger' }],
+  lion: [{ tone: '#b08a58' }, { tone: '#a67c4a' }, { tone: '#b99565' }],
+  lioness: [{ tone: '#b08c5c' }, { tone: '#a88252' }, { tone: '#bb9a6b' }],
+  leopard: [{ tone: '#bd8b4a', second: '#1a1411', pattern: 'roses' }, { tone: '#c49656', second: '#1a1411', pattern: 'roses' }, { tone: '#1b1817', second: '#0f0d0c', pattern: 'roses', often: 0.12 }],
+  bear: [{ tone: '#4a3323' }, { tone: '#2b211c' }, { tone: '#6b4a30' }, { tone: '#1f1a18', often: 0.8 }],
+  wolf: [{ tone: '#74685a' }, { tone: '#655d55' }, { tone: '#7f6e58' }],
+  boar: [{ tone: '#4a3d33' }, { tone: '#3a312b' }, { tone: '#5a4838' }, { tone: '#4a3d33', horns: false }],
 }

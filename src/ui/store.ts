@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react'
 import type { Place } from '../world/geo'
 import type { KeptPlace } from '../saving/saving'
 import type { State as Line } from '../together/talk'
+import { NONE, type Trophies } from '../saving/trophies'
+import type { Part } from '../animals/hunt'
 import type { Reading } from '../assets/world'
 import { isCode } from '../person/avatar'
 import type { Gesture } from '../person/gestures'
@@ -10,7 +12,7 @@ import { HANDHELD } from '../visit/device'
 import type { Gyro } from '../visit/gyro'
 
 export type Mode = 'earth' | 'flying' | 'making' | 'ground'
-export type Panel = 'menu' | 'places' | 'settings' | 'credits' | 'weather' | 'assets' | 'friends' | 'avatar' | 'shops' | null
+export type Panel = 'menu' | 'places' | 'settings' | 'credits' | 'weather' | 'assets' | 'friends' | 'avatar' | 'shops' | 'profile' | null
 /** From where one looks: behind the person or jeep, through the eyes, or from high above. */
 export type ViewShown = 'behind' | 'eyes' | 'above'
 /** One of the visitor's own things. `placed`: it stands somewhere in the world. */
@@ -65,6 +67,18 @@ export interface State {
   gun: boolean
   /** The name of the gun that is in the bag, and so many times larger it is through the scope: 0 without it. */
   bag: string | null; scope: number
+  /** What the last shot hit, and how much of its life is left, 0..1. It is seen for a moment. */
+  mark: { part: Part; name: string; left: number } | null
+  /** The slow motion after a very good shot runs: what it says below. */
+  film: { title: string; line: string } | null
+  /** So healthy the visitor is, 1..99. null: nothing is missing. And how often something has bitten: the edge of the picture gets red with each one. */
+  life: number | null; bites: number
+  /** An animal was stronger: it is dark, until one wakes up at the road. */
+  faint: boolean
+  /** Wild animals attack: a setting. */
+  attacks: boolean
+  /** Everything that was hunted in this browser. */
+  hunt: Trophies
   /** What one drives, or stands beside, can fly. And how many metres it is over the ground, null when one does not fly it. */
   fly: boolean; high: number | null
   view: ViewShown
@@ -102,11 +116,11 @@ const LANGUAGE = navigator.language || 'en-IN'
 const calmSystem = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let state: State = {
-  mode: 'earth', panel: null, hint: null, making: null, view: 'behind', assets: [], reading: null, look: isCode(kept.look) ? kept.look : 'r-plain', others: kept.others !== false, who: null, finding: false, no: 0, name: null, bigMap: false, weather: null, credits: [],
+  mode: 'earth', panel: null, hint: null, making: null, view: 'behind', assets: [], reading: null, look: isCode(kept.look) ? kept.look : 'r-plain', others: kept.others !== false, attacks: kept.attacks !== false, hunt: NONE, mark: null, film: null, life: null, bites: 0, faint: false, who: null, finding: false, no: 0, name: null, bigMap: false, weather: null, credits: [],
   quality: (['auto', 'low', 'medium', 'high'] as const).find((q) => q === kept.quality) ?? 'auto', calm: typeof kept.calm === 'boolean' ? kept.calm : calmSystem, /* Not the older name "day": the button for one place had written that too. */ day: kept.always === true, dayHere: false, sharp: kept.sharp === true, mapbox: null, sound: typeof kept.sound === 'number' ? Math.min(1, Math.max(0, kept.sound)) : 0.6, tilts: typeof kept.tilts === 'boolean' ? kept.tilts : HANDHELD && !calmSystem, gyro: 'off', kmh: null, beside: false, offer: null, guest: null, bike: false, horn: false, lamps: false, tipped: false, lies: false, gun: false, bag: null, scope: 0, fly: false, high: null, take: false, upright: false, kept: [], room: null, home: false, asking: null, mic: 'off', heard: null, speaks: typeof kept.speaks === 'string' ? kept.speaks.slice(0, 20) : LANGUAGE, called: typeof kept.called === 'string' ? kept.called.slice(0, 20) : '', sees: typeof kept.sees === 'number' ? Math.min(1, Math.max(0, kept.sees)) : 0.7,
 }
 /** How the settings are for somebody who comes for the first time. */
-export const FRESH = { quality: 'auto', calm: calmSystem, sees: 0.7, day: false, dayHere: false, sharp: false, sound: 0.6, tilts: HANDHELD && !calmSystem, called: '', speaks: LANGUAGE, look: 'r-plain', others: true } as const
+export const FRESH = { quality: 'auto', calm: calmSystem, sees: 0.7, day: false, dayHere: false, sharp: false, sound: 0.6, tilts: HANDHELD && !calmSystem, called: '', speaks: LANGUAGE, look: 'r-plain', others: true, attacks: true } as const
 /** Is the place shown by day, whatever its clock says? */
 export const byDay = (s: State = state): boolean => s.day || s.dayHere
 const listeners = new Set<() => void>()
@@ -115,7 +129,7 @@ export const ui = {
   set(change: Partial<State>): void {
     if (Object.entries(change).every(([k, v]) => state[k as keyof State] === v)) return
     state = { ...state, ...change }
-    if ('quality' in change || 'calm' in change || 'sees' in change || 'day' in change || 'sharp' in change || 'sound' in change || 'tilts' in change || 'called' in change || 'speaks' in change || 'look' in change || 'others' in change) try { localStorage.setItem('settings', JSON.stringify({ quality: state.quality, calm: state.calm, sees: state.sees, always: state.day, sharp: state.sharp, sound: state.sound, tilts: state.tilts, called: state.called, speaks: state.speaks, look: state.look, others: state.others })) } catch { /* a private window keeps nothing */ }
+    if ('quality' in change || 'calm' in change || 'sees' in change || 'day' in change || 'sharp' in change || 'sound' in change || 'tilts' in change || 'called' in change || 'speaks' in change || 'look' in change || 'others' in change || 'attacks' in change) try { localStorage.setItem('settings', JSON.stringify({ quality: state.quality, calm: state.calm, sees: state.sees, always: state.day, sharp: state.sharp, sound: state.sound, tilts: state.tilts, called: state.called, speaks: state.speaks, look: state.look, others: state.others, attacks: state.attacks })) } catch { /* a private window keeps nothing */ }
     for (const l of listeners) l()
   },
   on: (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } },

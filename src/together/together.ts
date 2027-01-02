@@ -45,7 +45,7 @@ export interface Together {
   /** The living things that this page moves, in every frame if you like: it is asked for them 4 times a second, and only when somebody is near. Those of the visitor go first, and what stands still is said once a second. */
   beasts: (rows: Row[] | (() => Row[])) => void
   /** A shot (with both places), or a bite (with the key alone). */
-  hit: (key: string | null, from: Hit['from'], to: Hit['to']) => void
+  hit: (key: string | null, from: Hit['from'], to: Hit['to'], hurt?: Hit['hurt']) => void
   /** Who wants to hear of living things and shots. Gives back how to stop that. */
   listen: (h: Heard) => () => void
   /** One leaves the ground: nothing is sent any more. */
@@ -104,7 +104,7 @@ export function createTogether({ url, on, clock = () => performance.now(), begin
       for (const r of most) { const row = writeRow(r), text = JSON.stringify(row), old = told.get(r.key); if (old && old.row === text && now - old.at < STILL - 4) continue; told.set(r.key, { row: text, at: now }); out.push(row) }
       if (told.size > 60) for (const [key, t] of told) if (now - t.at > 3 * STILL) told.delete(key); if (out.length) line.beasts(out)
     },
-    hit(key, from, to) { if (state === 'in' && all.size) line?.hit({ key, from, to }) },
+    hit(key, from, to, hurt) { if (state === 'in' && all.size) line?.hit({ key, from, to, ...(hurt && { hurt }) }) },
     listen(h) { ears.add(h); return () => { ears.delete(h) } },
     here(w, now) {
       if (!line) return; const quiet = same(before, w); if (state !== 'in') { before = w; return } if (now - sent < (quiet ? STILL : EACH) - 4) return

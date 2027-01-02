@@ -3,6 +3,7 @@
  * Everything that one sees of a shot is made once: a flash, a thin quick line of light and a small puff. No lamp: a new one would make three.js prepare every material of the land again.
  */
 import { AdditiveBlending, CylinderGeometry, DataTexture, Group, LinearFilter, Mesh, MeshBasicMaterial, Quaternion, Sprite, SpriteMaterial, Vector3, type Camera, type Object3D, type Scene } from 'three'
+import type { Part } from '../animals/hunt'
 import type { GunLife } from '../assets/life'
 import { HANDHELD } from '../visit/device'
 import type { Ground } from '../world/parts'
@@ -11,10 +12,10 @@ import type { Physics } from './physics'
 
 type Point = { x: number; y: number; z: number }
 export interface Gun { thing: Object3D; life: GunLife; name: string }
-/** The three are used again with the next shot, so copy what you keep. `key`: the animal that was hit. */
-export interface Shot { from: Vector3; to: Vector3; key: string | null }
+/** The three are used again with the next shot, so copy what you keep. `key`: the animal that was hit, and `part`: where. */
+export interface Shot { from: Vector3; to: Vector3; key: string | null; part: Part | null }
 /** The animal that a ray hits first. */
-export type Aim = (from: Point, dir: Point, far: number) => { key: string; far: number } | null
+export type Aim = (from: Point, dir: Point, far: number) => { key: string; far: number; part?: Part } | null
 
 /** Metres that a shot goes. Seconds until the next one, and for how long the weapon stays up after one. */
 export const FAR = 120, /** Through the scope: as far as the largest animals are seen. */ LONG = 400, LOAD = 0.33, UP = 2.1
@@ -40,7 +41,7 @@ export function createGun({ scene, camera, ground, physics, person, dom, aim, as
   scene: Scene; camera: Camera; ground: Pick<Ground, 'height' | 'onShift'>; physics: Pick<Physics, 'free'>; person: Pick<Person, 'hold' | 'aim' | 'scope' | 'power' | 'share' | 'eyes' | 'muzzle' | 'jolt' | 'place' | 'view' | 'heading' | 'enabled' | 'visible' | 'input'>; dom?: HTMLElement
   aim: Aim; /** The visitor wants to shoot: a click, or the key F. Then call `shoot`, as the button does. */ asks?: () => void; /** They want the scope: the right button, or Z. And the bag: B. */ scopes?: () => void; packs?: () => void; calm?: boolean; help?: number
 }) {
-  let held: Gun | null = null, packed = false, wait = 0, kick = 0, up = 0; const shot: Shot = { from: new Vector3(), to: new Vector3(), key: null }, ends: (() => void)[] = []
+  let held: Gun | null = null, packed = false, wait = 0, kick = 0, up = 0; const shot: Shot = { from: new Vector3(), to: new Vector3(), key: null, part: null }, ends: (() => void)[] = []
 
   // ---- What one sees of it
   const all = new Group(), stick = new CylinderGeometry(1, 1, 1, 5, 1, true), star = spot(true), soft = spot(false), v = new Vector3(), q = new Quaternion(); all.name = 'shots'; scene.add(all)
@@ -67,7 +68,7 @@ export function createGun({ scene, camera, ground, physics, person, dom, aim, as
   }
   const reach = () => (person.power ? LONG : FAR)
   /** The first animal in this direction that no wall and no hill hides. `only`: nothing else is asked for, so without an animal the walls do not matter. */
-  function along(d: Vector3, only = false): { key: string | null; far: number } { const most = reach(), hit = aim(from, d, most); if (only && !hit) return { key: null, far: most }; const stop = Math.min(physics.free(from, d, most), toLand(ground, from, d, most)); return hit && hit.far <= stop ? hit : { key: null, far: stop } }
+  function along(d: Vector3, only = false): { key: string | null; far: number; part?: Part } { const most = reach(), hit = aim(from, d, most); if (only && !hit) return { key: null, far: most }; const stop = Math.min(physics.free(from, d, most), toLand(ground, from, d, most)); return hit && hit.far <= stop ? hit : { key: null, far: stop } }
 
   const active = () => held !== null && !packed && person.enabled && person.visible
   const gun = {
@@ -89,9 +90,10 @@ export function createGun({ scene, camera, ground, physics, person, dom, aim, as
       if (!active() || wait > 0) return null; wait = LOAD; look(); let hit = along(dir), far = hit.far; best.copy(dir)
       // A little beside it is good enough: two rings of looks around the middle, the inner one first.
       const wide = help * person.share; if (!hit.key && wide > 0) { side.crossVectors(dir, UPRIGHT); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize(); over.crossVectors(side, dir); for (let i = 0; i < 16 && !hit.key; i++) { const a = (i / 8) * Math.PI * 2 + (i > 7 ? 0.39 : 0), r = i < 8 ? wide * 0.5 : wide; ray.copy(dir).addScaledVector(side, Math.cos(a) * r).addScaledVector(over, Math.sin(a) * r).normalize(); const h = along(ray, true); if (h.key) { hit = h; far = h.far; best.copy(ray) } } }
-      shot.to.copy(from).addScaledVector(best, far); shot.key = hit.key; person.aim(UP); const up = person.view === 'above' ? 0 : Math.asin(Math.min(Math.max(dir.y, -1), 1)); person.muzzle(shot.from, up)
+      // Help finds the animal, and never more than its body: a good shot has to be aimed.
+      shot.to.copy(from).addScaledVector(best, far); shot.key = hit.key; shot.part = hit.key ? (best.equals(dir) && hit.part) || 'body' : null; person.aim(UP); const up = person.view === 'above' ? 0 : Math.asin(Math.min(Math.max(dir.y, -1), 1)); person.muzzle(shot.from, up)
       // The hands are not where the eyes are: a corner can be between them and the goal.
-      v.copy(shot.to).sub(shot.from); const way = v.length(), free = way > 0.3 ? physics.free(shot.from, v.divideScalar(way), way) : way; if (free < way - 0.4) { shot.to.copy(shot.from).addScaledVector(v, free); shot.key = null }
+      v.copy(shot.to).sub(shot.from); const way = v.length(), free = way > 0.3 ? physics.free(shot.from, v.divideScalar(way), way) : way; if (free < way - 0.4) { shot.to.copy(shot.from).addScaledVector(v, free); shot.key = shot.part = null }
       person.jolt(); if (!calm && person.view !== 'above') kick = 0.022; draw(shot.from, shot.to, up, far < reach() - 0.5 || !!shot.key); return shot
     },
     /** The shot of somebody else. */
@@ -103,6 +105,8 @@ export function createGun({ scene, camera, ground, physics, person, dom, aim, as
       if (kick > 0 || up !== 0) { const was = up; up += (kick - up) * (1 - Math.exp(-dt * 30)); kick *= Math.exp(-dt * 11); if (kick < 1e-4) kick = up = 0; person.input.look(0, (was - up) / 0.0024) }
       for (const s of traces) if (s.on) show(s, dt)
     },
+    /** Nothing of the last shots is seen any more. */
+    clear(): void { for (const s of traces) s.on = s.line.visible = s.flash.visible = s.puff.visible = false },
     /** All that will ever be drawn here, for renderer.compileAsync: then the first shot does not stop the picture. Call `hush` after it. */
     ready(): Object3D { for (const o of all.children) o.visible = true; return all }, hush(): void { for (const o of all.children) o.visible = false },
     dispose(): void { if (held) gun.drop(); for (const end of ends) end(); all.removeFromParent(); stick.dispose(); star.dispose(); soft.dispose(); for (const s of traces) for (const o of [s.line, s.flash, s.puff]) (o.material as MeshBasicMaterial).dispose() },

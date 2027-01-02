@@ -45,6 +45,7 @@ export class Creature implements Moves {
   /** For one that flies. */ private flight: 'down' | 'up' | 'round' | 'lands' = 'down'; private vy = 0; private way = 1; private roofs = -Infinity; private ground = 0; private glide = false; private sees = 1e9
   /** For a pet. */ private stood = 0; private apart = 0; private readonly place: number; private waits = false
   /** Seconds since it fell, -1: it lives. */ fell = -1
+  /** A shot sounded, or hit it: so many seconds it runs from there. */ panic = 0; private panicX = 0; private panicZ = 0
 
   constructor(readonly key: string, readonly life: AnimalLife, /** It belongs to the visitor and follows them. */ public pet: boolean) {
     let h = 2166136261; for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619); this.s = h
@@ -64,6 +65,8 @@ export class Creature implements Moves {
   home(x: number, z: number, yaw: number): void { this.homeX = x; this.homeZ = z; this.homeYaw = wrap(yaw) }
   /** From now on this page moves it: it goes on from where it is, with what it does. */
   takeOver(): void { this.okX = this.x; this.okZ = this.z; this.going = false; this.hurry = false; this.mood = 'calm'; this.prey = null; this.vy = 0; this.left = 1 + 3 * this.lot(); this.hungry = Math.max(this.hungry, 8); this.stood = this.apart = this.alarm = 0; this.ground = this.y; if (this.does === 'flies') { this.flight = 'round'; this.ground = this.y - this.over } else { this.flight = 'down'; if (this.does !== 'dead') { if (this.does !== 'lies' && this.does !== 'sits') this.does = 'stands' } else if (this.fell < 0) this.fell = 0 } }
+  /** It runs from a point for so many seconds. A pet stays with its owner. */
+  scare(x: number, z: number, seconds: number): void { if (this.pet || this.life.pet || this.fell >= 0) return; this.panicX = x; this.panicZ = z; if (this.panic <= 0) this.think = 0; this.panic = Math.max(this.panic, seconds); this.mood = 'calm'; this.prey = null; this.hungry = Math.max(this.hungry, 20) }
   /** It falls down. A pet never does. */
   fall(): boolean { if (this.pet || this.life.pet || this.fell >= 0) return false; this.drop(); return true }
   /** Another page says so. */
@@ -78,7 +81,7 @@ export class Creature implements Moves {
   /** How a flying one holds itself: from how fast it turns and goes up. */
   leans(rate: number, up: number, dt: number): void { this.bank = ease(this.bank, clamp(Math.atan2(this.speed * rate, 9.8), -0.85, 0.85), 4, dt); this.climb = ease(this.climb, clamp(Math.atan2(up, Math.max(this.speed, 2)) * 0.8, -0.5, 0.7), 4, dt); this.flaps = ease(this.flaps, up > 0.25 || this.speed < this.air * 0.72 ? 1 : up < -0.3 ? 0.04 : 0.6, 4, dt) }
   /** The zero point of the land moved. */
-  moved(x: number, z: number): void { this.x += x; this.z += z; this.homeX += x; this.homeZ += z; this.gx += x; this.gz += z; this.okX += x; this.okZ += z; this.lookX += x; this.lookZ += z; this.foodX += x; this.foodZ += z }
+  moved(x: number, z: number): void { this.x += x; this.z += z; this.homeX += x; this.homeZ += z; this.gx += x; this.gz += z; this.okX += x; this.okZ += z; this.lookX += x; this.lookZ += z; this.foodX += x; this.foodZ += z; this.panicX += x; this.panicZ += z }
 
   // ---------- going ----------
 
@@ -145,7 +148,7 @@ export class Creature implements Moves {
 
   /** One moment of its life, when this page moves it. */
   update(dt: number, w: World): void {
-    if (this.fell >= 0) return this.lying(dt, w); this.shown = Math.min(1, this.shown + dt / 0.5); this.alarm -= dt; this.joy = ease(this.joy, 0, 3, dt)
+    if (this.fell >= 0) return this.lying(dt, w); this.shown = Math.min(1, this.shown + dt / 0.5); this.alarm -= dt; this.panic -= dt; this.joy = ease(this.joy, 0, 3, dt)
     if (this.life.way === 'flies') return this.pet ? this.petAir(dt, w) : this.bird(dt, w)
     if (this.alarm <= 0) { if (!this.dodge(w)) { if (this.pet) this.follow(dt, w); else this.wilds(dt, w) } } else if (this.alarm < 0.5) this.dodge(w)
     this.goes(dt, w); this.gaits(); this.bank = this.climb = this.flaps = 0
@@ -160,7 +163,7 @@ export class Creature implements Moves {
   // ---------- at home in the world ----------
 
   private wilds(dt: number, w: World): void {
-    const fear = this.life.hunts ? null : this.hunter(w); if (fear) { if (!this.hurry || (this.think -= dt) < 0) { this.think = 0.7; this.leave(fear.x, fear.z, 13 + 4 * this.lot(), this.run, true, w) } this.look(fear, fear.high * 0.5); this.left = 2; return }
+    const fear = this.panic > 0 ? { x: this.panicX, y: this.y, z: this.panicZ, high: 1 } : this.life.hunts ? null : this.hunter(w); if (fear) { if (!this.hurry || (this.think -= dt) < 0) { this.think = 0.7; this.leave(fear.x, fear.z, 13 + 4 * this.lot(), this.run, true, w) } this.look(fear, fear.high * 0.5); this.left = 2; return }
     const { p, far } = this.nearest(w); if (this.life.hunts && !this.life.pet && this.hunts(dt, w)) return
     this.notices(dt, p, far); if (p && far < this.r + 1 && !this.hurry) { if (!this.going || Math.hypot(this.gx - p.x, this.gz - p.z) < this.r + 1.4) this.leave(p.x, p.z, this.r + 2 - far + 0.8, this.walk * 1.15, false, w); return }
     this.idles(dt, w, p, far)
@@ -260,7 +263,7 @@ export class Creature implements Moves {
     const night = w.night > 0.6; this.sees = 1e9; if (this.flight === 'down' && this.does === 'flies') this.flight = 'round'
     if (this.flight === 'down') {
       // On the ground it hops about and picks. Who comes near makes it fly up, away from them.
-      const { p, far } = this.nearest(w); let from: { x: number; z: number } | null = p && (far < 3.6 + this.r * 1.5 || (p.speed > 2.5 && far < 8)) ? p : null; from ??= this.hunter(w); for (const c of w.cars) if (!from && Math.abs(c.speed) > 1 && Math.hypot(c.x - this.x, c.z - this.z) < 9 + Math.abs(c.speed)) from = c
+      const { p, far } = this.nearest(w); let from: { x: number; z: number } | null = p && (far < 3.6 + this.r * 1.5 || (p.speed > 2.5 && far < 8)) ? p : null; from ??= this.panic > 0 ? { x: this.panicX, z: this.panicZ } : this.hunter(w); for (const c of w.cars) if (!from && Math.abs(c.speed) > 1 && Math.hypot(c.x - this.x, c.z - this.z) < 9 + Math.abs(c.speed)) from = c
       this.think -= dt; if (from || (this.think < -6 && !night && !w.calm && (this.left -= dt * 0.9) < 0)) { const a = from ? Math.atan2(this.x - from.x, from.z - this.z) : this.yaw; let head = a; for (const q of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2]) { head = a + q; if (w.roof(this.x + Math.sin(head) * 2, this.z - Math.cos(head) * 2, this.x + Math.sin(head) * 14, this.z - Math.cos(head) * 14, 2) < this.y && w.clear(this.x, this.y + 0.6, this.z, Math.sin(head), -Math.cos(head), 8, this) > 7.9) break } this.flight = 'up'; this.yaw = wrap(from ? this.yaw + wrap(head - this.yaw) * 0.6 : this.yaw); this.gx = head; this.stop(); this.vy = 2; this.does = 'flies'; this.left = 30 + 45 * this.lot(); this.probe = 0; return }
       this.notices(dt, p, far); if (!this.going) { this.hop -= dt; if (this.hop < 0) { const lot = this.lot(); this.hop = 1.2 + 3 * this.lot(); if (night || w.calm) { this.does = lot < 0.6 ? 'lies' : 'stands'; this.hop = 15 } else if (lot < 0.5) { const a = this.yaw + (this.lot() - 0.5) * 3, l = (0.5 + 1.5 * this.lot()) * (0.4 + this.root); if (this.ways(a, l, w) >= l - 1e-3) this.go(this.x + Math.sin(a) * l, this.z - Math.cos(a) * l, this.walk * 1.1, 0.1) } else this.does = lot < 0.85 ? 'eats' : 'stands' } } else if (this.stuck > 2) this.stop()
       this.goes(dt, w); this.gaits(); this.bank = this.climb = this.flaps = 0; return

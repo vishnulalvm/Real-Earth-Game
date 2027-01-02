@@ -6,6 +6,7 @@ import { Group, Quaternion, Vector3, type Object3D, type PerspectiveCamera, type
 import type { Collider } from '@dimforge/rapier3d-compat'
 import type { Animals, Vehicle } from '../animals/animals'
 import { spots as darkSpots } from '../animals/coat'
+import { HEALS, lifeFor, LOUD, partOf, slab, strike, type Part } from '../animals/hunt'
 import { TOUCH, touches, type Physics } from '../person/physics'
 import { createWhere } from '../sky/birds-where'
 import { HANDHELD } from '../visit/device'
@@ -58,15 +59,17 @@ export interface Creatures {
   update: (dt: number, now: Ask) => void; heard: (rows: readonly Row[]) => void; /** What the others have to know: 4 times a second. */ rows: () => Row[]
   moved: (x: number, z: number) => void; /** For the map. */ spots: () => { key: string; x: number; z: number; pet: boolean }[]
   /** For the sound: who is there and lives, and who opens its mouth for so many seconds. */ callers: () => readonly Caller[]; calls: (key: string, seconds: number) => void
-  /** The animal that a ray hits first, of the map too. `dir` has the length 1. Walls are not asked: give as `far` how far it is free. */ aim: (from: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }, far: number) => { key: string; far: number } | null
+  /** The animal that a ray hits first, of the map too. `dir` has the length 1. Walls are not asked: give as `far` how far it is free. */ aim: (from: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }, far: number) => { key: string; far: number; /** Which part of it. */ part: Part } | null
   /** It falls down. False: it is not here, or nobody may hurt it. */ hit: (key: string) => boolean
+  /** A shot sounded there: who hears it runs, but not this one. */ bang: (x: number, z: number, but?: string | null) => void
+  /** A shot took so many points of a made one. `left`: of its life, 0: it has to fall, say so with `hit`. null: it is not here, or nobody may hurt it. */ wound: (key: string, points: number, from: { x: number; z: number }) => { name: string; left: number; tall: number } | null
   /** A hunter that this page moves caught this one, which has fallen here already. */ onBite: (call: (key: string) => void) => () => void
   numbers: () => { creatures: number; mine: number; triangles: number }; dispose: () => void
 }
 interface One {
   key: string; made: Made; mind: Creature; /** By this its shape is found: the same for all copies. */ name: string; gait: Gait | null; worn: Worn | null; shape: Shape | null
   /** It is one of the nearest. */ live: boolean; since: number; /** It can be drawn. */ ready: boolean; /** 0..1, when it comes and goes. */ seen: number; /** It goes on from where it was, not from its home. */ on: boolean
-  trail: Trail; /** Another page moves it now. */ theirs: boolean; /** It belongs to somebody who has it with them. */ guest: boolean; /** So far it is still beside the way of the other page. */ dx: number; dy: number; dz: number; dt: number; lastYaw: number; hitAt: number
+  trail: Trail; /** Another page moves it now. */ theirs: boolean; /** It belongs to somebody who has it with them. */ guest: boolean; /** So far it is still beside the way of the other page. */ dx: number; dy: number; dz: number; dt: number; lastYaw: number; hitAt: number; /** Points that shots took, and when. */ hurt: number; hurtAt: number
   far: number; rest: number; turn: number; near: boolean; wall: Collider | null; other: Other; jumps: number
 }
 
@@ -157,13 +160,13 @@ export function createCreatures({ scene, look, ground, animals = null, physics, 
   }
   function hit(key: string): boolean {
     const o = all.get(key); if (!o) { if (!ID.test(key)) return animals?.fall(key) ?? false; if (felled.size < 60) felled.set(key, time); return false }
-    if (o.made.pet || o.guest || !o.mind.fall()) return false; o.hitAt = time; if (!o.ready) { o.mind.fell = 30; o.mind.shown = 0 } return true
+    if (o.made.pet || o.guest || !o.mind.fall()) return false; o.hitAt = time; o.hurt = 0; if (!o.ready) { o.mind.fell = 30; o.mind.shown = 0 } return true
   }
 
   return {
     add(key, c) {
       if (gone) return; remove(key); const mind = new Creature(key, c.life, c.pet); mind.put(c.x, c.z, rad(c.turn), ground.height(c.x, c.z) ?? 0)
-      const o: One = { key, made: c, mind, name: `${c.thing || key}:${c.rev}`, gait: null, worn: null, shape: null, live: false, since: -9, ready: false, seen: 1, on: false, trail: new Trail(), theirs: false, guest: false, dx: 0, dy: 0, dz: 0, dt: 0, lastYaw: 0, hitAt: -99, far: 1e9, rest: 0, turn: all.size, near: false, wall: null, jumps: 0, other: { key, x: 0, y: 0, z: 0, r: mind.r, high: c.life.high, speed: 0, hunts: false, pet: false, flies: false, dead: false } }
+      const o: One = { key, made: c, mind, name: `${c.thing || key}:${c.rev}`, gait: null, worn: null, shape: null, live: false, since: -9, ready: false, seen: 1, on: false, trail: new Trail(), theirs: false, guest: false, dx: 0, dy: 0, dz: 0, dt: 0, lastYaw: 0, hitAt: -99, hurt: 0, hurtAt: -99, far: 1e9, rest: 0, turn: all.size, near: false, wall: null, jumps: 0, other: { key, x: 0, y: 0, z: 0, r: mind.r, high: c.life.high, speed: 0, hunts: false, pet: false, flies: false, dead: false } }
       // A new version of it, or it was out of sight for a moment: it goes on from where it was.
       const k = kept.get(key); kept.delete(key); if (k) { o.trail = k.trail; if ((time - k.at < 30 || k.mind.fell >= 0) && Math.hypot(k.x - c.x, k.z - c.z) < 1) { mind.like(k.mind, time - k.at); o.on = true } }
       const f = felled.get(key); felled.delete(key); if (f !== undefined && time - f < BACK && !c.pet && !c.life.pet) { mind.fell = Math.max(time - f, 25); mind.shown = 0; o.hitAt = f } all.set(key, o); wait = 0
@@ -201,16 +204,17 @@ export function createCreatures({ scene, look, ground, animals = null, physics, 
     },
     calls(key, seconds) { const o = all.get(key); if (o) o.mind.calls = seconds },
     aim(from, dir, far) {
-      let key: string | null = null, best = far; const box = (k: string, x: number, y: number, z: number, yaw: number, wide: number, long: number, high: number) => { const s = Math.sin(yaw), c = -Math.cos(yaw), ox = from.x - x, oz = from.z - z, d = slab(ox * s + oz * c, from.y - y - high / 2, oz * s - ox * c, dir.x * s + dir.z * c, dir.y, dir.z * s - dir.x * c, long, high / 2, wide); if (d < best) { best = d; key = k } }
-      for (const o of all.values()) { const m = o.mind, l = o.made.life; if (!o.ready || m.fell >= 0 || o.made.pet || o.guest || l.pet || m.shown < 0.5) continue; const top = o.shape!.frame.top; box(o.key, m.x, m.y - 0.03, m.z, m.yaw, Math.max(l.wide * (m.does === 'flies' ? 1.8 : 1), 0.1) + 0.05, Math.max(l.long / 2, 0.12) + 0.05, Math.max(m.does === 'lies' ? top * 0.65 : top, 0.15) + 0.06) }
-      if (animals) for (const t of animals.targets()) if (!t.down) box(t.key, t.x, t.y, t.z, t.yaw, t.wide + 0.05, t.long, t.high * 1.12); return key === null ? null : { key, far: best }
+      let key: string | null = null, best = far, part: Part = 'body'; const box = (k: string, legs: number, x: number, y: number, z: number, yaw: number, wide: number, long: number, high: number) => { const s = Math.sin(yaw), c = -Math.cos(yaw), ox = from.x - x, oz = from.z - z, a = ox * s + oz * c, da = dir.x * s + dir.z * c, d = slab(a, from.y - y - high / 2, oz * s - ox * c, da, dir.y, dir.z * s - dir.x * c, long, high / 2, wide); if (d < best) { best = d; key = k; /* in its middle, as far as the shot goes on inside of it */ const mid = d + wide * Math.sqrt(Math.max(1 - da * da, 0)); part = partOf(0.5 - (a + da * mid) / (2 * long), (from.y + dir.y * d - y) / high, da, legs) } }
+      for (const o of all.values()) { const m = o.mind, l = o.made.life; if (!o.ready || m.fell >= 0 || o.made.pet || o.guest || l.pet || m.shown < 0.5) continue; const top = o.shape!.frame.top; box(o.key, l.legs, m.x, m.y - 0.03, m.z, m.yaw, Math.max(l.wide * (m.does === 'flies' ? 1.8 : 1), 0.1) + 0.05, Math.max(l.long / 2, 0.12) + 0.05, Math.max(m.does === 'lies' ? top * 0.65 : top, 0.15) + 0.06) }
+      if (animals) for (const t of animals.targets()) if (!t.down) { const s = strike(from, dir, best, t); if (s && s.far < best) { best = s.far; key = t.key; part = s.part } } return key === null ? null : { key, far: best, part }
+    },
+    bang(x, z, but) { for (const o of all.values()) { const m = o.mind, d = Math.hypot(m.x - x, m.z - z); if (o.key !== but && o.live && d < LOUD * 0.7 && !o.guest) m.scare(x, z, clamp(9 - d * 0.04, 2.5, 9)) } },
+    wound(key, points, from) {
+      const o = all.get(key); if (!o || o.made.pet || o.guest || o.made.life.pet || o.mind.fell >= 0) return null; if (time - o.hurtAt > HEALS) o.hurt = 0
+      const tall = o.shape?.frame.top ?? o.made.life.high; o.hurt += points; o.hurtAt = time; o.mind.scare(from.x, from.z, 12); return { name: nameOf(o.made.model), left: Math.max(0, 1 - o.hurt / lifeFor(tall)), tall }
     },
     hit, onBite(call) { bites.add(call); return () => { bites.delete(call) } },
     numbers() { let creatures = 0, mine = 0, triangles = 0; for (const o of all.values()) if (o.ready) { creatures++; if (!heardLately(o)) mine++; if (o.worn!.group.visible) triangles += o.shape!.triangles } return { creatures, mine, triangles } },
     dispose() { gone = true; for (const o of all.values()) bare(o); all.clear(); for (const s of shapes.values()) s.free(); shapes.clear(); kept.clear(); bites.clear(); order.length = 0; root.removeFromParent(); dark.mesh.removeFromParent(); dark.dispose() },
   }
-}
-/** Metres to a box around zero, or Infinity: three directions, each with half of its size. */
-function slab(x: number, y: number, z: number, dx: number, dy: number, dz: number, a: number, b: number, c: number): number {
-  let t0 = 0, t1 = Infinity; for (let i = 0; i < 3; i++) { const o = i ? (i > 1 ? z : y) : x, d = i ? (i > 1 ? dz : dy) : dx, h = i ? (i > 1 ? c : b) : a; if (Math.abs(d) < 1e-9) { if (Math.abs(o) > h) return Infinity; continue } const p = (-h - o) / d, q = (h - o) / d; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)) } return t0 <= t1 ? t0 : Infinity
 }

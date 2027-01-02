@@ -138,7 +138,7 @@ These services are free gifts. Load only what is needed, a few requests at a tim
 
 ## How it looks and moves
 
-**Quiet.** The world fills the whole screen. Nothing blinks, nothing shouts, nothing counts points. No logo on the home page larger than a line of text, no frames, no wooden signs, no "START GAME".
+**Quiet.** The world fills the whole screen. Nothing blinks, nothing shouts, nothing counts points. One exception, decided by the owner on 2 January 2027: who hunts sees what was hit and how they feel, and "My profile" counts the animals, see `step-12-hunting.md`. Who only walks sees nothing of it. No logo on the home page larger than a line of text, no frames, no wooden signs, no "START GAME".
 
 **Few things on the screen.** They are always at the same place:
 

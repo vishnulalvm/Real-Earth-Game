@@ -4,7 +4,7 @@ import type { Look } from '../world/parts'
 import { BONES } from './body'
 
 /** Patterns of a coat. The second tone is what they are drawn with. */
-export const PATTERN = { plain: 0, patches: 1, stripes: 2, spots: 3, band: 4, tabby: 5, saddle: 6, hide: 7, wool: 8, belt: 9 } as const
+export const PATTERN = { plain: 0, patches: 1, stripes: 2, spots: 3, band: 4, tabby: 5, saddle: 6, hide: 7, wool: 8, belt: 9, tiger: 10, roses: 11 } as const
 /** For each animal one row: three texels for a joint, then its colours and what is special about it. */
 export const ROW = BONES.length * 3 + 4, OWN = BONES.length * 3
 export function rows(count: number): DataTexture { const t = new DataTexture(new Float32Array(ROW * count * 4), ROW, count, RGBAFormat, FloatType); t.magFilter = t.minFilter = NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t }
@@ -46,6 +46,17 @@ const COLOUR = /* glsl */`
   else if (kind == 6) { float y = q.y - .1 * soft_ - .05 * soft2 - vSelf.w; tone = mix(tone, vTone2.rgb, smoothstep(-.05, .06, y)); }
   else if (kind == 7) { float l = 1. - smoothstep(.0, .2, cracks(vRest * vec3(44., 60., 44.) + soft_ * 2.)), fold = cloud(vRest * vec3(7., 26., 7.)); tone *= .88 + .24 * soft_ - .1 * l * vSelf.w * (1. - smoothstep(.006, .03, px)); bumpy = (-.0016 * l + .013 * fold) * vSelf.w * (1. - smoothstep(.01, .05, px)); fur *= .15; tone = mix(tone, vTone2.rgb, .4 * smoothstep(.55, .8, soft2) * (1. - smoothstep(-.62, -.45, q.z)) * step(q.y, .75)); }
   else if (kind == 8) { float a = cloud(vRest * 46. + seed), b = cloud(vRest * 120.); tone *= .8 + .26 * a + .16 * soft_; bumpy = (.0075 * a + .003 * b) * smoothstep(.88, .97, coat) * (1. - smoothstep(.01, .06, px)); tone = mix(vTone.rgb, tone, smoothstep(.88, .97, coat)); }
+  else if (kind == 10 || kind == 11) {
+    // White below, inside of the legs, around the eyes and on the cheeks: both have it.
+    float face = 1. - smoothstep(-.86, -.8, q.z), low = (1. - smoothstep(.45, .56, q.y + .05 * (soft2 - .5))) * smoothstep(.3, .38, q.y), inner = (1. - smoothstep(.085, .125, abs(q.x))) * (1. - smoothstep(.5, .6, q.y)), chin = face * (1. - smoothstep(-.03, .05, q.y - .84 - .34 * (q.z + .92) + .04 * soft2)), brow = face * smoothstep(.03, .06, abs(q.x)) * (1. - smoothstep(.016, .04, length(vec2(q.y - .895 - .34 * (q.z + .96), (q.z + .965) * .8))));
+    tone = mix(tone, vec3(.66, .6, .5), clamp(max(max(low * (1. - smoothstep(.1, .2, abs(q.x)) * .5), inner), max(chin, brow * .9)), 0., 1.) * .88 * (1. - step(vTone.r, .03)));
+    if (kind == 10) { float l = vGrain.x * 50. + (soft_ - .5) * 4.4 + (soft2 - .5) * 1.5, w = fwidth(l), top = smoothstep(.02, .3, q.y - .42), s = sin(l) + (cloud(vec3(q.x * 4., q.y * 7., q.z * 5.) + seed) - .5) * 1.5 * (1. - face), fore = (1. - smoothstep(-.5, -.36, q.z)) * (1. - smoothstep(.5, .66, q.y)) * (1. - face), nose = face * smoothstep(-.94, -1.0, q.z); tone = mix(tone, vTone2.rgb, (smoothstep(.34 - w, .6 + w, s) * (1. - smoothstep(1.4, 3., w)) + .3 * smoothstep(1.4, 3., w)) * (1. - .85 * fore) * (1. - nose)); }
+    else {
+      vec3 g = q * vec3(10.5, 10.5, 9.5) * mix(1., 1.5, face) + (soft_ - .5) * .5, i = floor(g); float a = 9.; for (int k = 0; k < 27; k++) { vec3 o = i + vec3(k % 3 - 1, (k / 3) % 3 - 1, k / 9 - 1), c = o + .25 + .5 * vec3(dice(o), dice(o + 17.3), dice(o + 41.7)) - g; a = min(a, dot(c, c)); } a = sqrt(a);
+      float w = fwidth(a), ring = step(.52, q.y) * step(-.66, q.z) * (1. - smoothstep(.62, .78, q.z)), fade = 1. - smoothstep(.25, .6, w), spot = 1. - smoothstep(.3 - w, .36 + w, a), rose = smoothstep(.2 - w, .28 + w, a) * (1. - smoothstep(.42 - w, .5 + w, a)) * smoothstep(.24, .34, cloud(g * 2.1 + 3.));
+      tone *= mix(1., .72, ring * (1. - smoothstep(.3, .4, a)) * fade); tone = mix(tone, vTone2.rgb, mix(.28, mix(spot, rose, ring), fade) * (1. - .7 * face * smoothstep(-.98, -1.04, q.z)));
+    }
+  }
   else if (kind == 9) tone = mix(tone, vTone2.rgb, smoothstep(.01, -.01, abs(q.z + .02 + .03 * soft2) - vSelf.w));
   // Hair lies to the back: strands that are long along the body and thin across it.
   float strand = cloud(vRest * vec3(260., 200., 60.)) * .65 + cloud(vRest * vec3(110., 90., 26.)) * .35, seen = 1. - smoothstep(.003, .014, px);
