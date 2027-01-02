@@ -2,6 +2,8 @@
 // Nothing of this is ever written to the disk or into a log. See TOGETHER in contract.txt.
 import { isCode } from '../../src/person/avatar.ts'
 import { SEATS } from '../../src/person/seats.ts'
+import { readRow, writeRow } from '../../src/assets/life.ts'
+import { readHas, readHit } from '../../src/together/wire.ts'
 
 /// So many friends in a room, so many people in the list of one visitor, so many bytes for where one is, and so many times a second they are passed on.
 export const MOST = 8, LIST = 16, PLACE = 28, HZ = 10
@@ -11,12 +13,14 @@ export const NEAR = 3000, STAYS = 3300
 export const ENDS = { wrong: 4002, late: 4003, many: 4004 }
 /// The name of a room is its key: 80 bits that nobody can guess. The page makes it. Letters that look alike are left out.
 export const ROOM = /^[0-9a-hjkmnp-tv-z]{16}$/
-/// Seats beside the one of the driver, by the number of what somebody does (byte 0). And metres from which one can get in: the places are a moment old, so it is more than an arm's length.
-const FREE = [0, 0, SEATS.jeep.length, SEATS.bicycle.length, SEATS.motorbike.length, 0], WALKS = 1, RIDES = 5, REACH = 25
+/// Seats beside the one of the driver, by the number of what somebody does (byte 0). Number 7 drives what the card says, and the card knows the seats. And metres from which one can get in: the places are a moment old, so it is more than an arm's length.
+const FREE = [0, 0, SEATS.jeep.length, SEATS.bicycle.length, SEATS.motorbike.length, 0, SEATS.bus.length, 0], WALKS = 1, RIDES = 5, DRIVES = 7, REACH = 25
+/// Living things: so many rows in one message, and metres from who sends them, for a page moves only what is around it. Milliseconds without a word until somebody else may move it. One page is the keeper of at most so many.
+const BEASTS = 12, AROUND = 1500, SILENT = 3000, KEPT = 24
 /// Milliseconds to say who one is, and bytes that may wait for a slow visitor.
 const LATE = 10e3, BEHIND = 64 << 10
-/// How often one may speak: so many at once, and so many a second. Texts are everything that is written, cards and rooms are a part of them, and so is speech.
-const PLACES = { most: 30, each: 20 }, TEXTS = { most: 40, each: 10 }, CARDS = { most: 12, each: 2 }, SAYS = { most: 8, each: 3 }, RIDE = { most: 6, each: 1 / 2 }
+/// How often one may speak: so many at once, and so many a second. Texts are everything that is written, all the others are a part of them. A page sends living things 4 times a second and shoots 3 times: what is more than allowed of these two is left out.
+const PLACES = { most: 30, each: 20 }, TEXTS = { most: 50, each: 18 }, HERDS = { most: 8, each: 5 }, HITS = { most: 10, each: 5 }, CARDS = { most: 12, each: 2 }, SAYS = { most: 8, each: 3 }, RIDE = { most: 6, each: 1 / 2 }
 /// Looking around at a new place, for all connections of one address together: nobody needs more, except somebody who searches the map for people. Metres: farther than this is a new place.
 const LOOKS = { most: 40, each: 1 / 4 }, NEW = 2000
 /// Tiles of the map in a cell of the grid, the colours of the shirts, and metres of one tile at the equator.
@@ -31,30 +35,47 @@ export const nameOf = v => typeof v !== 'string' ? '' : clean(v.slice(0, 200)).s
 export const wordsOf = v => typeof v !== 'string' ? '' : clean(v.slice(-2000)).slice(-140).join('').trim()
 const number = (v, low, high) => typeof v === 'number' && v >= low && v <= high
 /// What others know about somebody. Everything else is left out, whatever was sent.
-export const cardOf = c => ({ name: nameOf(c?.name), parked: Array.isArray(c?.parked) && c.parked.length === 4 && number(c.parked[0], 0, 32768) && number(c.parked[1], 0, 32768) && number(c.parked[2], -12000, 9000) && number(c.parked[3], -7, 7) ? c.parked : null, look: isCode(c?.look) ? c.look : null })
+export const cardOf = c => ({ name: nameOf(c?.name), parked: Array.isArray(c?.parked) && c.parked.length === 4 && number(c.parked[0], 0, 32768) && number(c.parked[1], 0, 32768) && number(c.parked[2], -12000, 9000) && number(c.parked[3], -7, 7) ? c.parked : null, look: isCode(c?.look) ? c.look : null, drives: readHas(c?.drives), holds: readHas(c?.holds, true) })
 /// Metres of a tile of the map, that far down from the north pole.
 export const sideAt = y => TILE / Math.cosh(Math.PI * (1 - y / 16384))
 
 /// `wire` is one connection: text(string), bytes(buffer), end(code), behind() in bytes. `each`: connections from one address, for a family or a school shares one.
 export function openWorld({ now = Date.now, people = 2000, each = 24 } = {}) {
-  const here = new Set(), waiting = new Set(), rooms = new Map(), from = new Map(), grid = new Map(), packet = Buffer.alloc(LIST * (PLACE + 1)); let all = 0, beat = 0, next = 0
+  const here = new Set(), waiting = new Set(), rooms = new Map(), from = new Map(), grid = new Map(), /* who moves which living thing, by its key */ keepers = new Map(), packet = Buffer.alloc(LIST * (PLACE + 1)); let all = 0, beat = 0, next = 0
   function bucket({ most, each }) { let left = most, at = now(); const fill = () => { const t = now(); left = Math.min(most, left + (t - at) / 1000 * each); at = t }; return { take() { fill(); if (left < 1) return false; left--; return true }, full() { fill(); return left >= most } } }
   /// A word to the page of everybody who sees `p`. `what`: how it reads for the one who knows them by this number.
   const tell = (p, what) => { for (const [o, id] of p.seen) o.wire.text(what(id, o)) }
   const shown = (p, id, to) => ({ id, ...p.card, colour: p.colour, friend: !!p.room && p.room === to.room, ...p.ride && { ride: { with: p.ride.of === to ? 'you' : to.sees.get(p.ride.of) ?? null, seat: p.ride.seat } } })
-  const kind = p => p.place[0] & 7, isNow = p => tell(p, (id, o) => JSON.stringify({ is: shown(p, id, o) }))
+  const kind = p => p.place[0] & 7, free = p => kind(p) === DRIVES ? p.card.drives?.seats ?? 0 : FREE[kind(p)], isNow = p => tell(p, (id, o) => JSON.stringify({ is: shown(p, id, o) }))
 
   /// Who rides along is where the driver is, also when the page of the rider sleeps.
   function along(p) { const o = p.ride.of; o.place.copy(p.place, 4, 4, 20); p.place[0] = p.place[0] & 64 | 8 | RIDES; p.moved = true; put(p, o.x, o.y) }
   /// Onto a free seat beside `o`. False: there is none for `p`.
   function sit(p, o) {
     if (!o || o === p || p.ride || p.guests.size || kind(p) !== WALKS || o.ride || Math.hypot(o.x - p.x, o.y - p.y) * sideAt(p.y) > REACH) return false
-    const taken = [...o.guests].map(g => g.ride.seat); let seat = 1; while (taken.includes(seat)) seat++; if (seat > FREE[kind(o)]) return false
+    const taken = [...o.guests].map(g => g.ride.seat); let seat = 1; while (taken.includes(seat)) seat++; if (seat > free(o)) return false
     p.ride = { of: o, seat }; o.guests.add(p); along(p); isNow(p); return true
   }
   /// The ride is over. They stand where the vehicle is, until their own page says where exactly.
   function getOut(p) { if (!p.ride) return false; p.ride.of.guests.delete(p); p.ride = null; p.place[0] = p.place[0] & 64 | 8 | WALKS; p.moved = true; if (!p.gone) isNow(p); return true }
   const allOut = p => { for (const g of p.guests) { getOut(g); g.wire.text('{"ride":null}') } }
+
+  /// Who sent a living thing first moves it for everybody, until they are gone or say nothing of it. One that is with its owner goes before one that is not.
+  function keeps(p, r) {
+    const t = now(), k = keepers.get(r.key); if (k && k.p !== p && t - k.at < SILENT && (k.pet || !r.pet)) return false
+    if (k?.p !== p) { if (p.keeps.size >= KEPT) return false; k?.p.keeps.delete(r.key); p.keeps.add(r.key) } keepers.set(r.key, { p, pet: r.pet, at: t }); return true
+  }
+  const around = (p, x, y) => Math.hypot(x - p.x, y - p.y) * sideAt(p.y) < AROUND
+  /// To who sees them, and only to who can keep up: the next one comes soon.
+  const pass = (p, what) => { for (const [o, id] of p.seen) if (o.wire.behind() < BEHIND) o.wire.text(what(id)) }
+  function herd(p, rows) {
+    const list = (Array.isArray(rows) ? rows.slice(0, BEASTS) : []).map(readRow).filter(r => r && around(p, r.x, r.y) && keeps(p, r)).map(writeRow); if (!list.length) return
+    const rest = `,"list":${JSON.stringify(list)}}`; pass(p, id => `{"beasts":${id}${rest}`)
+  }
+  function hit(p, m) {
+    const h = readHit(m); if (!h || [h.from, h.to].some(q => q && !around(p, q[0], q[1]))) return; /* nobody can hurt a pet */ if (h.key && keepers.get(h.key)?.pet) h.key = null; if (!h.key && !h.from) return
+    const rest = `"hit":${JSON.stringify(h.key)},"from":${JSON.stringify(h.from)},"to":${JSON.stringify(h.to)}}`; pass(p, id => `{"by":${id},${rest}`)
+  }
 
   function put(p, x, y) {
     p.x = x; p.y = y; const cell = Math.floor(x / CELL) * 8192 + Math.floor(y / CELL); if (cell === p.cell) return
@@ -98,10 +119,10 @@ export function openWorld({ now = Date.now, people = 2000, each = 24 } = {}) {
   function meet(wire, who = '') {
     const home = from.get(who) ?? { n: 0, looks: bucket(LOOKS) }; if (all >= people || home.n >= each) { wire.end(ENDS.many); return null }
     all++; home.n++; from.set(who, home)
-    const p = { wire, who, x: 0, y: 0, cell: -1, place: null, moved: false, card: null, colour: 0, room: null, key: null, /* whom this page sees and who sees them, each with the number that the page which sees uses */ sees: new Map(), seen: new Map(), next: 0, /* with whom one rides and on which seat, and who rides with this one */ ride: null, guests: new Set(), looked: null, turn: 0, since: now(), gone: false, /* they are out of it at once, whatever the connection still brings */ end(code) { out(); wire.end(code) } }
-    const moves = bucket(PLACES), texts = bucket(TEXTS), cards = bucket(CARDS), says = bucket(SAYS), rides = bucket(RIDE), wrong = () => p.end(ENDS.wrong); waiting.add(p)
+    const p = { wire, who, x: 0, y: 0, cell: -1, place: null, moved: false, card: null, colour: 0, room: null, key: null, /* whom this page sees and who sees them, each with the number that the page which sees uses */ sees: new Map(), seen: new Map(), next: 0, /* with whom one rides and on which seat, and who rides with this one */ ride: null, guests: new Set(), /* keys of living things */ keeps: new Set(), looked: null, turn: 0, since: now(), gone: false, /* they are out of it at once, whatever the connection still brings */ end(code) { out(); wire.end(code) } }
+    const moves = bucket(PLACES), texts = bucket(TEXTS), cards = bucket(CARDS), says = bucket(SAYS), rides = bucket(RIDE), herds = bucket(HERDS), hits = bucket(HITS), wrong = () => p.end(ENDS.wrong); waiting.add(p)
     function out() {
-      if (p.gone) return; p.gone = true; all--; home.n--; waiting.delete(p); here.delete(p); lift(p); leave(p)
+      if (p.gone) return; p.gone = true; all--; home.n--; waiting.delete(p); here.delete(p); lift(p); leave(p); for (const k of p.keeps) keepers.delete(k); p.keeps.clear()
       for (const o of p.sees.keys()) o.seen.delete(p); for (const [o, id] of p.seen) { o.sees.delete(p); o.wire.text(`{"gone":${id}}`) } p.sees.clear(); p.seen.clear(); getOut(p); allOut(p)
     }
     function join(m) {
@@ -123,12 +144,15 @@ export function openWorld({ now = Date.now, people = 2000, each = 24 } = {}) {
         if (!p.place) return join(m)
         if ('say' in m) { if (!says.take()) return; const text = wordsOf(m.say), rest = `,"text":${JSON.stringify(text)},"end":${m.end === true}}`; if (text) for (const [o, id] of p.seen) if (o.wire.behind() < BEHIND) o.wire.text(`{"said":${id}${rest}`); return }
         if ('ride' in m) { if (m.ride === null) return void getOut(p); const o = rides.take() ? [...p.sees].find(([, id]) => id === m.ride)?.[0] : null; if (sit(p, o)) wire.text(JSON.stringify({ ride: { with: m.ride, seat: p.ride.seat } })); else if (!p.ride) wire.text('{"ride":null}'); return }
+        if ('beasts' in m) { if (herds.take()) herd(p, m.beasts); return }
+        if ('hit' in m) { if (hits.take()) hit(p, m); return }
         if (!('card' in m) && !('room' in m)) return; if (!cards.take()) return wrong()
-        if (m.card) { p.card = cardOf(m.card); tell(p, (id, o) => JSON.stringify({ is: shown(p, id, o) })) }
+        // Another vehicle under the same number: who sat in the old one gets out.
+        if (m.card) { const old = JSON.stringify(p.card.drives); p.card = cardOf(m.card); if (kind(p) === DRIVES && old !== JSON.stringify(p.card.drives)) allOut(p); tell(p, (id, o) => JSON.stringify({ is: shown(p, id, o) })) }
         if ('room' in m) room(m.room)
       },
       /// Where somebody is. Every number of x and y is a place on the map, so nothing can go wrong with them. The other numbers are read by the pages, with care.
-      bytes(b) { if (p.gone) return; if (!p.place || b.length !== PLACE) return wrong(); if ((b[0] & 7) > RIDES || !moves.take() || ((b[0] & 7) === RIDES && !p.ride)) return
+      bytes(b) { if (p.gone) return; if (!p.place || b.length !== PLACE) return wrong(); if (!moves.take() || ((b[0] & 7) === RIDES && !p.ride)) return
         const was = kind(p); p.place = Buffer.from(b); p.moved = true; if (p.ride) return along(p)
         put(p, b.readUInt32LE(4) / FINE, b.readUInt32LE(8) / FINE); if (kind(p) !== was) allOut(p); else for (const g of p.guests) along(g)
       },
@@ -143,9 +167,10 @@ export function openWorld({ now = Date.now, people = 2000, each = 24 } = {}) {
       for (const p of here) { if (p.turn === beat % HZ) look(p); let n = 0; for (const [o, id] of p.sees) if (o.moved) { packet[n] = id; o.place.copy(packet, n + 1); n += PLACE + 1 } if (n && p.wire.behind() < BEHIND) p.wire.bytes(Buffer.from(packet.subarray(0, n))) }
       for (const p of here) p.moved = false
       for (const p of waiting) if (now() - p.since > LATE) p.end(ENDS.late)
+      if (beat % HZ === 0) for (const [key, k] of keepers) if (now() - k.at >= SILENT) { k.p.keeps.delete(key); keepers.delete(key) }
       // An address is forgotten as soon as it has all its looks again.
       if (!beat) for (const [who, h] of from) if (!h.n && h.looks.full()) from.delete(who)
     },
-    count: () => ({ people: all, rooms: rooms.size, cells: grid.size, addresses: from.size }),
+    count: () => ({ people: all, rooms: rooms.size, cells: grid.size, beasts: keepers.size, addresses: from.size }),
   }
 }

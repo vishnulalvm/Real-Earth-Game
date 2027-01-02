@@ -12,7 +12,7 @@ export type Panel = 'menu' | 'places' | 'settings' | 'credits' | 'weather' | 'as
 /** From where one looks: behind the person or jeep, through the eyes, or from high above. */
 export type ViewShown = 'behind' | 'eyes' | 'above'
 /** One of the visitor's own things. `placed`: it stands somewhere in the world. */
-export interface AssetShown { id: string; name: string; small: string | null; placed: boolean }
+export interface AssetShown { id: string; name: string; small: string | null; placed: boolean; /** Everybody can see it somewhere. */ open: boolean }
 /** Somebody who is near, or a friend wherever they are. `friend`: they came by the same link. `far`: metres, or null while they come down. */
 export interface FriendShown { id: number; name: string; colour: string; friend: boolean; far: number | null; away: boolean }
 /** `link`: it brings friends into one's own room, null: none was made. 'full': the room has no place. */
@@ -45,8 +45,10 @@ export interface State {
   sound: number
   /** The jeep: how fast it goes when somebody drives it, and whether one stands beside it. */
   kmh: number | null; beside: boolean
-  /** It is the visitor's own bike that one rides or stands beside, not the jeep. */
+  /** It is a bike that one rides or stands beside, not the jeep or another car. */
   bike: boolean
+  /** What is beside one is made for the hand. */
+  take: boolean
   /** Somebody beside whom one stands has a free seat in their jeep or on their bike. */
   offer: { id: number; name: string; bike: boolean } | null
   /** The name of who drives, while one rides along. null: one drives oneself, or walks. */
@@ -55,6 +57,12 @@ export interface State {
   horn: boolean; lamps: boolean; tipped: boolean
   /** One lies on the ground. */
   lies: boolean
+  /** One holds something to shoot with. */
+  gun: boolean
+  /** The name of the gun that is in the bag, and so many times larger it is through the scope: 0 without it. */
+  bag: string | null; scope: number
+  /** What one drives, or stands beside, can fly. And how many metres it is over the ground, null when one does not fly it. */
+  fly: boolean; high: number | null
   view: ViewShown
   /** The card of a shop, a billboard or another thing before which one stands. */
   reading: Reading | null
@@ -74,6 +82,8 @@ export interface State {
   home: boolean
   /** A place was chosen, and before the flight the visitor is asked for a name. null: nothing is asked. */
   asking: { place: Place; home: boolean } | null
+  /** One of the visitor's things is about to be put down: who may see it? */
+  who: { id: string; name: string } | null
   /** A phone or tablet is held upright. Then a page asks to turn it, and everything else rests. */
   upright: boolean
   mic: Mic
@@ -88,8 +98,8 @@ const LANGUAGE = navigator.language || 'en-IN'
 const calmSystem = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let state: State = {
-  mode: 'earth', panel: null, hint: null, making: null, view: 'behind', assets: [], reading: null, look: isCode(kept.look) ? kept.look : 'r-plain', others: kept.others !== false, finding: false, no: 0, name: null, bigMap: false, weather: null, credits: [],
-  quality: (['auto', 'low', 'medium', 'high'] as const).find((q) => q === kept.quality) ?? 'auto', calm: typeof kept.calm === 'boolean' ? kept.calm : calmSystem, /* Not the older name "day": the button for one place had written that too. */ day: kept.always === true, dayHere: false, sharp: kept.sharp === true, mapbox: null, sound: typeof kept.sound === 'number' ? Math.min(1, Math.max(0, kept.sound)) : 0.6, kmh: null, beside: false, offer: null, guest: null, bike: false, horn: false, lamps: false, tipped: false, lies: false, upright: false, kept: [], room: null, home: false, asking: null, mic: 'off', heard: null, speaks: typeof kept.speaks === 'string' ? kept.speaks.slice(0, 20) : LANGUAGE, called: typeof kept.called === 'string' ? kept.called.slice(0, 20) : '', sees: typeof kept.sees === 'number' ? Math.min(1, Math.max(0, kept.sees)) : 0.7,
+  mode: 'earth', panel: null, hint: null, making: null, view: 'behind', assets: [], reading: null, look: isCode(kept.look) ? kept.look : 'r-plain', others: kept.others !== false, who: null, finding: false, no: 0, name: null, bigMap: false, weather: null, credits: [],
+  quality: (['auto', 'low', 'medium', 'high'] as const).find((q) => q === kept.quality) ?? 'auto', calm: typeof kept.calm === 'boolean' ? kept.calm : calmSystem, /* Not the older name "day": the button for one place had written that too. */ day: kept.always === true, dayHere: false, sharp: kept.sharp === true, mapbox: null, sound: typeof kept.sound === 'number' ? Math.min(1, Math.max(0, kept.sound)) : 0.6, kmh: null, beside: false, offer: null, guest: null, bike: false, horn: false, lamps: false, tipped: false, lies: false, gun: false, bag: null, scope: 0, fly: false, high: null, take: false, upright: false, kept: [], room: null, home: false, asking: null, mic: 'off', heard: null, speaks: typeof kept.speaks === 'string' ? kept.speaks.slice(0, 20) : LANGUAGE, called: typeof kept.called === 'string' ? kept.called.slice(0, 20) : '', sees: typeof kept.sees === 'number' ? Math.min(1, Math.max(0, kept.sees)) : 0.7,
 }
 /** How the settings are for somebody who comes for the first time. */
 export const FRESH = { quality: 'auto', calm: calmSystem, sees: 0.7, day: false, dayHere: false, sharp: false, sound: 0.6, called: '', speaks: LANGUAGE, look: 'r-plain', others: true } as const
@@ -109,9 +119,9 @@ export const ui = {
 export const useUI = <T,>(pick: (s: State) => T): T => useSyncExternalStore(ui.on, () => pick(state))
 
 /** What the buttons do. The page fills these in. */
-export interface Actions { locate: () => void; north: () => void; view: () => void; zoom: (by: number) => void; fly: (p: Place) => void; earth: () => void; skip: () => void; jeep: () => void; /** Gets on what stands beside, or off again: jeep or bike. */ ride: () => void; /** Puts one of the visitor's things where one stands, or takes it away. */ asset: (id: string, put: boolean) => void; keep: () => void; forget: (id: string) => void; forgetAll: () => void; stick: (x: number, y: number, run: boolean) => void; map: (canvas: HTMLCanvasElement, big: boolean) => void; /** Puts the sign for a free seat over that seat. */ seat: (sign: HTMLElement) => void; correct: (x: number, y: number) => void; /** Makes a room here, with a link for friends. */ invite: () => void; leaveRoom: () => void; call: (name: string) => void; goTo: (id: number) => void; /** The name is given: now the flight begins. */ named: (name: string) => void; /** No flight after all. */ notNamed: () => void; /** Switches the microphone on or off. */ mic: () => void; /** For fingers, what the keys do for others: Space, H, L and R. */ jump: () => void; /** Waving and so on, see gestures.ts. */ gesture: (name: Gesture) => void; lie: (on?: boolean) => void; brake: (on: boolean) => void; horn: () => void; lamps: () => void; lift: () => void }
+export interface Actions { locate: () => void; north: () => void; view: () => void; zoom: (by: number) => void; fly: (p: Place) => void; earth: () => void; skip: () => void; jeep: () => void; /** Gets on what stands beside, or off again: jeep or bike. */ ride: () => void; /** Puts one of the visitor's things where one stands, after the question who may see it. */ asset: (id: string) => void; keep: () => void; forget: (id: string) => void; forgetAll: () => void; stick: (x: number, y: number, run: boolean) => void; map: (canvas: HTMLCanvasElement, big: boolean) => void; /** Puts the sign for a free seat over that seat. */ seat: (sign: HTMLElement) => void; correct: (x: number, y: number) => void; /** Makes a room here, with a link for friends. */ invite: () => void; leaveRoom: () => void; call: (name: string) => void; goTo: (id: number) => void; /** The name is given: now the flight begins. */ named: (name: string) => void; /** No flight after all. */ notNamed: () => void; /** Switches the microphone on or off. */ mic: () => void; /** For fingers, what the keys do for others: Space, H, L and R. */ jump: () => void; /** Waving and so on, see gestures.ts. */ gesture: (name: Gesture) => void; lie: (on?: boolean) => void; brake: (on: boolean) => void; horn: () => void; lamps: () => void; lift: () => void; /** With what one holds in the hand. */ shoot: () => void; putDown: () => void; /** The scope to the eye or away. And the gun into the bag, or out of it. */ scope: () => void; pack: () => void; /** Up (1) or down (-1) with what flies, as long as a button is held. */ rise: (to: number) => void }
 const nothing = () => {}
-export const act: Actions = { locate: nothing, north: nothing, view: nothing, zoom: nothing, fly: nothing, earth: nothing, skip: nothing, jeep: nothing, ride: nothing, asset: nothing, keep: nothing, forget: nothing, forgetAll: nothing, stick: nothing, map: nothing, seat: nothing, correct: nothing, invite: nothing, leaveRoom: nothing, call: nothing, goTo: nothing, named: nothing, notNamed: nothing, mic: nothing, jump: nothing, gesture: nothing, lie: nothing, brake: nothing, horn: nothing, lamps: nothing, lift: nothing }
+export const act: Actions = { locate: nothing, north: nothing, view: nothing, zoom: nothing, fly: nothing, earth: nothing, skip: nothing, jeep: nothing, ride: nothing, asset: nothing, keep: nothing, forget: nothing, forgetAll: nothing, stick: nothing, map: nothing, seat: nothing, correct: nothing, invite: nothing, leaveRoom: nothing, call: nothing, goTo: nothing, named: nothing, notNamed: nothing, mic: nothing, jump: nothing, gesture: nothing, lie: nothing, brake: nothing, horn: nothing, lamps: nothing, lift: nothing, shoot: nothing, putDown: nothing, scope: nothing, pack: nothing, rise: nothing }
 
 /** Things that change in every frame go straight to their element, past React. */
 export const live: { heading: (degrees: number) => void } = { heading: nothing }

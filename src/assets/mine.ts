@@ -4,20 +4,21 @@
  * Everything that comes is read with care: what is not whole is left out.
  */
 import type { Place } from '../world/geo'
+import { readLife, type Life } from './life'
 import type { Rider } from './shelf'
 
 /** What people read who stand before a thing. `to`: where the shop stands that a billboard tells about. */
 export interface Card { title: string; about: string; offer: string; hours: string; phone: string; link: string; to: CardGoal | null }
 export interface CardGoal extends Place { spot: string; name: string }
-/** A place of a thing. `lift`: metres over the ground. `low`: under a bridge, not on it. `hides`: the plain house of the map goes away. */
-export interface Stand extends Place { turn: number; lift: number; low: boolean; hides: boolean }
-export interface NearThing { rev: number; name: string; what: string; wide: number; high: number; size: Three; triangles: number; bytes: number; rider: Rider | null; /** One can walk into it. */ inside: boolean; card: Card | null }
+/** A place of a thing. `lift`: metres over the ground. `low`: under a bridge, not on it. `hides`: the plain house of the map goes away. `private`: only its owner sees it; when it is missing it stays as it was, and a new one is for everybody. */
+export interface Stand extends Place { turn: number; lift: number; low: boolean; hides: boolean; private?: boolean }
+export interface NearThing { rev: number; name: string; what: string; wide: number; high: number; size: Three; triangles: number; bytes: number; rider: Rider | null; /** One can walk into it. */ inside: boolean; /** What it can do: be driven, live, be held. null: it only stands there. */ life: Life | null; card: Card | null }
 export interface NearSpot extends Stand { id: string; thing: string; mine: boolean }
 export interface Near { n: number; /** One is the owner of the server. */ owner: boolean; things: Map<string, NearThing>; spots: NearSpot[] }
 export interface Seen { came: number; called: number; link: number; way: number }
 export interface Sign { name: string; wide: number; high: number; has: boolean }
 /** Something out of one's own library. */
-export interface Kept { id: string; short: string; kind: 'thing' | 'avatar'; rev: number; name: string; what: string; wide: number; high: number; small: string | null; rider: Rider | null; bytes: number; card: Card | null; signs: Sign[]; spots: (Stand & { id: string; seen: Seen })[] }
+export interface Kept { id: string; short: string; kind: 'thing' | 'avatar'; rev: number; name: string; what: string; wide: number; high: number; small: string | null; rider: Rider | null; life: Life | null; bytes: number; card: Card | null; signs: Sign[]; spots: (Stand & { id: string; seen: Seen })[] }
 export type Did = keyof Seen
 type Three = [number, number, number]
 
@@ -49,13 +50,13 @@ export function readCard(v: unknown): Card | null {
   const c: Card = { title: words(v.title, 80), about: words(v.about, 400), offer: words(v.offer, 160), hours: words(v.hours, 120), phone: words(v.phone, 30), link: safeLink(v.link), to: at && { ...at, spot: (v.to as Raw).spot as string, name: words((v.to as Raw).name, 80) } }
   return c.title || c.about || c.offer || c.hours || c.phone || c.link || c.to ? c : null
 }
-const stand = (o: Raw): Stand | null => { const p = place(o); return p && number(o.turn, -1e6, 1e6) ? { ...p, turn: o.turn, lift: number(o.lift, -10, 60) ? o.lift : 0, low: o.low === true, hides: o.hides === true } : null }
+const stand = (o: Raw): Stand | null => { const p = place(o); return p && number(o.turn, -1e6, 1e6) ? { ...p, turn: o.turn, lift: number(o.lift, -10, 60) ? o.lift : 0, low: o.low === true, hides: o.hides === true, private: o.private === true } : null }
 const rev = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0
 export function readNear(raw: unknown): Near | null {
   if (!isRaw(raw) || !number(raw.n, 0, 1e15)) return null; const things = new Map<string, NearThing>()
   for (const [id, t] of Object.entries(isRaw(raw.things) ? raw.things : {})) {
     if (!isId(id) || !isRaw(t) || !rev(t.rev) || !number(t.wide, 0.05, 60) || !number(t.high, 0.05, 60)) continue; const size = three(t.size, 200)
-    things.set(id, { rev: t.rev, name: words(t.name, 40), what: words(t.what, 20), wide: t.wide, high: t.high, size: size?.every((v) => v > 0) ? size : [t.wide, t.high, t.wide], triangles: number(t.triangles, 1, 1e7) ? t.triangles : 1e5, bytes: number(t.bytes, 1, 1e9) ? t.bytes : 0, rider: rider(t.rider), inside: t.inside === true, card: readCard(t.card) })
+    things.set(id, { rev: t.rev, name: words(t.name, 40), what: words(t.what, 20), wide: t.wide, high: t.high, size: size?.every((v) => v > 0) ? size : [t.wide, t.high, t.wide], triangles: number(t.triangles, 1, 1e7) ? t.triangles : 1e5, bytes: number(t.bytes, 1, 1e9) ? t.bytes : 0, rider: rider(t.rider), life: readLife(t.life), inside: t.inside === true, card: readCard(t.card) })
   }
   return { n: raw.n, owner: raw.owner === true, things, spots: list(raw.spots).flatMap((s) => { const at = stand(s); return at && isId(s.id) && isId(s.thing) && things.has(s.thing) ? [{ ...at, id: s.id, thing: s.thing, mine: s.mine === true }] : [] }) }
 }
@@ -63,7 +64,7 @@ const count = (v: unknown): number => (number(v, 0, 1e9) ? Math.round(v) : 0)
 export function readMine(raw: unknown): Kept[] {
   return list(isRaw(raw) ? raw.things : null).flatMap((t) => {
     if (!isId(t.id) || (t.kind !== 'thing' && t.kind !== 'avatar') || !rev(t.rev) || typeof t.name !== 'string') return []
-    return [{ id: t.id, short: words(t.short, 40), kind: t.kind, rev: t.rev, name: words(t.name, 40), what: words(t.what, 20), wide: number(t.wide, 0.05, 60) ? t.wide : 1, high: number(t.high, 0.05, 60) ? t.high : 1, small: typeof t.small === 'string' && t.small.startsWith('data:image/png;base64,') ? t.small : null, rider: rider(t.rider), bytes: count(t.bytes), card: readCard(t.card),
+    return [{ id: t.id, short: words(t.short, 40), kind: t.kind, rev: t.rev, name: words(t.name, 40), what: words(t.what, 20), wide: number(t.wide, 0.05, 60) ? t.wide : 1, high: number(t.high, 0.05, 60) ? t.high : 1, small: typeof t.small === 'string' && t.small.startsWith('data:image/png;base64,') ? t.small : null, rider: rider(t.rider), life: readLife(t.life), bytes: count(t.bytes), card: readCard(t.card),
       signs: list(t.signs).flatMap((s) => (typeof s.name === 'string' && number(s.wide, 0.01, 60) && number(s.high, 0.01, 60) ? [{ name: s.name.slice(0, 40), wide: s.wide, high: s.high, has: s.has === true }] : [])),
       spots: list(t.spots).flatMap((s) => { const at = stand(s), n = isRaw(s.seen) ? s.seen : {}; return at && isId(s.id) ? [{ ...at, id: s.id, seen: { came: count(n.came), called: count(n.called), link: count(n.link), way: count(n.way) } }] : [] }) }]
   })
@@ -90,7 +91,7 @@ export const mine = {
   async all(): Promise<Kept[]> { return myKey() ? readMine(await (await ask('/api/things/mine')).json()) : [] },
   async upload(file: Blob, u: Upload): Promise<{ id: string; rev: number }> { const r = await told(ask(`/api/things?${new URLSearchParams({ name: u.name, what: u.what, wide: String(u.wide), front: u.front, made: 'yes' })}`, { body: file, seconds: 300 })); if (!isId(r.id)) throw new Refused(SILENT, 0); return { id: r.id, rev: rev(r.rev) ? r.rev : 1 } },
   /** A new place for a thing, or with `spot` another one for the same. Gives the id of the place. */
-  async put(what: { thing: string } | { spot: string }, at: Stand): Promise<string> { const { lat, lon, turn, lift, low, hides } = at, r = await told(ask('/api/things/put', { json: { ...what, lat, lon, turn, lift, low, hides } })); if (!isId(r.spot)) throw new Refused(SILENT, 0); return r.spot },
+  async put(what: { thing: string } | { spot: string }, at: Stand): Promise<string> { const { lat, lon, turn, lift, low, hides } = at, r = await told(ask('/api/things/put', { json: { ...what, lat, lon, turn, lift, low, hides, ...(at.private !== undefined && { private: at.private }) } })); if (!isId(r.spot)) throw new Refused(SILENT, 0); return r.spot },
   away: async (spot: string): Promise<void> => { await ask('/api/things/away', { json: { spot }, key: 'may' }) },
   drop: async (thing: string): Promise<void> => { await ask('/api/things/delete', { json: { thing } }) },
   card: async (thing: string, card: (Omit<Card, 'to'> & { to: string | null }) | null): Promise<void> => { await ask('/api/things/card', { json: { thing, card } }) },

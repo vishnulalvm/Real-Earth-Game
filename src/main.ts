@@ -62,6 +62,8 @@ function start(): void {
   whenShown(showOwn); own.onChange(() => void showOwn()); keeping.start({ shelf: own, visit: () => visit, go: (p) => void go(p) }); welcome(own, showOwn, () => (visit && ui.get().mode === 'ground' ? { ...visit.here(), heading: visit.heading() } : null))
   /** Everybody who is near, and friends who have the same link. And what one says, for them to read. */
   const meeting = createMeeting({ here: () => (visit && ui.get().mode === 'ground' ? visit.here() : null), beside: (id) => !!visit?.beside(id), go: (p) => void go(p) }), together = meeting.together; createSpeech({ tell: together.say })
+  // Who put something away tells the server where: a moment later it can be asked for.
+  together.listen({ back: () => void setTimeout(() => keeping.soon(), 1500) })
   const newEarth = () => { const e = createEarth({ renderer, dom: canvas, calm: ui.get().calm }); e.resize(innerWidth, innerHeight); e.onTap(tapped); return e }
 
   /** A tap on the Earth puts the dot there and offers the flight. */
@@ -84,7 +86,7 @@ function start(): void {
   act.notNamed = () => { chosen = null; ui.set({ asking: null }) }
 
   async function fly(p: Place, home = false, quick = false): Promise<void> {
-    const mine = ++going; say(null); chosen = null; ui.set({ home }); ui.set({ panel: null, finding: false, name: null, bigMap: false, asking: null })
+    const mine = ++going; say(null); chosen = null; ui.set({ home }); ui.set({ panel: null, finding: false, name: null, bigMap: false, asking: null, who: null })
     if (Math.abs(p.lat) > 84) return say('There is no land to walk on so near to the pole. Tap another place.', { stays: 6 })
     // From the ground first up to the Earth, then down again.
     if (visit) await back()
@@ -114,7 +116,7 @@ function start(): void {
   const up = async (p: Place) => { if (earth) { await earth.rise(p); ui.set({ mode: 'earth', making: null }) } }
   /** Back to the Earth. The land is freed. */
   async function back(): Promise<void> {
-    if (!visit) return; ui.set({ mode: 'flying', making: null, name: null, bigMap: false }); say(null)
+    if (!visit) return; ui.set({ mode: 'flying', making: null, name: null, bigMap: false, who: null }); say(null)
     void saves.setLast({ name: ui.get().name ?? 'the last place', ...visit.here() }); sound.scene('earth')
     const old = visit; visit = null; ui.set({ dayHere: false }); old.dispose(); earth = newEarth(); delete document.documentElement.dataset.landed; await up(from)
   }
@@ -126,8 +128,8 @@ function start(): void {
   act.zoom = (by) => { earth?.zoom(by); visit?.zoom(by) }
   act.jeep = () => visit?.jeep()
   act.ride = () => visit?.ride()
-  act.jump = () => visit?.jump(); act.gesture = (name) => visit?.gesture(name); act.lie = (on) => visit?.lie(on); act.brake = (on) => visit?.brake(on); act.horn = () => visit?.horn(); act.lamps = () => visit?.lamps(); act.lift = () => visit?.lift()
-  act.asset = (id, put) => void (put ? keeping.put(id) : keeping.unplace(id))
+  act.jump = () => visit?.jump(); act.gesture = (name) => visit?.gesture(name); act.lie = (on) => visit?.lie(on); act.brake = (on) => visit?.brake(on); act.horn = () => visit?.horn(); act.lamps = () => visit?.lamps(); act.lift = () => visit?.lift(); act.shoot = () => visit?.shoot(); act.putDown = () => visit?.putDown(); act.scope = () => visit?.scope(); act.pack = () => visit?.pack(); act.rise = (to) => visit?.rise(to)
+  act.asset = (id) => void keeping.put(id)
   act.keep = () => { if (!visit) return; const name = ui.get().name ?? 'My place'; void saves.keepPlace({ name, ...visit.here() }).then((p) => { say(p ? `${p.name} is saved in this browser.` : saves.trouble(), { stays: 4 }); void showKept() }) }
   act.forget = (id) => void saves.forgetPlace(id).then(showKept)
   act.forgetAll = () => void saves.forgetEverything().then((ok) => { ai.end(); ui.set(FRESH); try { localStorage.clear() } catch { /* fine */ } const stays = keeping.stays(); say(!ok ? saves.trouble() : stays ? 'Everything is forgotten. What you put into the world stays there, and this browser can still take it away.' : 'Everything is forgotten.', { stays: stays ? 9 : 4 }); void showKept() })
@@ -159,6 +161,8 @@ function start(): void {
     if (opened()) return
     void saves.last().then((l) => { if (l && ui.get().mode === 'earth' && !going && !ui.get().hint) say(`Go on in ${l.name}?`, { action: { label: 'Go on', run: () => void go(l) }, stays: 14 }) }) })
   addEventListener('hashchange', () => void opened())
+  // The game was made anew while this page was open: what the page had not loaded yet is gone from the server, such as what draws the things of others.
+  addEventListener('vite:preloadError', () => setTimeout(() => { const { mode, home, dayHere } = ui.get(); say('There is a new version of the game. Load the page again, else not everything is seen.', { action: { label: 'Load again', run: () => { if (visit && mode === 'ground') keep('back', JSON.stringify({ place: visit.here(), home, dayHere })); location.reload() } } }) }, 1200))
   fetch('/api/world').then((r) => (r.ok ? r.json() : Promise.reject(Error(String(r.status))))).then((w: { credits: { layer: string; text: string; links?: { words: string; url: string }[] }[]; sharp?: ReturnType<typeof ui.get>['mapbox'] }) => ui.set({ mapbox: w.sharp ?? null, credits: w.credits.map((c) => ({ layer: c.layer, text: c.text, links: c.links ?? [] })) })).catch(() => say('The server of this page does not answer. The Earth is here, the land is not.', { stays: 10 }))
 
   /** When the graphics card gives up, one stands again where one was, and less is drawn from then on. */

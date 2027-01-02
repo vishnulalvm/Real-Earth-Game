@@ -1,7 +1,7 @@
 /** The visitor's bike on pretend land: how it drives, what stops it, what colour it gets, and where one sits on a 3D file. */
 import { BoxGeometry, Group, Mesh } from 'three'
 import { describe, expect, test } from 'vitest'
-import { mainColour, rideOf, seatOf } from '../src/assets/ride'
+import { farFrom, mainColour, rideOf, seatOf } from '../src/assets/ride'
 import type { Pack, Road } from '../src/data/pack'
 import { FEEL, type BikeKind } from '../src/person/bike-feel'
 import { createBikeRules } from '../src/person/bike-rules'
@@ -68,5 +68,36 @@ describe('what the visitor gave', () => {
     for (const [x, z, front] of [[0, -1, 0], [0, 1, Math.PI], [1, 0, E], [-1, 0, -E]] as const) {
       const g = new Group(), box = (w: number, h: number, d: number, px: number, py: number, pz: number) => { const m = new Mesh(new BoxGeometry(x ? d : w, h, x ? w : d)); m.position.set(px, py, pz); g.add(m) }; box(0.3, 0.8, 2, 0, 0.4, 0); box(0.7, 0.3, 0.1, x * 0.6, 0.95, z * 0.6); const s = seatOf(g); expect(Math.cos(s.front - front)).toBeCloseTo(1, 5); expect(s.seat).toBeCloseTo(0.8, 5)
     }
+  })
+})
+
+describe('driving a bus', () => {
+  const size = FEEL.bus.box!
+  test('it gets fast, stops, goes backwards, and never leans into a bend', async () => {
+    const { bike, go } = await ride('bus', flat, 100, 600, E); expect(Math.sin(bike.heading)).toBeCloseTo(1, 3); go({ gas: 1 }, 14); expect(bike.speed).toBeGreaterThan(8); expect(bike.speed).toBeLessThan(FEEL.bus.top + 0.1)
+    let most = 0; go({ gas: 0.3, steer: 1 }, 3, () => { most = Math.max(most, Math.abs(bike.lean)); if (Math.abs(bike.lean) > 0.005) expect(bike.lean).toBeLessThan(0) }); expect(most).toBeGreaterThan(0.01); expect(most).toBeLessThan(0.06)
+    go({ brake: true }, 6); expect(bike.speed).toBe(0); const { x, z } = bike.at; go({}, 2); expect(Math.hypot(bike.at.x - x, bike.at.z - z)).toBeLessThan(0.001); go({ gas: -1 }, 3); expect(bike.speed).toBeLessThan(-1)
+  })
+  test('the bend is as wide as that of a real one, and the back wheels do not slide to the side', async () => {
+    const { bike, go } = await ride('bus', flat, 300, 600, E); let west = 1e9, east = -1e9, slid = 0; const back = () => ({ x: bike.at.x - Math.sin(bike.heading) * 2.82, z: bike.at.z + Math.cos(bike.heading) * 2.82 }); go({ gas: 0.25, steer: 1 }, 6); let was = back()
+    go({ gas: 0.25, steer: 1 }, 30, () => { const b = back(), dx = b.x - was.x, dz = b.z - was.z; slid = Math.max(slid, Math.abs(dx * Math.cos(bike.heading) + dz * Math.sin(bike.heading))); was = b; west = Math.min(west, bike.at.x); east = Math.max(east, bike.at.x) })
+    expect(east - west).toBeGreaterThan(17); expect(east - west).toBeLessThan(30); expect(slid).toBeLessThan(0.004)
+  })
+  test('a house stops it at its bumper, and then it can go back', async () => {
+    const { bike, go } = await ride('bus', flat, 200, 600, E, { house: [230, 590, 10, 20] }); go({ gas: 1 }, 10); expect(bike.at.x).toBeLessThan(230 - size.front + 0.1); expect(bike.at.x).toBeGreaterThan(230 - size.front - 1); expect(bike.speed).toBeLessThan(0.3); const { x } = bike.at; go({ gas: -1 }, 4); expect(bike.at.x).toBeLessThan(x - 3)
+  })
+  test('its long side does not go through a tree when it turns', async () => {
+    const tree = { x: 306, z: 604.2, radius: 0.25 }, { bike, go } = await ride('bus', flat, 300, 600, E, { tree }); let near = 1e9
+    go({ gas: 0.5, steer: 1 }, 8, () => { const dx = tree.x - bike.at.x, dz = tree.z - bike.at.z, s = Math.sin(bike.heading), c = Math.cos(bike.heading), along = dx * s - dz * c, side = Math.abs(dx * c + dz * s); near = Math.min(near, Math.hypot(Math.max(side - size.wide, 0), Math.max(along - size.front, -along - size.back, 0))) }); expect(near).toBeGreaterThan(0.1)
+  })
+  test('on rough ground too it does not creep through the tree at its bumper, and it can go back', async () => {
+    for (const side of [-0.9, -0.6, 0, 0.8]) for (const steer of [0, 1]) {
+      const tree = { x: 325, z: 600 + side, radius: 0.23 }, { bike, go } = await ride('bus', (x, z) => Math.sin(x * 0.35) * 0.35 + Math.sin(z * 0.5) * 0.15, 300, 600, E, { tree }), ahead = () => (tree.x - bike.at.x) * Math.sin(bike.heading) - (tree.z - bike.at.z) * Math.cos(bike.heading), beside = () => Math.abs((tree.x - bike.at.x) * Math.cos(bike.heading) + (tree.z - bike.at.z) * Math.sin(bike.heading))
+      let most = 0; go({ gas: 0.6 }, 4); go({ gas: 1, steer }, 12, () => { if (beside() < size.wide && ahead() < size.front && ahead() > -size.back) most = Math.max(most, size.front - ahead()) }); expect(most).toBeLessThan(0.3)
+      const { x } = bike.at; if (!steer) { go({ gas: -1 }, 4); expect(bike.at.x).toBeLessThan(x - 2) }
+    }
+  })
+  test('one gets on from its side, and a bike only from near its middle', () => {
+    expect(rideOf('bus', 'x')).toBe('bus'); expect(farFrom('bus', 2, -4, 0, 11.4)).toBeCloseTo(0.75, 5); expect(farFrom('bus', 4, 2, 90, 11.4)).toBeCloseTo(0.75, 5); expect(farFrom('bus', 0, -9, 0, 11.4)).toBeCloseTo(3.3, 5); expect(farFrom('motorbike', 3, 4, 20, 2)).toBe(5)
   })
 })

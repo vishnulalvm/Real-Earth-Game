@@ -44,7 +44,7 @@ test('every sound can be asked for, at any time, with any number', () => {
   for (const n of ['grid', 'heights', 'picture', 'water', 'roads', 'houses', 'plants', 'nonsense'] as Part[]) s.part(n)
   for (const g of ['tar', 'earth', 'grass', 'water', 'wood'] as Ground[]) for (const x of [0, 1, NaN, 99]) s.step(g, x)
   for (const n of ['dig', 'sow', 'water', 'cut', 'load', 'coins'] as Work[]) s.work(n)
-  for (const m of [0, NaN, 100, 3000, 1e9]) s.thunder(m); s.horn(); s.click(); s.landed(); s.volume(NaN); s.volume(0.5)
+  for (const m of [0, NaN, 100, 3000, 1e9]) { s.thunder(m); s.gun(m) } s.horn(); s.click(); s.landed(); s.volume(NaN); s.volume(0.5)
   for (let i = 0; i < 900; i++) { p.ctx.currentTime += 0.1; const x = i % 90 === 0 ? NaN : 0.5 + 0.5 * Math.sin(i / 60); s.air({ wind: x, rain: x > 0.8 ? x : 0, night: 1 - x, trees: x, warm: x, water: 1 - x }); s.jeep({ on: i % 400 < 300, speed: x, gas: 1 - x, ground: 'earth' }) }
   s.scene('earth'); s.dispose(); s.wake(); s.click(); expect(warned).toEqual([])
 })

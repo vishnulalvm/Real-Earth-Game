@@ -6,7 +6,7 @@ import { STEP, TOUCH, touches, type Physics } from './physics'
 import { BODY, FLOOR, GO, RAIN, SIZE, SPRING, STEER, STOP, type Floor } from './jeep-feel'
 
 /** What the driver wants. gas: -1 back .. 1 forward, steer: -1 left .. 1 right. */
-export interface Drive { gas: number; steer: number; brake: boolean }
+export interface Drive { gas: number; steer: number; brake: boolean; /** Only what flies: 1 up, -1 down. */ rise?: number }
 export interface Wheel { /** Turned to the side (right is positive), and how far the wheel is over where it rests. */ turn: number; up: number; touch: boolean; floor: Floor; /** Slides or spins, 0..1. */ slip: number; x: number; y: number; z: number }
 export interface Rules {
   /** Middle of the jeep, on the ground when it stands: in the last step and in the one before. */

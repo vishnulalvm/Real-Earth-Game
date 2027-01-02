@@ -11,7 +11,7 @@ import { BYTES, MINE, SPOTS, SQUARE, STORE, THINGS, no } from './limits.mjs'
 const TABLES = `pragma journal_mode = wal; pragma foreign_keys = on; pragma secure_delete = on;
   create table if not exists links (link text primary key, owner text, ended integer) without rowid;
   create table if not exists things (id text primary key, owner text not null, short text not null, kind text not null, name text not null, what text not null, raw text, facts text not null, file text, small blob, bytes integer not null, rev integer not null, made integer not null, changed integer not null, card text, unique (owner, short)) without rowid;
-  create table if not exists spots (id text primary key, thing text not null references things on delete cascade, owner text not null, x integer not null, y integer not null, lat real not null, lon real not null, turn real not null, lift real not null, low integer not null, hides integer not null, time integer not null) without rowid;
+  create table if not exists spots (id text primary key, thing text not null references things on delete cascade, owner text not null, x integer not null, y integer not null, lat real not null, lon real not null, turn real not null, lift real not null, low integer not null, hides integer not null, time integer not null, private integer not null default 0) without rowid;
   create index if not exists by_square on spots (x, y); create index if not exists by_thing on spots (thing); create index if not exists by_owner on spots (owner);
   create table if not exists news (x integer, y integer, n integer not null, primary key (x, y)) without rowid;
   create table if not exists counter (one integer primary key check (one = 1), n integer not null); insert or ignore into counter values (1, 0);
@@ -23,7 +23,7 @@ export const isId = v => typeof v === 'string' && /^[\w-]{16}$/.test(v)
 
 export function openStore(root, { now = Date.now } = {}) {
   const files = join(root, 'things', 'files'); mkdirSync(files, { recursive: true })
-  const db = new DatabaseSync(join(root, 'things', 'things.db'), { timeout: 5000 }); db.exec(TABLES); if (!db.prepare('pragma table_info(things)').all().some(c => c.name === 'card')) db.exec('alter table things add column card text')
+  const db = new DatabaseSync(join(root, 'things', 'things.db'), { timeout: 5000 }); db.exec(TABLES); if (!db.prepare('pragma table_info(things)').all().some(c => c.name === 'card')) db.exec('alter table things add column card text'); if (!db.prepare('pragma table_info(spots)').all().some(c => c.name === 'private')) db.exec('alter table spots add column private integer not null default 0')
   const all = new Map(), sql = text => { if (!all.has(text)) all.set(text, db.prepare(text)); return all.get(text) }
   // Files that nobody knows are left over from a server that stopped in the middle.
   const known = new Set(sql('select file from things where file is not null').all().map(t => t.file)); for (const f of readdirSync(files)) if (!known.has(f)) rmSync(join(files, f), { force: true })
@@ -79,20 +79,22 @@ export function openStore(root, { now = Date.now } = {}) {
     spot: id => sql('select * from spots where id = ?').get(id),
     spotsOf: id => sql('select * from spots where thing = ? order by time').all(id),
     spotsBy: owner => sql('select * from spots where owner = ? order by time desc').all(owner),
-    /// A new place for a thing, or with `id` another one for the same.
-    place(owner, { id = null, thing, lat, lon, turn, lift, low, hides }) {
+    /// A new place for a thing, or with `id` another one for the same. `hidden`: only its owner sees it. null: as it was.
+    place(owner, { id = null, thing, lat, lon, turn, lift, low, hides, hidden = null }) {
       const { x, y } = tileOf(lat, lon); return once(() => {
         const old = id && store.spot(id); if (id && old?.owner !== owner) throw no('There is no such place any more.', 404); if (!old && store.get(thing)?.owner !== owner) throw no('There is no such thing.', 404)
-        if (!old || old.x !== x || old.y !== y) { const n = sql('select count(*) n, coalesce(sum(owner = ?), 0) mine from spots where x = ? and y = ?').get(owner, x, y); if (n.n >= SQUARE) throw no('So many things stand here already that phones could not draw more. Choose a place some hundred metres away.', 409); if (n.mine >= MINE) throw no(`${MINE} things of yours stand near here already. Take one away first, or choose a place some hundred metres away.`, 409) }
+        const alone = hidden ?? !!old?.private, moves = !old || old.x !== x || old.y !== y
+        // What only one person sees takes no room from the others.
+        if (moves || (!!old.private && !alone)) { const n = sql('select coalesce(sum(private = 0), 0) n, coalesce(sum(owner = ?), 0) mine from spots where x = ? and y = ?').get(owner, x, y); if (!alone && n.n >= SQUARE) throw no('So many things stand here already that phones could not draw more. Choose a place some hundred metres away.', 409); if (moves && n.mine >= MINE) throw no(`${MINE} things of yours stand near here already. Take one away first, or choose a place some hundred metres away.`, 409) }
         if (!old && sql('select count(*) n from spots where owner = ?').get(owner).n >= SPOTS) throw no(`${SPOTS} things of yours stand in the world already. Take one away first.`, 409)
-        const key = id ?? newId(); if (old) { news(old.x, old.y); sql('update spots set x = ?, y = ?, lat = ?, lon = ?, turn = ?, lift = ?, low = ?, hides = ? where id = ?').run(x, y, lat, lon, turn, lift, +low, +hides, id) } else sql('insert into spots values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(key, thing, owner, x, y, lat, lon, turn, lift, +low, +hides, now())
+        const key = id ?? newId(); if (old) { news(old.x, old.y); sql('update spots set x = ?, y = ?, lat = ?, lon = ?, turn = ?, lift = ?, low = ?, hides = ?, private = ? where id = ?').run(x, y, lat, lon, turn, lift, +low, +hides, +alone, id) } else sql('insert into spots (id, thing, owner, x, y, lat, lon, turn, lift, low, hides, time, private) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(key, thing, owner, x, y, lat, lon, turn, lift, +low, +hides, now(), +alone)
         news(x, y); return [store.spot(key), old] })
     },
     away(id) { const s = store.spot(id); if (s) once(() => { sql('delete from spots where id = ?').run(id); news(s.x, s.y) }); return s ?? null },
     /// The places in a square and the eight around it, and the number that says whether something changed there.
     near(x, y) { const q = around(x, y); return { n: q.reduce((n, [a, b]) => Math.max(n, sql('select n from news where x = ? and y = ?').get(a, b)?.n ?? 0), 0), list: () => q.flatMap(([a, b]) => sql('select * from spots where x = ? and y = ?').all(a, b)) } },
-    /// Places around a square under which plain houses go away.
-    hiding: (x, y) => around(x, y).flatMap(([a, b]) => sql('select s.*, t.facts from spots s join things t on t.id = s.thing where s.x = ? and s.y = ? and s.hides = 1 order by s.id').all(a, b)).map(s => ({ ...s, size: JSON.parse(s.facts).size })),
+    /// Places around a square under which plain houses go away. The land is the same for everybody, so what only one person sees takes no house away.
+    hiding: (x, y) => around(x, y).flatMap(([a, b]) => sql('select s.*, t.facts from spots s join things t on t.id = s.thing where s.x = ? and s.y = ? and s.hides = 1 and s.private = 0 order by s.id').all(a, b)).map(s => ({ ...s, size: JSON.parse(s.facts).size })),
     // ---- Gifts that came through an AI, so that the same person can take them back
     better: { add: (owner, gift, name) => void sql('insert or replace into better values (?, ?, ?, ?)').run(gift, owner, name, now()), list: owner => sql('select gift, name, time from better where owner = ? order by time desc limit 100').all(owner), has: (owner, gift) => !!sql('select 1 from better where owner = ? and gift = ?').get(owner, gift), drop: gift => void sql('delete from better where gift = ?').run(gift) },
     close: () => db.close(),

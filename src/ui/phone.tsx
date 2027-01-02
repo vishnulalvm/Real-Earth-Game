@@ -69,35 +69,39 @@ function Signs({ close }: { close: () => void }) {
   return <div className="feet signs" role="group" aria-label="Show the others" ref={box}>{GESTURES.map((g, i) => { const { label, icon: Sign } = SIGNS[g]; return <Press key={g} label={label} className="tiny" at={GESTURES.length - 1 - i} onDown={() => { act.gesture(g); choose(true) }}><Sign /></Press> })}</div>
 }
 
-/** On foot: a large button to jump, and beside it lying down, what one could ride, and a small one for waving and so on. */
+/** On foot: a large button to jump, and beside it lying down, what one could ride, and a small one for waving and so on. Who holds a gun has the largest one, the red one, to shoot over them, the scope and the bag beside that, and puts it down where one rides at other times. */
 function Feet() {
-  const beside = useUI((s) => s.beside && !s.offer), bike = useUI((s) => s.bike), lies = useUI((s) => s.lies), panel = useUI((s) => s.panel !== null), [signs, setSigns] = useState(false)
+  const beside = useUI((s) => s.beside && !s.offer), bike = useUI((s) => s.bike), fly = useUI((s) => s.fly), lies = useUI((s) => s.lies), gun = useUI((s) => s.gun), take = useUI((s) => s.take), bag = useUI((s) => s.bag), scope = useUI((s) => s.scope > 0), panel = useUI((s) => s.panel !== null), [signs, setSigns] = useState(false)
   useEffect(() => { if (panel || lies) setSigns(false) }, [panel, lies]); if (signs) return <Signs close={() => setSigns(false)} />
   return (
     <div className="feet">
       {!lies && <button type="button" className="round tiny show" aria-label="Show the others" style={{ '--at': 3 } as CSSProperties} onClick={() => setSigns(true)}><Icon.Wave /></button>}
-      {beside && <button type="button" className="round ride" aria-label={bike ? 'Ride' : 'Drive'} style={{ '--at': 2 } as CSSProperties} onClick={() => act.ride()}>{bike ? <Icon.Bike /> : <Icon.Jeep />}</button>}
+      {gun && !beside && <button type="button" className="round put" aria-label="Put down" style={{ '--at': 2 } as CSSProperties} onClick={() => act.putDown()}><Icon.PutDown /></button>}
+      {beside && <button type="button" className="round ride" aria-label={take ? 'Take' : fly ? 'Fly' : bike ? 'Ride' : 'Drive'} style={{ '--at': 2 } as CSSProperties} onClick={() => act.ride()}>{take ? <Icon.Shoot /> : fly ? <Icon.Fly /> : bike ? <Icon.Bike /> : <Icon.Jeep />}</button>}
       <Press label={lies ? 'Stand up' : 'Lie down'} className="lie" at={1} on={lies} onDown={() => act.lie()}><span className="swap" key={String(lies)}>{lies ? <Icon.Stand /> : <Icon.Lie />}</span></Press>
       <Press label="Jump" className="large" onDown={act.jump}><Icon.Jump /></Press>
+      {gun && <Press label="Shoot" className="shoot" at={1} onDown={() => act.shoot()}><Icon.Fire /></Press>}
+      {gun && <Press label="Scope" className="scopes" at={2} on={scope} onDown={() => act.scope()}><Icon.Scope /></Press>}
+      {(gun || bag) && <Press label={bag ? `Take the ${bag} out of the bag` : 'Into the bag'} className={bag ? 'bag full' : 'bag'} at={bag ? 1 : 3} onDown={() => act.pack()}><Icon.Bag /></Press>}
     </div>
   )
 }
 
-/** In the jeep and on a bike: the left thumb goes forward and back, the right one to the sides. Two opposite arrows at once are none. */
+/** In the jeep and on a bike: the left thumb goes forward and back, the right one to the sides, and with what flies also up and down. Two opposite arrows at once are none. */
 function Wheel() {
-  const bike = useUI((s) => s.bike), horn = useUI((s) => s.horn), lamps = useUI((s) => s.lamps), tipped = useUI((s) => s.tipped), panel = useUI((s) => s.panel !== null), held = useRef({ up: 0, down: 0, left: 0, right: 0 })
-  useEffect(() => () => act.stick(0, 0, false), [])
+  const bike = useUI((s) => s.bike), fly = useUI((s) => s.fly), horn = useUI((s) => s.horn), lamps = useUI((s) => s.lamps), tipped = useUI((s) => s.tipped), panel = useUI((s) => s.panel !== null), held = useRef({ up: 0, down: 0, left: 0, right: 0 })
+  useEffect(() => () => { act.stick(0, 0, false); act.rise(0) }, [])
   // A panel hides the arrows to the sides: the wheel goes straight.
   useEffect(() => { const h = held.current; if (panel && (h.left || h.right)) { h.left = h.right = 0; act.stick(0, h.up - h.down, false) } }, [panel])
   const arrow = (way: 'up' | 'down' | 'left' | 'right', label: string) => { const go = (on: 0 | 1) => { const h = held.current; h[way] = on; act.stick(h.right - h.left, h.up - h.down, false) }; return <Press key={way} label={label} className={`arrow ${way}`} onDown={() => go(1)} onUp={() => go(0)}><Icon.Arrow /></Press> }
   return (
     <>
-      <div className="pedals"><Press label="Brake" className="tiny brake" at={1} onDown={() => act.brake(true)} onUp={() => act.brake(false)}><Icon.Brake /></Press><div>{arrow('up', 'Forward')}{arrow('down', 'Back')}</div></div>
-      <div className="wheel">
-        <Press label="Lights" className="tiny lamps" at={3} on={lamps} onDown={act.lamps}><Icon.Lamp /></Press>
+      <div className="pedals">{!fly && <Press label="Brake" className="tiny brake" at={1} onDown={() => act.brake(true)} onUp={() => act.brake(false)}><Icon.Brake /></Press>}<div>{arrow('up', 'Forward')}{arrow('down', 'Back')}</div></div>
+      <div className={fly ? 'wheel flies' : 'wheel'}>
+        {fly ? <><Press label="Go up" className="arrow rise" at={2} onDown={() => act.rise(1)} onUp={() => act.rise(0)}><Icon.Rise /></Press><Press label="Go down" className="arrow sink" at={2} onDown={() => act.rise(-1)} onUp={() => act.rise(0)}><Icon.Rise /></Press></> : <Press label="Lights" className="tiny lamps" at={3} on={lamps} onDown={act.lamps}><Icon.Lamp /></Press>}
         <button type="button" className="round tiny ride" aria-label={bike ? 'Get off' : 'Get out'} style={{ '--at': 1 } as CSSProperties} onClick={() => act.ride()}><Icon.Out /></button>
         {tipped ? <Press label="Back on the wheels" className="arrow lift" onDown={act.lift}><Icon.Lift /></Press> : <>{arrow('left', 'Left')}{arrow('right', 'Right')}</>}
-        {horn && <Press label="Horn" className="tiny horn" at={2} onDown={act.horn}><Icon.Horn /></Press>}
+        {horn && !fly && <Press label="Horn" className="tiny horn" at={2} onDown={act.horn}><Icon.Horn /></Press>}
       </div>
     </>
   )

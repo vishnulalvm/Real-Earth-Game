@@ -1,13 +1,16 @@
 // Things in the world: made by an AI, put at a place for good, seen by everybody, and only taken away by who put them there. And how the land and the avatars go with them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { asking, box, file as glb, newKey } from './asking.mjs'
 import { HOUSE, X, Y, spot, until, world } from './makers.mjs'
 import { readPackage } from './reading.mjs'
 import { readGlb } from '../mcp/glb.mjs'
 import { isCode } from '../../src/person/avatar.ts'
+import { openStore } from '../shared/store.mjs'
 
 const HERE = (() => { const [[a, b], [c, d]] = [spot(HOUSE[0]), spot(HOUSE[2])]; return { lat: (b + d) / 2, lon: (a + c) / 2 } })(), HUT = { name: 'Hut', what: 'house', parts: [box({ name: 'walls', size: [12, 3, 12], at: [0, 1.5, 0] }), box({ name: 'roof', size: [13, 0.3, 13], at: [0, 3.1, 0], color: '#8f3f2a' })] }
 /// A person with a page and an AI.
@@ -20,14 +23,14 @@ const at = (p, more = {}) => ({ 'AI-Here': `${p.lat},${p.lon},${more.heading ?? 
 test('a thing that an AI made is saved, stands at a place for good, and everybody sees it', async t => {
   const w = await world(t), a = person(w), b = person(w); await a.waits(); const m = await a.tool('make_asset', HUT); assert(!m.bad, m.said)
   const [lib] = await a.mine(); assert.equal(lib.short, m.id); assert.equal(lib.kind, 'thing'); assert.equal(lib.wide, 13); assert.match(lib.small, /^data:image\/png/); assert.equal((await a.waits()).things[0].lib, lib.id)
-  assert.deepEqual((await b.near()).body, { n: 0, owner: false, things: {}, spots: [] }); const p = await a.tool('place_asset', { id: m.id, ...HERE, turn: 90 }); assert(!p.bad, p.said); assert.match(p.said, /Everybody who comes there sees it/)
+  assert.deepEqual((await b.near()).body, { n: 0, owner: false, things: {}, spots: [] }); const p = await a.tool('place_asset', { public: true, id: m.id, ...HERE, turn: 90 }); assert(!p.bad, p.said); assert.match(p.said, /It is public: everybody who comes there sees it/)
   const seen = (await b.near()).body, own = (await a.near()).body; assert.equal(seen.spots.length, 1); assert.equal(seen.spots[0].mine, false); assert.equal(own.spots[0].mine, true); assert.equal(seen.spots[0].turn, 90); assert(Math.abs(seen.spots[0].lat - HERE.lat) < 1e-9); assert.equal(seen.things[lib.id].name, 'Hut'); assert.deepEqual(seen.things[lib.id].size, [13, 3.25, 13])
   assert.equal((await b.near(`?have=${seen.n}`)).status, 204); const f = await w.call(`/api/things/file/${lib.id}?rev=1`); assert.equal(f.status, 200); assert.equal(f.heads.get('content-type'), 'model/gltf-binary'); assert.match(f.heads.get('cache-control'), /max-age/); assert(readGlb(f.body).triangles > 20)
   // A better one is there at once, under a new number, and the old file is gone.
   const c = await a.tool('change_asset', { id: m.id, edit: [{ name: 'walls', color: '#2244aa' }] }); assert.match(c.said, /stands at 1 place in the world/); const next = (await b.near(`?have=${seen.n}`)).body; assert.equal(next.things[lib.id].rev, 2); assert.equal((await w.call(`/api/things/file/${lib.id}?rev=1`)).status, 404); assert.equal(readdirSync(join(w.root, 'things', 'files')).length, 1)
   // Nobody else can move it or take it away: not through the page, and not through an AI.
   const s = own.spots[0].id; await b.waits(); assert.equal((await b.post('/api/things/put', { spot: s, ...HERE, turn: 0 })).status, 404); assert.equal((await b.post('/api/things/put', { thing: lib.id, ...HERE, turn: 0 })).status, 404); assert.equal((await b.post('/api/things/away', { spot: s })).status, 401); assert.equal((await b.post('/api/things/delete', { thing: lib.id })).status, 404)
-  assert((await b.tool('take_away', { place: s })).bad); assert((await b.tool('remove_asset', { id: m.id })).bad); assert((await b.tool('place_asset', { id: m.id, ...HERE })).bad); assert((await b.tool('place_asset', { move: s, ...HERE })).bad); assert.equal((await a.near()).body.spots.length, 1)
+  assert((await b.tool('take_away', { place: s })).bad); assert((await b.tool('remove_asset', { id: m.id })).bad); assert((await b.tool('place_asset', { public: true, id: m.id, ...HERE })).bad); assert((await b.tool('place_asset', { move: s, ...HERE })).bad); assert.equal((await a.near()).body.spots.length, 1)
   // Its owner moves it through the page, and the AI knows that.
   assert.equal((await a.post('/api/things/put', { spot: s, lat: HERE.lat + 0.0003, lon: HERE.lon, turn: 365, lift: 1.5 })).body.spot, s); assert.match((await a.tool('list_assets')).said, new RegExp(`stands at place ${s}: .*front to 5° \\(north\\), 1.5 m over the ground`))
   assert.equal((await a.post('/api/things/away', { spot: s })).status, 204); assert.deepEqual((await b.near()).body.spots, []); assert.equal((await a.mine()).length, 1)
@@ -37,29 +40,47 @@ test('a thing that an AI made is saved, stands at a place for good, and everybod
   await a.post('/api/things/put', { thing: lib.id, ...HERE, turn: 0 }); assert.match((await a.tool('remove_asset', { id: m.id })).said, /is deleted, also from 1 place/); assert.deepEqual(await a.mine(), []); assert.equal((await a.near()).body.spots.length, 0); assert.equal(readdirSync(join(w.root, 'things', 'files')).length, 0); assert.deepEqual((await a.waits()).gone, [m.id])
 })
 test('what was made before the game asked for the first time is saved then, and a link that is over opens nothing', async t => {
-  const w = await world(t), a = person(w), b = person(w), m = await a.tool('make_asset', HUT); assert(!m.bad); assert.match((await a.tool('place_asset', { id: m.id, ...HERE })).said, /game has to be open once/); assert.match((await a.tool('make_avatar', { name: 'x' })).said, /game has to be open once/)
-  await a.waits(); await until(async () => (await a.mine()).length === 1); assert(!(await a.tool('place_asset', { id: m.id, ...HERE })).bad)
+  const w = await world(t), a = person(w), b = person(w), m = await a.tool('make_asset', HUT); assert(!m.bad); assert.match((await a.tool('place_asset', { public: true, id: m.id, ...HERE })).said, /game has to be open once/); assert.match((await a.tool('make_avatar', { name: 'x' })).said, /game has to be open once/)
+  await a.waits(); await until(async () => (await a.mine()).length === 1); assert(!(await a.tool('place_asset', { public: true, id: m.id, ...HERE })).bad)
   // Somebody else who got the link does not get the library: it belongs to the first page.
-  const thief = { ...at(HERE), 'My-Key': b.key, 'AI-Key': a.link }; await fetch(`${w.at}/api/ai`, { headers: thief }); assert.equal((await b.mine()).length, 0); assert.match((await a.tool('place_asset', { id: m.id })).said, /not known where the player is/)
+  const thief = { ...at(HERE), 'My-Key': b.key, 'AI-Key': a.link }; await fetch(`${w.at}/api/ai`, { headers: thief }); assert.equal((await b.mine()).length, 0); assert.match((await a.tool('place_asset', { public: true, id: m.id })).said, /not known where the player is/)
   await a.page('/end', {}); assert.equal((await a.page()).status, 410); await assert.rejects(a.tool('list_assets'), /404/); assert.equal((await a.mine()).length, 1)
   const text = readFileSync(join(w.root, 'things', 'things.db'), 'latin1') + readFileSync(join(w.root, 'things', 'things.db-wal'), 'latin1'); for (const k of [a.key, a.link, b.key]) assert(!text.includes(k))
 })
 test('"here" is where the player stands: in front, beside, and it looks at the player', async t => {
-  const w = await world(t), a = person(w); await a.waits(); const m = await a.tool('make_asset', { name: 'Stool', parts: [box({ size: [0.4, 0.5, 0.4] })] }); assert.match((await a.tool('place_asset', { id: m.id })).said, /not known where the player is/)
-  await a.waits(at(HERE, { heading: 90 })); const p = await a.tool('place_asset', { id: m.id, ahead: 10, right: 2 }); assert(!p.bad, p.said); const [s] = (await a.near()).body.spots, east = (s.lon - HERE.lon) * 111319.49 * Math.cos(HERE.lat * Math.PI / 180), north = (s.lat - HERE.lat) * 111319.49
+  const w = await world(t), a = person(w); await a.waits(); const m = await a.tool('make_asset', { name: 'Stool', parts: [box({ size: [0.4, 0.5, 0.4] })] }); assert.match((await a.tool('place_asset', { public: true, id: m.id })).said, /not known where the player is/)
+  await a.waits(at(HERE, { heading: 90 })); const p = await a.tool('place_asset', { public: true, id: m.id, ahead: 10, right: 2 }); assert(!p.bad, p.said); const [s] = (await a.near()).body.spots, east = (s.lon - HERE.lon) * 111319.49 * Math.cos(HERE.lat * Math.PI / 180), north = (s.lat - HERE.lat) * 111319.49
   assert(Math.abs(east - 10) < 0.05, `${east}`); assert(Math.abs(north + 2) < 0.05, `${north}`); assert(Math.abs(s.turn - 281.3) < 0.5, `${s.turn}`); assert.match(p.said, /10 m east of the player/)
-  const many = await a.tool('place_asset', { id: m.id, ahead: 5, more: [{ east: 3, north: 0 }, { east: 6, north: 0, turn: 45 }] }); assert.match(many.said, /stands at 3 places/); assert.equal((await a.near()).body.spots.length, 4); assert.match((await a.tool('take_away', { id: m.id })).said, /from 4 places/)
-  for (const [q, re] of [[{ id: m.id, lat: 5 }, /belong together/], [{ id: m.id, lat: 95, lon: 5 }, /wrong way round/], [{ id: m.id, lift: 900 }, /"lift"/], [{ id: 'stool-0', lat: 1, lon: 1 }, /There are: stool-/], [{ id: m.id, more: 'x' }, /"more" is a list/], [{ id: m.id, turn: 'north' }, /"turn" must be a number/]]) { const r = await a.tool('place_asset', q); assert(r.bad, JSON.stringify(q)); assert.match(r.said, re) }
+  const many = await a.tool('place_asset', { public: true, id: m.id, ahead: 5, more: [{ east: 3, north: 0 }, { east: 6, north: 0, turn: 45 }] }); assert.match(many.said, /stands at 3 places/); assert.equal((await a.near()).body.spots.length, 4); assert.match((await a.tool('take_away', { id: m.id })).said, /from 4 places/)
+  for (const [q, re] of [[{ id: m.id, lat: 5 }, /belong together/], [{ id: m.id, lat: 95, lon: 5 }, /wrong way round/], [{ id: m.id, lift: 900 }, /"lift"/], [{ id: 'stool-0', lat: 1, lon: 1 }, /There are: stool-/], [{ id: m.id, more: 'x' }, /"more" is a list/], [{ id: m.id, turn: 'north' }, /"turn" must be a number/]]) { const r = await a.tool('place_asset', { public: true, ...q }); assert(r.bad, JSON.stringify(q)); assert.match(r.said, re) }
   // A wrong place is no place.
-  for (const wrong of ['1,2', 'a,b,c', '99,10,0', '10,200,0', '10,76,0;drop']) { const c = person(w); await c.waits({ 'AI-Here': wrong }); const n = await c.tool('make_asset', { name: 'x', parts: [box()] }); assert((await c.tool('place_asset', { id: n.id })).bad, wrong) }
+  for (const wrong of ['1,2', 'a,b,c', '99,10,0', '10,200,0', '10,76,0;drop']) { const c = person(w); await c.waits({ 'AI-Here': wrong }); const n = await c.tool('make_asset', { name: 'x', parts: [box()] }); assert((await c.tool('place_asset', { public: true, id: n.id })).bad, wrong) }
 })
 test('a plain house goes away under a hand-made one, for everybody, and comes back', async t => {
   const w = await world(t), a = person(w); await a.waits(); const before = (await w.square(X, Y)).body, first = readPackage(before); assert.equal(first.buildings.length, 1); const since = (await w.call('/api/changes?since=0')).body.now
-  const m = await a.tool('make_asset', HUT), p = await a.tool('place_asset', { id: m.id, ...HERE, instead_of_house: true }); assert.match(p.said, /plain house there goes away/); await until(async () => await houses(w) === 0)
+  const m = await a.tool('make_asset', HUT), p = await a.tool('place_asset', { public: true, id: m.id, ...HERE, instead_of_house: true }); assert.match(p.said, /plain house there goes away/); await until(async () => await houses(w) === 0)
   const changes = (await w.call(`/api/changes?since=${since}`)).body.squares; assert(changes.some(([x, y, v]) => x === X && y === Y && v === 2), JSON.stringify(changes)); const after = (await w.square(X, Y)).body, { sections, ...rest } = readPackage(after); assert.equal(rest.version, 2); assert.equal(rest.roads.length, first.roads.length); assert(Buffer.compare(sections['HGT '], first.sections['HGT ']) === 0)
   // Moved away: that house is back. And a thing that hides nothing leaves it.
   const s = (await a.near()).body.spots[0].id; await a.tool('place_asset', { move: s, east: 300, ...HERE }); await until(async () => await houses(w) === 1); await a.tool('place_asset', { move: s, ...HERE, instead_of_house: false }); assert.equal(await houses(w), 1)
   await a.tool('place_asset', { move: s, instead_of_house: true }); await until(async () => await houses(w) === 0); await a.tool('take_away', { place: s }); await until(async () => await houses(w) === 1)
+})
+test('public or private: the AI has to ask, and what is private only its owner sees', async t => {
+  const w = await world(t), a = person(w), b = person(w); await a.waits(); await b.waits(); const m = await a.tool('make_asset', HUT), [lib] = await a.mine()
+  const asks = await a.tool('place_asset', { id: m.id, ...HERE }); assert(asks.bad); assert.match(asks.said, /Ask the player first: "Public or private\?"/); assert((await a.tool('place_asset', { id: m.id, ...HERE, public: 'no' })).bad); assert.equal((await a.near()).body.spots.length, 0)
+  const p = await a.tool('place_asset', { id: m.id, ...HERE, public: false, instead_of_house: true }); assert(!p.bad, p.said); assert.match(p.said, /It is private: only this player sees it/); assert.match(p.said, /plain house of the map stays there/)
+  // The others get nothing of it: not in the list, not through an AI, and not in the land.
+  const own = (await a.near()).body, s = own.spots[0]; assert.equal(s.private, true); assert.equal(s.mine, true); assert.equal((await a.mine())[0].spots[0].private, true); for (const heads of [b.heads, {}, w.owner]) { const { spots, things } = (await w.call(`/api/things/near/15/${X}/${Y}`, { headers: heads })).body; assert.deepEqual([spots, things], [[], {}]) }
+  assert(!/Hut/.test((await b.tool('look_at_place', HERE)).said)); assert.match((await a.tool('look_at_place', HERE)).said, /"Hut" \(this player's, place .*private/); assert.equal(await houses(w), 1); assert.equal((await b.post('/api/things/seen', { spot: s.id, did: 'came' })).status, 404)
+  // A card of somebody does not tell where it is.
+  const board = await a.tool('make_asset', { ...HUT, name: 'Board' }); await a.tool('place_asset', { id: board.id, ...HERE, east: 30, public: true }); const other = (await a.mine()).find(o => o.name === 'Board'); assert.equal((await a.post('/api/things/card', { thing: other.id, card: { title: 'This way', to: s.id } })).status, 200); assert.equal((await b.near()).body.things[other.id].card.to, null)
+  // It is moved and stays private. Then it is for everybody, at the same place, and the plain house goes.
+  assert.equal((await a.post('/api/things/put', { spot: s.id, ...HERE, turn: 20, hides: true })).status, 200); assert.equal((await b.near()).body.spots.length, 1); const open = await a.tool('place_asset', { move: s.id, public: true }); assert.match(open.said, /stands where it was now\. It is public/)
+  const seen = (await b.near()).body.spots.find(o => o.id === s.id); assert.equal(seen.private, false); assert.equal(seen.turn, 20); assert(Math.abs(seen.lat - HERE.lat) < 1e-9); assert.equal((await b.near()).body.things[other.id].card.to.spot, s.id); await until(async () => await houses(w) === 0)
+  assert.equal((await a.post('/api/things/put', { spot: s.id, ...HERE, turn: 20, hides: true, private: true })).status, 200); assert.equal((await b.near()).body.spots.length, 1); await until(async () => await houses(w) === 1); assert.match((await a.tool('list_assets')).said, new RegExp(`place ${s.id}: .*private`)); assert.equal(lib.name, 'Hut')
+})
+test('a store from before keeps its places, and they stay public', t => {
+  const root = mkdtempSync(join(tmpdir(), 'earth-old-')); t.after(() => rmSync(root, { recursive: true, force: true })); const s = openStore(root), now = { lat: HERE.lat, lon: HERE.lon, turn: 0, lift: 0, low: false, hides: false }; s.sql("insert into things values ('abcdefghijklmnop', 'me', 'hut', 'thing', 'Hut', 'house', null, '{}', null, null, 0, 1, 0, 0, null)").run(); const [spot1] = s.place('me', { ...now, thing: 'abcdefghijklmnop' }); s.close()
+  const db = new DatabaseSync(join(root, 'things', 'things.db')); db.exec('alter table spots drop column private'); db.close(); const again = openStore(root); assert.equal(again.spot(spot1.id).private, 0); assert.equal(again.place('me', { ...now, id: spot1.id, hidden: true })[0].private, 1); again.close()
 })
 test('an AI looks at a place from above, and makes it better from photos', async t => {
   const w = await world(t, { gifts: { review: false } }), a = person(w); await a.waits(at(HERE)); const l = await a.tool('look_at_place', { radius: 120 }); assert(!l.bad, l.said); assert(l.picture.length > 5000); assert.match(l.said, /\n1: house, \d floors?, walls [\d.]+ m high, roof \w+, [\d.]+ x [\d.]+ m/); assert.match(l.said, /where the player stands/); assert.match(l.said, /No roads are known here/)
@@ -75,7 +96,7 @@ test('an avatar: words, built parts, what others get, and another outfit', async
   const { wear } = await a.waits(); assert(isCode(wear), wear); const got = await w.call(`/api/avatar/${wear}`); assert.equal(got.body.look.top.color, '#6e1423'); assert.equal(got.body.look.hair.style, 'long'); assert.equal(got.body.look.bottom.kind, 'trousers'); assert.equal(got.body.worn, true); assert.equal(got.body.name, 'King'); const g = readGlb((await w.call(`/api/avatar/${wear}/worn`)).body); assert.deepEqual(g.json.nodes.map(n => n.name).sort(), ['armL', 'armR', 'head', 'worn'])
   await a.page('/had', { wear }); assert.equal((await a.waits()).wear, null); const c = await a.tool('change_avatar', { id: m.id, top: { color: '#1f5fbf' }, remove: ['ring'] }); assert(!c.bad, c.said); const second = (await a.waits()).wear; assert.notEqual(second, wear); assert.equal((await w.call(`/api/avatar/${second}`)).body.look.top.pattern, 'border')
   const o = await a.tool('change_avatar', { id: m.id, as_new: 'Swimmer', wear: [], top: { kind: 'none' }, put_on: false }); assert(!o.bad, o.said); assert.equal((await a.mine()).length, 2); assert.equal((await a.waits()).wear, second); assert.match((await a.tool('list_assets')).said, /Avatars:\n/); const swim = (await a.mine()).find(x => x.name === 'Swimmer'); assert.equal((await w.call(`/api/avatar/a-${swim.id}.1`)).body.worn, false); assert.equal((await w.call(`/api/avatar/a-${swim.id}.1/worn`)).status, 404)
-  assert((await a.tool('place_asset', { id: m.id, ...HERE })).bad); await b.waits(); assert((await b.tool('change_avatar', { id: m.id, skin: '#000000' })).bad); assert.equal((await a.post('/api/things/put', { thing: swim.id, ...HERE, turn: 0 })).status, 404); assert.match((await a.tool('change_avatar', { id: m.id, put_on: true })).said, /has "King" on/)
+  assert((await a.tool('place_asset', { public: true, id: m.id, ...HERE })).bad); await b.waits(); assert((await b.tool('change_avatar', { id: m.id, skin: '#000000' })).bad); assert.equal((await a.post('/api/things/put', { thing: swim.id, ...HERE, turn: 0 })).status, 404); assert.match((await a.tool('change_avatar', { id: m.id, put_on: true })).said, /has "King" on/)
   for (const [q, re] of [[{}, /"name" is missing/], [{ name: 'x', top: { kind: 'dragon' } }, /"top.kind" must be one of/], [{ name: 'x', skin: 'zzz' }, /"skin" must be a colour/], [{ name: 'x', wear: [{ shape: 'box', size: [1, 1, 1] }] }, /"on" says on which place/], [{ name: 'x', wear: [{ on: 'head', shape: 'box', size: [9, 1, 1] }] }, /farther than/]]) { const r = await a.tool('make_avatar', q); assert(r.bad, JSON.stringify(q)); assert.match(r.said, re) }
   await a.tool('remove_asset', { id: m.id }); assert.equal((await w.call(`/api/avatar/${second}`)).status, 404)
 })
@@ -86,6 +107,6 @@ test('the page: an own 3D file goes into the library, and what is wrong is refus
   assert.equal((await w.call('/api/things/near/15/99999/5')).status, 400); assert.equal((await w.call('/api/things/file/aaaaaaaaaaaaaaaa?rev=1')).status, 404); assert.equal((await w.call('/api/avatar/a-aaaaaaaaaaaaaaaa.1')).status, 404)
 })
 test('nobody fills a place up, and all of it is there after a new start', async t => {
-  const w = await world(t), a = person(w); await a.waits(); const m = await a.tool('make_asset', { name: 'Pole', parts: [box()] }), row = Array.from({ length: 29 }, (_, i) => ({ east: i + 1, north: 0 })); assert(!(await a.tool('place_asset', { id: m.id, ...HERE, more: row })).bad); const full = await a.tool('place_asset', { id: m.id, ...HERE }); assert(full.bad); assert.match(full.said, /30 things of yours stand near here/)
+  const w = await world(t), a = person(w); await a.waits(); const m = await a.tool('make_asset', { name: 'Pole', parts: [box()] }), row = Array.from({ length: 29 }, (_, i) => ({ east: i + 1, north: 0 })); assert(!(await a.tool('place_asset', { public: true, id: m.id, ...HERE, more: row })).bad); const full = await a.tool('place_asset', { public: true, id: m.id, ...HERE }); assert(full.bad); assert.match(full.said, /30 things of yours stand near here/)
   assert.equal((await a.near()).body.spots.length, 30); assert.equal((await a.mine())[0].spots.length, 30)
 })

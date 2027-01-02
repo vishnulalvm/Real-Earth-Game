@@ -8,7 +8,7 @@ export type JeepView = 'behind' | 'driver'
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v), turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), glide = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
 export function createJeepCamera(camera: PerspectiveCamera, ground: Ground, physics: Physics, calm: boolean, head: { x: number; y: number; z: number } = EYES) {
   const at = new Vector3(), look = { x: 0, y: 0, z: 0 }, from = new Vector3(), first = new Quaternion(), eyes = new Vector3(), e = new Euler(0, 0, 0, 'YXZ'), goal = new Vector3(), aim = new Quaternion()
-  let view: JeepView = 'behind', yaw = 0, side = 0, wantSide = 0, tip = 0, wantTip = 0, far: number = EYE.far, wantFar: number = EYE.far, rest = 9, ahead = 0, high = 0, room = 1e9, t = 1, long = 1, nod = 0, bank = 0
+  let view: JeepView = 'behind', yaw = 0, side = 0, wantSide = 0, tip = 0, wantTip = 0, far: number = EYE.far, wantFar: number = EYE.far, rest = 9, ahead = 0, high = 0, grown = 1, over = 0, room = 1e9, t = 1, long = 1, nod = 0, bank = 0
   const fly = (seconds: number) => { from.copy(camera.position); first.copy(camera.quaternion); t = 0; long = calm ? 0.01 : seconds }
   return {
     get view() { return view },
@@ -17,6 +17,8 @@ export function createJeepCamera(camera: PerspectiveCamera, ground: Ground, phys
     next() { view = view === 'behind' ? 'driver' : 'behind'; side = wantSide = tip = wantTip = 0; fly(0.9) },
     turn(dx: number, dy: number) { rest = 0; wantSide = view === 'behind' ? wantSide + dx : clamp(wantSide + dx, -2.4, 2.4); wantTip = clamp(wantTip + dy, view === 'behind' ? -0.35 : -0.9, view === 'behind' ? 0.95 : 0.9) },
     face(rad: number, heading: number) { rest = -1; wantSide = side + turn(rad - (view === 'behind' ? yaw : heading) - side) },
+    /** What is larger than the jeep is seen from so many times as far, and from so many metres higher. */
+    size(times: number, higher: number) { grown = times; over = higher },
     zoom(by: number) { wantFar = clamp(wantFar * 0.8 ** by, 4, 16) },
     shift(x: number, z: number) { from.x += x; from.z += z },
     /** False: one looks through the eyes of the driver, so do not draw them. */
@@ -27,10 +29,10 @@ export function createJeepCamera(camera: PerspectiveCamera, ground: Ground, phys
       side += (wantSide - side) * ease(16); tip += (wantTip - tip) * ease(16); far += (wantFar - far) * ease(6); yaw += turn(heading - yaw) * ease(EYE.follow * (0.45 + Math.min(fast / 9, 1)))
       ahead += (speed * EYE.ahead - ahead) * ease(1.6); high = Math.abs(high - place.y) > 4 ? place.y : high + (place.y - high) * ease(9)
       if (view === 'behind') {
-        const a = yaw + side, down = EYE.down + tip - Math.min(fast / 25, 1) * 0.045, d0 = far * (1 + 0.1 * Math.min(fast / 22, 1)), c = Math.cos(down)
-        at.set(place.x + Math.sin(heading) * ahead * 0.55, high + EYE.high, place.z - Math.cos(heading) * ahead * 0.55); look.x = -Math.sin(a) * c; look.y = Math.sin(down); look.z = Math.cos(a) * c
+        const a = yaw + side, down = EYE.down + tip - Math.min(fast / 25, 1) * 0.045, d0 = far * grown * (1 + 0.1 * Math.min(fast / 22, 1)), c = Math.cos(down)
+        at.set(place.x + Math.sin(heading) * ahead * 0.55, high + EYE.high + over, place.z - Math.cos(heading) * ahead * 0.55); look.x = -Math.sin(a) * c; look.y = Math.sin(down); look.z = Math.cos(a) * c
         // From over the jeep back to the camera: what is between them brings it closer at once, and lets it go slowly.
-        eyes.set(place.x, high + EYE.high + 0.25, place.z); goal.set(at.x + look.x * d0, at.y + look.y * d0, at.z + look.z * d0); aim.identity(); const dx = goal.x - eyes.x, dy = goal.y - eyes.y, dz = goal.z - eyes.z, whole = Math.hypot(dx, dy, dz) || 1, free = Math.max(physics.free(eyes, { x: dx / whole, y: dy / whole, z: dz / whole }, whole + 0.4) - 0.4, 0.8) / whole
+        eyes.set(place.x, high + EYE.high + over + 0.25, place.z); goal.set(at.x + look.x * d0, at.y + look.y * d0, at.z + look.z * d0); aim.identity(); const dx = goal.x - eyes.x, dy = goal.y - eyes.y, dz = goal.z - eyes.z, whole = Math.hypot(dx, dy, dz) || 1, free = Math.max(physics.free(eyes, { x: dx / whole, y: dy / whole, z: dz / whole }, whole + 0.4) - 0.4, 0.8) / whole
         room = free < room ? free : Math.min(room + Math.max(dt * 0.4, (free - room) * ease(2.5)), 1); const k = Math.min(room, 1); goal.set(eyes.x + dx * k, eyes.y + dy * k, eyes.z + dz * k)
         for (const part of [0.5, 1]) { const land = ground.height(eyes.x + dx * k * part, eyes.z + dz * k * part); if (land !== null) goal.y = Math.max(goal.y, land + 0.55) }
         aim.setFromEuler(e.set(-Math.asin(clamp((goal.y - at.y) / Math.max(goal.distanceTo(at), 0.5), -1, 1)), -a, 0))

@@ -110,8 +110,8 @@ test('what makes no sense ends the connection and disturbs nobody', () => {
 })
 test('no bytes of a page can break the others', () => {
   const { come, wait, w } = world(), a = come(), b = come({ at: off(30) }); wait(); let seed = 5; const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 8 & 255
-  for (let i = 0; i < 3000; i++) { const c = Buffer.from(Array.from({ length: PLACE }, next)); b.me.bytes(c); if (i % 3 === 0) wait(0.1) } assert.equal(a.end + b.end, 0); for (const g of a.got) for (let i = 1; i < g.length; i += PLACE + 1) assert((g[i] & 7) <= 4)
-  b.me.bytes(Buffer.alloc(PLACE, 255)); b.me.bytes(where([0, 0])); wait(2); b.me.bytes(where([32767.999, 32767.999])); wait(2); wait(60); b.go(off(20)); wait(2); assert.equal(a.list().length, 1); a.me.gone(); b.me.gone(); assert.deepEqual({ ...w.count(), addresses: 0 }, { people: 0, rooms: 0, cells: 0, addresses: 0 })
+  for (let i = 0; i < 3000; i++) { const c = Buffer.from(Array.from({ length: PLACE }, next)); b.me.bytes(c); if (i % 3 === 0) wait(0.1) } assert.equal(a.end + b.end, 0); for (const g of a.got) for (let i = 1; i < g.length; i += PLACE + 1) assert([0, 1, 2, 3, 4, 6, 7].includes(g[i] & 7))
+  b.me.bytes(Buffer.alloc(PLACE, 255)); b.me.bytes(where([0, 0])); wait(2); b.me.bytes(where([32767.999, 32767.999])); wait(2); wait(60); b.go(off(20)); wait(2); assert.equal(a.list().length, 1); a.me.gone(); b.me.gone(); assert.deepEqual({ ...w.count(), addresses: 0 }, { people: 0, rooms: 0, cells: 0, beasts: 0, addresses: 0 })
   const { come: come2, clock, w: w2 } = world(), x = come2(), y = come2({ at: off(5) }); y.got.length = 0; for (let i = 0; i < 200; i++) { x.go(off(i)); w2.tick() } assert.equal(y.got.length, 30); clock.t += 1000; for (let i = 0; i < 50; i++) { x.go(off(i)); w2.tick() } assert.equal(y.got.length, 50); assert.equal(x.end, 0)
 })
 test('patience and the number of people have an end', () => {
@@ -133,7 +133,56 @@ test('two thousand people at once stay cheap, also all in one place', t => {
 })
 test('a card holds only what others may see', () => {
   assert.equal(nameOf('  Anu\n\u202egnp.exe\u0000  '), 'Anu gnp.exe'); assert.equal([...new Intl.Segmenter().segment(nameOf('👨‍👩‍👧'.repeat(50)))].length <= 20, true); assert.equal(nameOf('ന്‍ മലയാളം'), 'ന്‍ മലയാളം'); assert.equal(nameOf({}), ''); assert.equal(nameOf('x'.repeat(99)).length, 20)
-  assert.deepEqual(cardOf({ name: 'A', admin: true, parked: [1, 2, 3, '4'] }), { name: 'A', parked: null, look: null }); assert.deepEqual(cardOf({ parked: [1, 2, 1e99, 0] }).parked, null); assert.deepEqual(cardOf(null), { name: '', parked: null, look: null }); assert.equal(cardOf({ look: 'r-rani' }).look, 'r-rani'); for (const look of ['r-', 'a-1.2', '<b>', 7, { a: 1 }, `a-${'x'.repeat(16)}.1;`]) assert.equal(cardOf({ look }).look, null, `${look}`)
+  assert.deepEqual(cardOf({ name: 'A', admin: true, parked: [1, 2, 3, '4'] }), { name: 'A', parked: null, look: null, drives: null, holds: null }); assert.deepEqual(cardOf({ parked: [1, 2, 1e99, 0] }).parked, null); assert.deepEqual(cardOf(null), { name: '', parked: null, look: null, drives: null, holds: null }); assert.equal(cardOf({ look: 'r-rani' }).look, 'r-rani'); for (const look of ['r-', 'a-1.2', '<b>', 7, { a: 1 }, `a-${'x'.repeat(16)}.1;`]) assert.equal(cardOf({ look }).look, null, `${look}`)
+})
+
+const ID = n => `id-${String(n).padStart(13, '0')}`, TRUCK = { thing: ID(1), rev: 2, spot: ID(2), kind: 'truck', seats: 2 }
+test('a card says what one drives and holds, and nothing that is not whole', () => {
+  const bike = { thing: null, rev: 1, spot: null, kind: 'bicycle', seats: 1 }, gun = { thing: ID(3), rev: 1, spot: ID(4), kind: 'gun', seats: 0 }; assert.deepEqual(cardOf({ drives: { ...TRUCK, evil: 1 }, holds: { ...gun, seats: 7 } }), { name: '', parked: null, look: null, drives: TRUCK, holds: gun }); assert.deepEqual(cardOf({ drives: bike }).drives, bike); assert.deepEqual(cardOf({ holds: { ...gun, bag: true } }).holds, { ...gun, bag: true }); assert.deepEqual(cardOf({ holds: { ...gun, bag: 1 } }).holds, gun)
+  for (const bad of [5, 'x', [], {}, { ...TRUCK, thing: 'short' }, { ...TRUCK, thing: `${ID(1)}/` }, { ...TRUCK, spot: 7 }, { ...TRUCK, kind: 'plane' }, { ...TRUCK, kind: 'gun' }, { ...TRUCK, kind: 'toString' }, { ...TRUCK, seats: 8 }, { ...TRUCK, seats: -1 }, { ...TRUCK, seats: 1.5 }, { ...TRUCK, seats: '3' }, { ...TRUCK, rev: 0 }, { ...TRUCK, rev: null }]) assert.equal(cardOf({ drives: bad }).drives, null, JSON.stringify(bad)); assert.equal(cardOf({ holds: TRUCK }).holds, null)
+})
+test('a bus has seven seats, and any other vehicle as many as its card says', () => {
+  const { come, wait } = world(), d = come({ name: 'Ravi' }), on = what => d.me.bytes(where(HOME, what)), all = Array.from({ length: 8 }, (_, i) => { const p = come({ name: `G${i}`, at: off(2 + i / 10) }); p.go(off(2 + i / 10)); return p }); on(6); wait()
+  const id = p => p.list().find(o => o.name === 'Ravi').id, ride = p => { p.send({ ride: id(p) }); return p.said.filter(m => 'ride' in m).at(-1).ride }, out = () => { for (const p of all) p.send({ ride: null }) }
+  assert.deepEqual(all.map(p => ride(p)?.seat ?? null), [1, 2, 3, 4, 5, 6, 7, null]); out()
+  // Number 7 without a card has none. Then the card comes, and it has two.
+  on(7); wait(); assert.equal(ride(all[0]), null); wait(3); d.send({ card: { name: 'Ravi', drives: TRUCK } }); assert.deepEqual(all[0].list().find(o => o.name === 'Ravi').drives, TRUCK); assert.deepEqual(all.slice(0, 3).map(p => ride(p)?.seat ?? null), [1, 2, null])
+  // A new name changes nothing for them. Another vehicle under the same number does.
+  d.send({ card: { name: 'Ravi K', drives: TRUCK } }); assert.equal(d.list().filter(o => o.ride).length, 2); d.send({ card: { name: 'Ravi', drives: { ...TRUCK, spot: ID(9) } } }); assert.equal(d.list().filter(o => o.ride).length, 0); for (const p of [all[0], all[1]]) assert.equal(p.said.filter(m => 'ride' in m).at(-1).ride, null)
+  for (const p of all) assert.equal(p.end, 0)
+})
+/// A row as life.ts writes it.
+const row = (key, at = HOME, { does = 1, pet = 0, speed = 1.2 } = {}) => [key, ID(50), 1, +at[0].toFixed(7), +at[1].toFixed(7), 83.27, -2.14, speed, does, pet]
+test('each living thing is moved by one page, and the others hear of it', () => {
+  const { come, clock, wait, w } = world(), a = come({ name: 'Anu' }), b = come({ name: 'Ravi', at: off(20) }), c = come({ name: 'Mia', at: off(40) }), far = come({ name: 'Far', at: off(50_000) }), herd = p => p.said.filter(m => 'beasts' in m), keys = m => m.list.map(r => r[0]); wait()
+  const say = (p, ...rows) => { clock.t += 250; p.send({ beasts: rows }) }; say(a, row(ID(1)), row(ID(2), off(5))); assert.deepEqual(herd(b).at(-1), { beasts: b.list().find(o => o.name === 'Anu').id, list: [row(ID(1)), row(ID(2), off(5))] }); assert.equal(herd(c).length, 1); assert.deepEqual([herd(a), herd(far)], [[], []])
+  // Who comes second with the same one is not heard, but with another one they are.
+  say(b, row(ID(1), off(9))); assert.equal(herd(a).length, 0); say(b, row(ID(1), off(9)), row(ID(3), off(9))); assert.deepEqual(keys(herd(a).at(-1)), [ID(3)])
+  // One with its owner goes before one without, and stays there.
+  say(b, row(ID(1), off(9), { pet: 1 })); assert.deepEqual(keys(herd(a).at(-1)), [ID(1)]); const n = herd(c).length; say(a, row(ID(1))); say(a, row(ID(1), HOME, { pet: 1 })); assert.equal(herd(c).length, n)
+  // Silent for 3 seconds, or gone: then somebody else may.
+  wait(1); say(a, row(ID(3))); assert.equal(herd(c).length, n); wait(3); say(a, row(ID(3))); assert.deepEqual(keys(herd(c).at(-1)), [ID(3)]); a.me.gone(); say(b, row(ID(3))); assert.deepEqual(herd(c).at(-1).beasts, c.list().find(o => o.name === 'Ravi').id); wait(4); assert.equal(w.count().beasts, 0)
+  for (const p of [b, c, far]) assert.equal(p.end, 0)
+})
+test('of living things only what makes sense goes on, not too much and not too often', () => {
+  const { come, clock, wait, w } = world(), a = come(), b = come({ at: off(20) }), herd = () => b.said.filter(m => 'beasts' in m); wait(); const good = row(ID(1))
+  for (const bad of [null, 5, 'x', {}, [], [good.slice(1)], [[...good, 1]], [good.with(0, 'w1')], [good.with(1, '../../etc/passwd')], [good.with(3, 1e9)], [good.with(5, null)], [good.with(7, 900)], [good.with(8, 77)], [row(ID(1), off(4000))]]) { clock.t += 1000; a.send({ beasts: bad }) } assert.equal(herd().length, 0); assert.equal(a.end, 0); assert.equal(w.count().beasts, 0)
+  clock.t += 1000; a.send({ beasts: Array.from({ length: 20 }, (_, i) => row(ID(i))) }); assert.equal(herd().at(-1).list.length, 12); clock.t += 10e3; b.said.length = 0; for (let i = 0; i < 20; i++) a.send({ beasts: [good] }); assert.equal(herd().length, 8); assert.equal(a.end, 0)
+  // One page cannot take all of them for itself. And who cannot keep up gets the next one.
+  wait(5); for (let i = 0; i < 5; i++) { clock.t += 250; a.send({ beasts: Array.from({ length: 12 }, (_, k) => row(ID(100 + i * 12 + k))) }) } assert.equal(w.count().beasts, 24); b.said.length = 0; b.behind = 1e6; clock.t += 1000; a.send({ beasts: [row(ID(100))] }); a.send({ hit: ID(5), from: null, to: null }); assert.equal(b.said.length, 0)
+})
+test('a shot and a bite are told to who is near, and a pet is never hit', () => {
+  const { come, clock, wait } = world(), a = come(), b = come({ at: off(20) }), c = come({ at: off(50_000) }), hits = p => p.said.filter(m => 'by' in m); wait(); const at = (e, h = 80) => [+off(e)[0].toFixed(7), +off(e)[1].toFixed(7), h], id = b.list()[0].id, WILD = 'w15/23369/15397#12'
+  for (const m of [{ hit: null, from: at(0), to: at(50) }, { hit: WILD, from: at(0), to: at(50) }, { hit: ID(7), from: null, to: null }]) { a.send({ ...m, more: 1 }); assert.deepEqual(hits(b).at(-1), { by: id, ...m }) } assert.deepEqual([hits(a), hits(c)], [[], []]); const n = hits(b).length; clock.t += 5000
+  for (const bad of [{ hit: null }, { hit: 'x' }, { hit: 'W12' }, { hit: `w${'a'.repeat(61)}` }, { hit: 'w<b>' }, { hit: null, from: at(0) }, { hit: null, from: at(0), to: [1, 2] }, { hit: ID(7), from: at(0), to: at(9000) }]) { clock.t += 300; a.send(bad) } assert.equal(hits(b).length, n)
+  // One can shoot beside a pet, but nobody hears that it was hit.
+  b.send({ beasts: [row(ID(8), off(10), { pet: 1 })] }); a.send({ hit: ID(8), from: at(0), to: at(10) }); assert.deepEqual(hits(b).at(-1), { by: id, hit: null, from: at(0), to: at(10) }); clock.t += 1000; a.send({ hit: ID(8), from: null, to: null }); assert.equal(hits(b).length, n + 1)
+  clock.t += 10e3; for (let i = 0; i < 30; i++) a.send({ hit: WILD }); assert.equal(hits(b).length, n + 11); assert.equal(a.end, 0)
+})
+test('what it costs on the line', t => {
+  const { come, clock, wait } = world(), a = come({ name: 'Anu' }), b = come({ name: 'Ravi', at: off(20) }); wait(); b.said.length = 0; let up = 0
+  for (let i = 0; i < 40; i++) { clock.t += 250; const m = { beasts: Array.from({ length: 12 }, (_, k) => row(ID(k), off(k + i / 7, k))) }; up += JSON.stringify(m).length; a.send(m) } const down = b.said.reduce((n, m) => n + JSON.stringify(m).length, 0); t.diagnostic(`12 that move all the time: ${(up / 10 / 1000).toFixed(1)} kB a second from the page, ${(down / 10 / 1000).toFixed(1)} kB a second to each who is near`)
+  assert.equal(b.said.length, 40); assert(up / 10 < 5000, `${up / 10}`); assert(down / 10 < 5000, `${down / 10}`)
 })
 
 const flat = () => ({ heights: { read: async () => heights(() => 100) }, picture: { read: async () => png(256, 256, () => [90, 120, 60]) }, map: { read: async () => null } })

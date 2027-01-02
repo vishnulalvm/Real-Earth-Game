@@ -3,8 +3,8 @@ import { COPIES, LARGE, LETTERS, LINES, PARTS, SIGNS, no } from './limits.mjs'
 import { isForeign, pathOf } from './lettering.mjs'
 
 /// What people have, as on the page /give, and what an AI makes besides.
-export const WHAT = ['bicycle', 'motorbike', 'car', 'auto', 'dog', 'cow', 'animal', 'tree', 'house', 'shop', 'stall', 'billboard', 'furniture', 'other'], RIDDEN = ['bicycle', 'motorbike']
-export const SHAPES = ['box', 'sphere', 'cylinder', 'cone', 'capsule', 'torus', 'tube', 'lathe', 'extrude', 'wheel', 'sign', 'room'], FINISH = ['matte', 'satin', 'shiny', 'metal', 'glass', 'glow'], MOVES = ['steer', 'pedals', 'front_wheel', 'back_wheel'], STYLES = ['spokes', 'alloy', 'disc']
+export const WHAT = ['bicycle', 'motorbike', 'car', 'auto', 'truck', 'van', 'bus', 'boat', 'helicopter', 'balloon', 'glider', 'dog', 'cow', 'animal', 'bird', 'gun', 'tree', 'house', 'shop', 'stall', 'billboard', 'furniture', 'other'], RIDDEN = ['bicycle', 'motorbike']
+export const SHAPES = ['box', 'sphere', 'cylinder', 'cone', 'capsule', 'torus', 'tube', 'lathe', 'extrude', 'wheel', 'sign', 'room'], FINISH = ['matte', 'satin', 'shiny', 'metal', 'glass', 'glow'], MOVES = ['steer', 'pedals', 'front_wheel', 'back_wheel', 'head', 'jaw', 'leg', 'arm', 'tail', 'wing', 'still'], STYLES = ['spokes', 'alloy', 'disc']
 const NAMED = { white: '#ffffff', black: '#111111', grey: '#808080', gray: '#808080', silver: '#c0c0c0', red: '#c81e1e', green: '#2e8b3a', blue: '#1f5fbf', yellow: '#f2c318', orange: '#ee7d1a', brown: '#6b4226', pink: '#e88aa8', purple: '#6f3fa0', navy: '#1c2a56', beige: '#d8c9a3', cream: '#f3ead2', gold: '#c9a227', maroon: '#6e1423', teal: '#1f8a8a', cyan: '#35b8d0' }
 /// The name of a colour as its number, or null.
 export const hexOf = v => Object.hasOwn(NAMED, v) ? NAMED[v] : null
@@ -20,8 +20,11 @@ const COMMON = ['shape', 'name', 'at', 'turn', 'scale', 'color', 'finish', 'repe
 export const tidy = (v, most) => typeof v === 'string' ? [...v.slice(0, 500).normalize('NFC').replace(/[\p{Cc}\p{Co}\p{Cn}\p{Cs}<>&"`]|(?![\u200c\u200d])\p{Cf}/gu, ' ').replace(/(\p{M}{4})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim()].slice(0, most).join('').trim() : ''
 const isNumber = v => typeof v === 'number' && Number.isFinite(v), show = v => { const t = JSON.stringify(v) ?? 'nothing'; return t.length > 60 ? `${t.slice(0, 57)}...` : t }
 export const readName = v => { const name = tidy(v, 40); if (!name) throw no('"name" is missing. Say how the thing is called in the game, for example "Red bicycle".'); return name }
-export const readWhat = v => { if (v === undefined) return 'other'; if (!WHAT.includes(v)) throw no(`"what" must be one of ${WHAT.join(', ')}. Only bicycle and motorbike can be ridden. For anything else write other.`); return v }
+export const readWhat = v => { if (v === undefined) return 'other'; if (!WHAT.includes(v)) throw no(`"what" must be one of ${WHAT.join(', ')}. bicycle and motorbike are ridden; car, auto, truck, van, bus and boat are driven; helicopter, balloon and glider fly, but only small ones; dog, cow, animal and bird live; gun is held. For anything else write other.`); return v }
 export function readLength(v) { if (v === undefined || v === null) return null; if (!isNumber(v) || v < 0.05 || v > LARGE) throw no(`"length" must be a number of metres from 0.05 to ${LARGE}, for example 1.8. It is ${show(v)}.`); return v }
+
+/// A word that is true or false, as an AI sends it.
+export const readYes = (v, k) => { if (v === undefined || v === null || v === false || v === 'false') return false; if (v === true || v === 'true') return true; throw no(`"${k}" must be true or false. It is ${show(v)}.`) }
 
 /// One part. Also for what is worn: server/mcp/worn.mjs.
 export function part(raw, i, notes) {
@@ -90,18 +93,18 @@ function roomOf({ q, bad, colour, one, three }) {
   openings.forEach((a, i) => openings.forEach((b, j) => { if (j > i && a.side === b.side && Math.abs(a.at - b.at) < (a.width + b.width) / 2 - 1e-6 && a.bottom < b.bottom + b.height && b.bottom < a.bottom + a.height) throw bad(`openings[${i}] and openings[${j}] lie over each other.`) }))
   return { size, wall, openings, inside: colour('inside_color', '#efe7d6'), floor: colour('floor_color', '#a8745a'), frame: colour('frame_color', '#f1efe9'), ceiling: q.ceiling !== false }
 }
-/// {name, what, length, parts, notes}: clean, or an error with a sentence.
+/// {name, what, length, pet, hunts, parts, notes}: clean, or an error with a sentence.
 export function readRecipe(raw) {
-  const notes = [], name = readName(raw.name), what = readWhat(raw.what), length = readLength(raw.length); let list = raw.parts; if (typeof list === 'string') try { list = JSON.parse(list) } catch { /* said below */ }
+  const notes = [], name = readName(raw.name), what = readWhat(raw.what), length = readLength(raw.length), pet = readYes(raw.pet, 'pet'), hunts = readYes(raw.hunts, 'hunts'); let list = raw.parts; if (typeof list === 'string') try { list = JSON.parse(list) } catch { /* said below */ }
   if (!Array.isArray(list) || !list.length) throw no('"parts" is missing. It is a list of shapes, for example [{"shape":"box","size":[1,0.5,2],"at":[0,0.25,0],"color":"#c81e1e"}]. Call read_guide first to see how good things are built.')
   if (list.length > PARTS) throw no(`There are ${list.length} parts. At most ${PARTS} are possible. Use "repeat" and "mirror", or leave out what nobody sees.`)
   const parts = list.map((p, i) => part(p, i, notes)), all = parts.reduce((n, p) => n + (p.repeat?.count ?? 1) * (p.mirror === 'xz' ? 4 : p.mirror ? 2 : 1), 0); const signs = parts.reduce((n, p) => n + (p.shape === 'sign' ? (p.repeat?.count ?? 1) * (p.mirror === 'xz' ? 4 : p.mirror ? 2 : 1) : 0), 0); if (signs > SIGNS) throw no(`There are ${signs} signs with their copies. At most ${SIGNS} are possible, for each of them costs a picture on a phone. Put several lines on one sign.`); if (all > COPIES) throw no(`With all copies there are ${all} parts. At most ${COPIES} are possible. Lower "repeat.count".`)
-  return { name, what, length, parts, notes }
+  return { name, what, length, pet, hunts, parts, notes }
 }
 
 /// A recipe with changes: `q` as in change_asset. The raw parts stay as the AI wrote them, so that it finds them again.
 export function changed(old, q) {
-  const r = { name: q.name ?? old.name, what: q.what ?? old.what, length: q.length === undefined ? old.length : q.length, parts: old.parts.map(p => ({ ...p })) }, list = (k) => { const v = typeof q[k] === 'string' ? (() => { try { return JSON.parse(q[k]) } catch { return null } })() : q[k]; if (v === undefined || v === null) return []; if (!Array.isArray(v)) throw no(`"${k}" must be a list.`); return v }
+  const r = { name: q.name ?? old.name, what: q.what ?? old.what, length: q.length === undefined ? old.length : q.length, /* What lives no more, hunts no more. */ ...Object.fromEntries(['pet', 'hunts'].map(k => [k, q[k] ?? (['dog', 'cow', 'animal', 'bird'].includes(q.what ?? old.what) ? old[k] : undefined)])), parts: old.parts.map(p => ({ ...p })) }, list = (k) => { const v = typeof q[k] === 'string' ? (() => { try { return JSON.parse(q[k]) } catch { return null } })() : q[k]; if (v === undefined || v === null) return []; if (!Array.isArray(v)) throw no(`"${k}" must be a list.`); return v }
   const names = () => [...new Set(r.parts.map(p => p.name).filter(Boolean))].slice(0, 60).map(n => `"${tidy(n, 40)}"`).join(', ') || 'none: no part has a name', find = (n, k) => { if (typeof n !== 'string' || !n) throw no(`"${k}" needs the name of a part. The names are ${names()}.`); const l = r.parts.filter(p => p.name === n); if (!l.length) throw no(`No part has the name "${tidy(n, 40)}". The names are ${names()}.`); return l }
   if (q.parts !== undefined) r.parts = q.parts
   else {

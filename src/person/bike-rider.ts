@@ -1,13 +1,15 @@
-/** The same person who walks, sitting on a bike: hands on the handlebar, feet on the pegs or pedals, one foot down when it stands. Arms and legs find their own way to where they hold on. */
+/** The same person who walks, sitting on a bike: hands on the handlebar, feet on the pegs or pedals, one foot down when it stands. Or at the wheel of a car, a bus or a boat. Arms and legs find their own way to where they hold on. */
 import { Euler, Quaternion, Vector3, type Object3D } from 'three'
-import { CRANK, HEAD, type BikeKind, type Fit } from './bike-feel'
+import type { DriveLife } from '../assets/life'
+import { CRANK, HEAD, HELM, helmOf, type BikeKind, type Fit } from './bike-feel'
 import { createFigure, type Body } from './figure'
 import { ARM, FORE_ARM, SHIN, THIGH, UPPER_ARM } from './shape'
 
 const soft = (a: number, b: number, v: number) => { const t = Math.min(Math.max((v - a) / (b - a), 0), 1); return t * t * (3 - 2 * t) }
-/** How somebody rides just now. `foot`: 0..1, one foot is on the ground. `trod`: the angle of the pedals. `fast`: metres a second. */
-export interface Riding { kind: BikeKind; fit: Fit; bar: number; lean: number; foot: number; trod: number; fast: number }
+/** How somebody rides just now. `foot`: 0..1, one foot is on the ground. `trod`: the angle of the pedals. `fast`: metres a second. `drive`: the measures of the vehicle, when it has some. */
+export interface Riding { kind: BikeKind; drive?: DriveLife | null; fit: Fit; bar: number; lean: number; foot: number; trod: number; fast: number }
 
+const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b), SITS = { knee: 0.2, grip: 1.15 }
 const HOLDS = { knee: 0.32, grip: 1.35 }
 export function createRider(slot: Object3D, body?: Body) {
   const holds = [new Vector3(), new Vector3()], steps = [new Vector3(), new Vector3()], v = new Vector3(), e = new Euler(0, 0, 0, 'YXZ')
@@ -25,7 +27,13 @@ export function createRider(slot: Object3D, body?: Body) {
   const rider = {
     figure,
     /** Hands to the handlebar, feet to the pegs, the pedals or the ground. */
-    ride({ kind, fit, bar, lean, foot, trod, fast }: Riding) {
+    ride({ kind, drive = null, fit, bar, lean, foot, trod, fast }: Riding) {
+      if (kind !== 'bicycle' && kind !== 'motorbike') {
+        // As in the jeep: the hands hold the steering wheel at its sides and go with it, and both feet stay inside. A handlebar is held at its ends.
+        const { helm: [x, y, z, rake, round], bars } = helmOf(kind, drive)!, t = bars ? bar : clamp(bar * HELM.turns, -0.95, 0.95)
+        for (const [i, s] of [[0, -1], [1, 1]] as const) { if (bars) holds[i].set(s * (round - 0.015), 0.02, 0.04); else holds[i].set(s * Math.cos(0.2) * round, 0.02, -Math.sin(0.2) * round); holds[i].applyEuler(e.set(0, -t, 0)).applyEuler(e.set(rake, 0, 0)).add(v.set(x, y, z)); steps[i].set(fit.hips[0] + s * fit.foot[0], fit.foot[1], fit.foot[2]) }
+        return rider.update(holds, steps, clamp(bar * 1.2, -0.8, 0.8), 0, 0, SITS)
+      }
       const h = HEAD[kind], treads = kind === 'bicycle'
       // The hands go with the handlebar: around the head of the fork, which lies back.
       for (const [i, s] of [[0, -1], [1, 1]] as const) {

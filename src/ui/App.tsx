@@ -10,7 +10,7 @@ import { AskName } from './name'
 import { Stick, Talk, Thumbs, TurnPage } from './phone'
 import { PLACES } from './places'
 import { act, live, say, ui, useUI, type Credit, type Panel, type ViewShown } from './store'
-import { Assets, Shop, Shops, stepBack, useShops } from './things'
+import { AskWho, Assets, Shop, Shops, stepBack, useShops } from './things'
 
 function Round({ label, onClick, children, className = '', at = 0 }: { label: string; onClick: () => void; children: ReactNode; className?: string; at?: number }) {
   return <button type="button" className={`round ${className}`} aria-label={label} title={label} onClick={(e) => { /* After a click the keys belong to the game again: Space brakes, and does not press this button once more. */ if (e.detail) e.currentTarget.blur(); onClick() }} style={{ '--at': at } as CSSProperties}>{children}</button>
@@ -69,7 +69,7 @@ function FullRow() {
 }
 
 function Controls() {
-  const mode = useUI((s) => s.mode), kmh = useUI((s) => s.kmh), beside = useUI((s) => s.beside && !s.offer), bike = useUI((s) => s.bike), ground = mode === 'ground'
+  const mode = useUI((s) => s.mode), kmh = useUI((s) => s.kmh), beside = useUI((s) => s.beside && !s.offer), bike = useUI((s) => s.bike), fly = useUI((s) => s.fly), take = useUI((s) => s.take), gun = useUI((s) => s.gun && s.kmh === null && s.guest === null), bag = useUI((s) => (s.kmh === null && s.guest === null ? s.bag : null)), scope = useUI((s) => s.scope > 0), ground = mode === 'ground'
   if (mode === 'flying' || mode === 'making') return null
   // Two fingers bring it nearer, so a phone has no buttons for that.
   if (HANDHELD) return ground ? <Thumbs /> : <div className="controls" key={mode} role="toolbar" aria-label="View"><Compass /><LocateButton /></div>
@@ -77,7 +77,12 @@ function Controls() {
     <div className="controls" key={mode} role="toolbar" aria-label="View">
       <LocateButton />
       <Compass />
-      {ground && (kmh !== null || beside) && <Round label={kmh !== null ? (bike ? 'Get off (E)' : 'Get out (E)') : bike ? 'Ride (E)' : 'Drive (E)'} className="ride" onClick={() => act.ride()} at={2}>{kmh !== null ? <Icon.Out /> : bike ? <Icon.Bike /> : <Icon.Jeep />}</Round>}
+      {ground && gun && <Round label="Shoot (F)" className="shoot" onClick={() => act.shoot()} at={2}><Icon.Fire /></Round>}
+      {ground && gun && <Round label={scope ? 'Scope away (Z)' : 'Scope (Z or right click)'} className={scope ? 'scopes on' : 'scopes'} onClick={() => act.scope()} at={2}><Icon.Scope /></Round>}
+      {ground && gun && <Round label="Into the bag (B)" className="bag" onClick={() => act.pack()} at={2}><Icon.Bag /></Round>}
+      {ground && bag && <Round label={`Take the ${bag} out of the bag (B)`} className="bag full" onClick={() => act.pack()} at={2}><Icon.Bag /></Round>}
+      {ground && gun && !beside && <Round label="Put down (E)" onClick={() => act.putDown()} at={2}><Icon.PutDown /></Round>}
+      {ground && (kmh !== null || beside) && <Round label={kmh !== null ? (bike ? 'Get off (E)' : 'Get out (E)') : take ? 'Take (E)' : fly ? 'Fly (E)' : bike ? 'Ride (E)' : 'Drive (E)'} className="ride" onClick={() => act.ride()} at={2}>{kmh !== null ? <Icon.Out /> : take ? <Icon.Shoot /> : fly ? <Icon.Fly /> : bike ? <Icon.Bike /> : <Icon.Jeep />}</Round>}
       {ground && <Talk />}
       {ground && <ViewButton />}
       <div className="pair" style={{ '--at': 3 } as CSSProperties}>
@@ -85,6 +90,21 @@ function Controls() {
         <button type="button" aria-label="Nearer" title="Nearer" onClick={() => act.zoom(1)}><Icon.Plus /></button>
       </div>
       <FullButton />
+    </div>
+  )
+}
+
+/** Where a shot goes: a small dot in the middle of the picture. From high above one shoots straight ahead, so there is none. */
+function Sight() { return useUI((s) => s.gun && s.mode === 'ground' && s.kmh === null && s.guest === null && s.view !== 'above' && !s.scope && !s.bigMap && !s.upright) ? <i className="sight" aria-hidden="true" /> : null }
+
+/** Through the scope: a round picture with a cross in it, and how many times larger it is. Everything else is dark, and the buttons lie over that. */
+function Scope() {
+  const on = useUI((s) => s.gun && s.scope > 0 && s.mode === 'ground' && s.kmh === null && s.guest === null && !s.bigMap && !s.upright), power = useUI((s) => s.scope)
+  if (!on) return null
+  return (
+    <div className="scope">
+      <svg viewBox="-100 -100 200 200" aria-hidden="true"><path d="M-99 0H-40M40 0H99M0 40V99M0-99V-40" strokeWidth="1.800" /><path d="M-40 0H-3M3 0H40M0 3V40M0-40V-3" strokeWidth=".5" /><path d="M-30-2v4M-20-2v4M-10-2v4M10-2v4M20-2v4M30-2v4M-2 10h4M-2 20h4M-2 30h4" strokeWidth=".5" /><circle r=".9" /></svg>
+      <output aria-label="Times larger">{power.toFixed(power % 1 ? 1 : 0)}×</output>
     </div>
   )
 }
@@ -102,10 +122,10 @@ function HintLine() {
   return <div className="hints" role="status">{hint && <p className="hint" key={hint.text}>{hint.text}{hint.action && <button type="button" onClick={hint.action.run}>{hint.action.label}</button>}</p>}</div>
 }
 
-/** How fast the jeep goes. */
+/** How fast the jeep goes, and how high one flies. */
 function Speed() {
-  const kmh = useUI((s) => s.kmh), mode = useUI((s) => s.mode)
-  return kmh === null || mode !== 'ground' ? null : <p className="speed" aria-label="Speed"><b>{kmh}</b> km/h</p>
+  const kmh = useUI((s) => s.kmh), high = useUI((s) => s.high), mode = useUI((s) => s.mode)
+  return kmh === null || mode !== 'ground' ? null : <p className={high === null ? 'speed' : 'speed flies'} aria-label={high === null ? 'Speed' : 'Speed and height'}><b>{kmh}</b> km/h{high !== null && <span><b>{high}</b> m high</span>}</p>
 }
 
 function MakingLine() {
@@ -225,7 +245,7 @@ function Corner() {
           {TITLES[panel] && <h2>{panel !== 'weather' && <button type="button" aria-label="Back" onClick={() => { if (!stepBack()) open('menu') }}><Icon.Back /></button>}{TITLES[panel]}</h2>}
           {panel === 'menu' && <div className="rows">
             <Row icon={<Icon.Pin />} onClick={() => open('places')}>Places</Row>
-            {mode === 'ground' && <Row icon={kmh !== null ? <Icon.Out /> : <Icon.Jeep />} onClick={() => { open(null); if (kmh !== null) act.ride(); else act.jeep() }}>{kmh === null ? 'Take the jeep' : bike ? 'Get off the bike' : 'Leave the jeep'}</Row>}
+            {mode === 'ground' && <Row icon={kmh !== null ? <Icon.Out /> : <Icon.Jeep />} onClick={() => { open(null); if (kmh !== null) act.ride(); else act.jeep() }}>{kmh === null ? 'Take the jeep' : bike ? 'Get off the bike' : 'Get out'}</Row>}
             {(mode === 'ground' || friends !== null) && <Row icon={<Icon.Friends />} note={friends ? String(friends) : undefined} onClick={() => open('friends')}>People near you</Row>}
             {shops > 0 && <Row icon={<Shop />} note={String(shops)} onClick={() => open('shops')}>Shops near here</Row>}
             <Row icon={<Icon.Box />} onClick={() => open('assets')}>My assets</Row>
@@ -262,21 +282,21 @@ function Rolling({ value }: { value: number }) {
 }
 
 export function App() {
-  const calm = useUI((s) => s.calm), mode = useUI((s) => s.mode), panel = useUI((s) => s.panel !== null), big = useUI((s) => s.bigMap), asking = useUI((s) => s.asking !== null), upright = useUI((s) => s.upright), [quiet, setQuiet] = useState(false)
+  const calm = useUI((s) => s.calm), mode = useUI((s) => s.mode), panel = useUI((s) => s.panel !== null), big = useUI((s) => s.bigMap), asking = useUI((s) => s.asking !== null || s.who !== null), upright = useUI((s) => s.upright), [quiet, setQuiet] = useState(false)
   // After four seconds without touching anything, all of it fades to a third.
   useEffect(() => {
     let id = 0; const down = new Set<number>(), wake = () => { setQuiet(false); clearTimeout(id); id = window.setTimeout(() => { if (down.size) wake(); else if (!ui.get().panel && !ui.get().hint?.action) setQuiet(true) }, 4000) }
     // A thumb that rests on the joystick touches it too.
     const finger = (e: PointerEvent) => { if (e.pointerType === 'mouse') return; if (e.type === 'pointerdown') down.add(e.pointerId); else down.delete(e.pointerId) }, fingers = ['pointerdown', 'pointerup', 'pointercancel'] as const; for (const e of fingers) addEventListener(e, finger, { passive: true, capture: true })
     const on = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focusin'] as const; for (const e of on) addEventListener(e, wake, { passive: true }); wake()
-    const key = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; const s = ui.get(); if (s.asking) act.notNamed(); else if (s.mode === 'flying' || s.mode === 'making') act.skip(); else if (s.bigMap) ui.set({ bigMap: false }); else ui.set({ panel: s.panel === 'menu' || s.panel === 'weather' ? null : 'menu' }) }
+    const key = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; const s = ui.get(); if (s.asking) act.notNamed(); else if (s.who) ui.set({ who: null }); else if (s.mode === 'flying' || s.mode === 'making') act.skip(); else if (s.bigMap) ui.set({ bigMap: false }); else ui.set({ panel: s.panel === 'menu' || s.panel === 'weather' ? null : 'menu' }) }
     addEventListener('keydown', key); return () => { clearTimeout(id); for (const e of on) removeEventListener(e, wake); for (const e of fingers) removeEventListener(e, finger, { capture: true }); removeEventListener('keydown', key) }
   }, [])
   const all = `all ${mode}${quiet ? ' quiet' : ''}${calm ? ' calm' : ''}${panel ? ' panels' : ''}${big ? ' wide' : ''}${asking ? ' asking' : ''}`
   return (
     <>
-      <div className={all} inert={asking || upright}>{!(HANDHELD && panel) && <HintLine />}<NameLine /><MakingLine /><Stick /><Reads /><Corner /><Speed /><RoundMap /><Join /><Controls /></div>
-      <div className={calm ? 'calm' : undefined}><AskName /><TurnPage /></div>
+      <div className={all} inert={asking || upright}><Scope />{!(HANDHELD && panel) && <HintLine />}<NameLine /><MakingLine /><Stick /><Reads /><Corner /><Speed /><RoundMap /><Sight /><Join /><Controls /></div>
+      <div className={calm ? 'calm' : undefined}><AskName /><AskWho /><TurnPage /></div>
     </>
   )
 }

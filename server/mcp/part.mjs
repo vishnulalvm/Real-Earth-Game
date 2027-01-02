@@ -5,7 +5,7 @@ const xyz = (description, more = {}) => ({ type: 'array', items: { type: 'number
 export const PART = {
   type: 'object', required: ['shape'], properties: {
     shape: { type: 'string', enum: SHAPES, description: 'box: size. sphere: radius or size. cylinder, cone, capsule: radius (radius2) and either from + to, or height + axis. torus: radius, tube_radius, axis (arc). tube: points, radius or radii. lathe: profile. extrude: outline, depth, axis. wheel: radius, width, style. sign: size [width, height], lines. room: size, openings.' },
-    name: { type: 'string', description: 'What it is, for example "frame". change_asset finds parts by it. Several parts can share a name. On a bicycle or motorbike "seat" and "grip" tell where the rider sits and holds on.' },
+    name: { type: 'string', description: 'What it is, for example "frame". change_asset finds parts by it. Several parts can share a name. The name makes a part work: "driver seat", "passenger seat" and "grip" on what is driven or ridden; "leg", "head", "jaw", "arm", "tail", "wing" on what lives; "grip" and "muzzle" on a gun.' },
     at: xyz('Middle of the part [x, y, z] in metres. x right, y up, z back, ground at y = 0. For tube, lathe, extrude and from/to it moves the part, and is mostly left out.'),
     turn: xyz('Degrees [x, y, z] around the middle of the part.'), scale: xyz('Stretches the part [x, y, z] around its middle.'),
     size: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 3, description: 'box, sphere, room: the whole size [x, y, z] in metres. sign: [width, height].' }, round: metres('box: radius of its edges.'),
@@ -22,6 +22,6 @@ export const PART = {
     color: { type: 'string', description: 'Like "#b3261e". sign: the board.' }, finish: { type: 'string', enum: FINISH, description: 'matte: cloth, wood, rubber, fur. satin: plastic. shiny: car paint. metal: chrome, steel. glass: see-through. glow: a lamp.' },
     mirror: { type: 'string', enum: ['x', 'z', 'xz'], description: 'Makes a copy on the other side too: x left and right, z front and back, xz all four.' },
     repeat: { type: 'object', description: 'Copies. In a row: count and step. In a circle: count, around, center (angle between two, if not evenly all around).', required: ['count'], properties: { count: { type: 'integer', description: 'How many there are in the end.' }, step: xyz('From one to the next, in metres.'), around: { type: 'string', enum: ['x', 'y', 'z'] }, center: xyz('Middle of the circle.'), angle: { type: 'number', description: 'Degrees from one to the next.' } } },
-    moves: { type: 'string', enum: MOVES, description: 'Only for what="bicycle" or "motorbike": steer for all that turns with the handlebar, pedals for the crank. Wheels turn by themselves.' },
+    moves: { type: 'string', enum: MOVES, description: 'Mostly left out: wheels turn by themselves, and legs, head, tail and wings move by their names. steer: all that turns with the handlebar or the steering wheel. pedals: the crank of a bicycle. front_wheel, back_wheel: what turns with that wheel. head, jaw, leg, arm, tail, wing: this part of something that lives, when its name does not say so. still: keeps with the body.' },
   },
 }

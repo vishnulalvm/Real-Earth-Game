@@ -38,14 +38,20 @@ function view(draws, { min, max }, from, w, h, { clear = false, arrow = true, ma
 }
 
 /// A grey person sitting on it as in the game, to see whether seat, grips and pedals are where the body needs them.
-function person(rider, what) {
-  const plan = PLAN[what], hip = [0, rider.seat + 0.095, plan.hips], lean = what === 'bicycle' ? 0.3 : 0.2, neck = [0, hip[1] + 0.5 * Math.cos(lean), hip[2] - 0.5 * Math.sin(lean)], out = [], put = (m, by = [0, 0, 0]) => out.push({ p: m.p.map((v, i) => v + by[i % 3]), n: m.n, i: m.i, c: null, w: 0, colour: [0.27, 0.3, 0.34, 1], glass: false, glow: false, shine: 0 })
+function person(rider, what, life) {
+  const out = [], put = (m, by = [0, 0, 0]) => out.push({ p: m.p.map((v, i) => v + by[i % 3]), n: m.n, i: m.i, c: null, w: 0, colour: [0.27, 0.3, 0.34, 1], glass: false, glow: false, shine: 0 })
   const limb = (a, b, r) => { const d = b.map((v, i) => v - a[i]), l = Math.hypot(...d), m = capsule(r, r, l + r * 2, {}), y = d.map(v => v / l), x = unit(Math.abs(y[1]) > 0.99 ? [1, 0, 0] : cross(y, [0, 1, 0])), z = cross(x, y), t = (v, o) => [0, 1, 2].map(j => x[j] * v[0] + y[j] * v[1] + z[j] * v[2] + o[j]), c = a.map((v, i) => (v + b[i]) / 2), q = { p: [], n: [], i: m.i }; for (let k = 0; k < m.p.length; k += 3) { q.p.push(...t(m.p.slice(k, k + 3), c)); q.n.push(...t(m.n.slice(k, k + 3), [0, 0, 0])) } put(q) }
   // Two bones to a goal; `to` is the side to which the joint between them goes.
   const two = (a, b, u, v, to, r) => { const d = b.map((c, i) => c - a[i]), l = Math.min(Math.hypot(...d), u + v - 0.002), w = unit(d), f = (u * u + l * l - v * v) / (2 * u * l), s = Math.sqrt(Math.max(1 - f * f, 0)), side = unit(to.map((c, i) => c - w[i] * dot(to, w))), knee = a.map((c, i) => c + w[i] * f * u + side[i] * s * u); limb(a, knee, r); limb(knee, a.map((c, i) => c + w[i] * l), r * 0.8) }
-  limb(hip, neck, 0.11); put(ball([0.17, 0.23, 0.2]), [0, neck[1] + 0.22, neck[2] - 0.03]); const hands = rider.hands ?? plan.hands
-  for (const s of [-1, 1]) { two([s * 0.18, neck[1] - 0.03, neck[2]], [s * hands[0], hands[1], hands[2] + 0.015], 0.285, 0.3, [s * 0.75, -0.8, 0.25], 0.04); const foot = plan.pedals ? [s * 0.12, plan.pedals[0] - s * 0.165 * 0.7 + 0.1, plan.pedals[1] + 0.09] : rider.feet ? [s * rider.feet[0], rider.feet[1] + 0.09, rider.feet[2]] : [s * plan.feet[0], plan.feet[1] + 0.095, plan.feet[2]]; two([s * 0.09, hip[1] - 0.02, hip[2]], foot, 0.42, 0.405, [s * 0.32, 0.35, -1], 0.06) }
-  return out
+  /// A body with its hips at a place. `hand` and `foot`: the right ones; `s` is the side.
+  const body = (hip, lean, hand, foot) => { const neck = [hip[0], hip[1] + 0.5 * Math.cos(lean), hip[2] - 0.5 * Math.sin(lean)]; limb(hip, neck, 0.11); put(ball([0.17, 0.23, 0.2]), [hip[0], neck[1] + 0.22, neck[2] - 0.03]); for (const s of [-1, 1]) { two([hip[0] + s * 0.18, neck[1] - 0.03, neck[2]], hand(s), 0.285, 0.3, [s * 0.75, -0.8, 0.25], 0.04); two([hip[0] + s * 0.09, hip[1] - 0.02, hip[2]], foot(s), 0.42, 0.405, [s * 0.32, 0.35, -1], 0.06) } }
+  if (life) {
+    const [hx, hy, hz, , round] = life.helm, h = life.seat; body(h, -0.06, s => [hx + s * round, hy, hz + 0.02], s => [h[0] + s * 0.12, life.floor + 0.09, h[2] - 0.5])
+    // Who rides along, in the direction in which they look.
+    for (const [x, y, z, turn] of life.seats) { const n = out.length; body([0, y, 0], -0.1, s => [s * 0.13, y + 0.1, -0.29], s => [s * 0.1, Math.max(y - 0.45, life.floor + 0.09), -0.42]); const c = Math.cos(turn), q = Math.sin(turn); for (const o of out.slice(n)) { o.colour = [0.42, 0.45, 0.5, 1]; for (const [l, to] of [[o.p, [x, z]], [o.n, [0, 0]]]) for (let k = 0; k < l.length; k += 3) { const [a, b] = [l[k], l[k + 2]]; l[k] = a * c - b * q + to[0]; l[k + 2] = a * q + b * c + to[1] } } }
+    return out
+  }
+  const plan = PLAN[what], hands = rider.hands ?? plan.hands; body([0, rider.seat + 0.095, plan.hips], what === 'bicycle' ? 0.3 : 0.2, s => [s * hands[0], hands[1], hands[2] + 0.015], s => (plan.pedals ? [s * 0.12, plan.pedals[0] - s * 0.165 * 0.7 + 0.1, plan.pedals[1] + 0.09] : rider.feet ? [s * rider.feet[0], rider.feet[1] + 0.09, rider.feet[2]] : [s * plan.feet[0], plan.feet[1] + 0.095, plan.feet[2]])); return out
 }
 
 /// The signs get their writing. Each is drawn once, however many views there are.
@@ -53,9 +59,9 @@ function write(draws, most) { for (const d of draws) if (d.sign && d.t && !d.tex
 /// Into a room from above, without its ceiling and all over it. `floor`: which one, when there are several over each other.
 function into(draws, rooms, floor, w, h) { const [low, top] = rooms[Math.min(Math.max(floor, 1), rooms.length) - 1], b = boxOf(draws); return view(draws, { min: [b.min[0], low, b.min[2]], max: [b.max[0], top, b.max[2]] }, VIEWS.inside, w, h, { cut: top - 0.13, low: low - 0.05, arrow: floor < 2, margin: 1.06 }) }
 /// Four pictures in one, or a single large one. `read` comes from readGlb. Something with rooms is shown from inside too.
-export function draw(read, { what, rider, sees = 'all', rooms = null, floor = 1 } = {}) {
-  const b = boxOf(read.draws), W = 840, H = 640; write(read.draws, sees === 'all' ? 420 : 840); if (sees === 'inside' && rooms) return writePng(W, H, into(read.draws, rooms, floor, W, H)); if (sees !== 'all') return writePng(W, H, view(read.draws, b, VIEWS[sees], W, H))
-  const w = W / 2 - 2, h = H / 2 - 2, all = new Uint8Array(W * H * 3).fill(255); ['front_left', rooms ? 'inside' : 'right', 'front', 'back_right'].forEach((v, i) => { const extra = v === 'right' && rider ? person(rider, what) : [], part = v === 'inside' ? into(read.draws, rooms, 1, w, h) : view([...read.draws, ...extra], extra.length ? boxOf([...read.draws, ...extra]) : b, VIEWS[v], w, h), x = i % 2 * (w + 4), y = (i >> 1) * (h + 4); for (let r = 0; r < h; r++) all.set(part.subarray(r * w * 3, (r + 1) * w * 3), ((y + r) * W + x) * 3) })
+export function draw(read, { what, rider, life = null, sees = 'all', rooms = null, floor = 1 } = {}) {
+  const b = boxOf(read.draws), W = 840, H = 640, sitting = life?.is === 'drive' ? person(null, what, life) : []; write(read.draws, sees === 'all' ? 420 : 840); if (sees === 'inside' && rooms) return writePng(W, H, into(read.draws, rooms, floor, W, H)); if (sees !== 'all') return writePng(W, H, view([...read.draws, ...sitting], b, VIEWS[sees], W, H))
+  const w = W / 2 - 2, h = H / 2 - 2, all = new Uint8Array(W * H * 3).fill(255); ['front_left', rooms ? 'inside' : 'right', 'front', 'back_right'].forEach((v, i) => { const extra = v === 'inside' ? [] : life?.is === 'drive' ? sitting : v === 'right' && rider && PLAN[what] ? person(rider, what) : [], part = v === 'inside' ? into(read.draws, rooms, 1, w, h) : view([...read.draws, ...extra], extra.length ? boxOf([...read.draws, ...extra]) : b, VIEWS[v], w, h), x = i % 2 * (w + 4), y = (i >> 1) * (h + 4); for (let r = 0; r < h; r++) all.set(part.subarray(r * w * 3, (r + 1) * w * 3), ((y + r) * W + x) * 3) })
   return writePng(W, H, all)
 }
 /// The small one for the list in the game: the thing alone, on a clear ground.

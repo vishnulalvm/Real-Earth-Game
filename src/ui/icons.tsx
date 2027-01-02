@@ -15,6 +15,7 @@ export const Box = () => <Svg><path d="m12 3.500 7.500 4.200v8.600L12 20.500l-7.
 export const Menu = () => <Svg><path d="M5 8.5h14M5 15.5h14" /></Svg>
 export const Close = () => <Svg><path d="m7 7 10 10M17 7 7 17" /></Svg>
 export const Back = () => <Svg><path d="m14.5 6-6 6 6 6" /></Svg>
+export const Lock = () => <Svg><rect x="5.500" y="11" width="13" height="9" rx="2" /><path d="M8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2" /></Svg>
 export const Globe = () => <Svg><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17" /></Svg>
 export const Pin = () => <Svg><path d="M12 21c4.5-4.9 6.5-8.2 6.5-11a6.5 6.5 0 0 0-13 0c0 2.8 2 6.1 6.5 11z" /><circle cx="12" cy="10" r="2.3" /></Svg>
 export const Tune = () => <Svg><path d="M4 8h9M17.5 8H20M4 16h2.5M11 16h9" /><circle cx="15.2" cy="8" r="2.2" /><circle cx="8.7" cy="16" r="2.2" /></Svg>
@@ -38,6 +39,20 @@ export function Weather({ symbol }: { symbol: string }) {
   const wet = symbol === 'rain' || symbol === 'storm'
   return <Svg><g transform={wet ? 'translate(0 -3)' : undefined}><path className="drift" d={cloud} /></g>{wet && <g className="drops"><path d="m9 17-1 3M13 17l-1 3M17 17l-1 3" /></g>}{symbol === 'storm' && <path className="bolt" d="m12.5 13-2 3.5h3l-2 3.5" />}</Svg>
 }
+/** A toy gun from the side, with what flies out of it. */
+export const Shoot = () => <Svg><path d="M3.200 8h12.600v3.800H10l-.7 2.600H7.600L6.400 18.600H3.400L4.600 11.800 3.200 10.600zM10 11.800c.2 1.600-.1 2.400-.7 2.600" /><path d="M18.600 9.900h2.600M18.200 7l1.800-1.300M18.200 12.800l1.800 1.300" /></Svg>
+/** A cartridge that flies: this one fires. */
+export const Fire = () => <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 8.200h6.200c3 0 5.100 1.700 6.300 3.800-1.200 2.100-3.300 3.800-6.300 3.800H9zM5.600 8.200h2v7.600h-2z" /><path d="M1.800 10h2.200M1 12h3M1.800 14h2.200" stroke="currentColor" strokeWidth="1.300" strokeLinecap="round" /></svg>
+/** The cross that one sees through a scope. */
+export const Scope = () => <Svg><circle cx="12" cy="12" r="7.500" /><path d="M12 2v6.500M12 15.500V22M2 12h6.500M15.500 12H22" /><circle cx="12" cy="12" r=".6" fill="currentColor" /></Svg>
+/** A bag for the back. */
+export const Bag = () => <Svg><path d="M6 10.500a6 6 0 0 1 12 0V19a1.800 1.800 0 0 1-1.800 1.800H7.800A1.800 1.800 0 0 1 6 19zM9.500 5V4a1.500 1.500 0 0 1 1.500-1.500h2A1.500 1.500 0 0 1 14.500 4v1M9 20.500V15.500h6v5M9.500 10.500h5" /></Svg>
+/** Down onto the ground. */
+export const PutDown = () => <Svg><path d="M12 4v10.500M7.800 10.500l4.200 4.200 4.200-4.200M4.500 19.500h15" /></Svg>
+/** A helicopter from the side. */
+export const Fly = () => <Svg><path d="M3 5.500h16M11 5.500v3M5.500 13.500c0-3 2.500-5 5.500-5h1.500c2 0 3.500 1.500 4 3l5-1M20.500 8v4.500M5.500 13.500c0 1.800 1.400 3 3.200 3h4.800c2.500 0 3.600-2 3.600-4.500M5 19.800h11.500M8.500 16.500v3.300M13 16.500v3.300M11 8.500v4.500H5.600" /></Svg>
+/** Up, and turned around: down. */
+export const Rise = () => <Svg><path d="M5 12.500l7-7 7 7M5 19l7-7 7 7" strokeWidth="2.200" /></Svg>
 /* For the thumbs */
 /** People, drawn stronger than the other signs: one sees them from the corner of the eye. */
 const Body = ({ head: [x, y], children, ground }: { head: [number, number]; children: string; ground?: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx={x} cy={y} r="2.3" fill="currentColor" stroke="none" /><path d={children} />{ground && <path d={ground} strokeWidth="1.4" opacity=".7" />}</svg>

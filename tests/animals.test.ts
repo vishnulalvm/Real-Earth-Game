@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { PerspectiveCamera, Scene } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createAnimals, type Animals, type Vehicle } from '../src/animals/animals'
+import { AWAY, createAnimals, type Animals, type Vehicle } from '../src/animals/animals'
 import { Beast, WAYS, type Around } from '../src/animals/beast'
 import { FAR_SIZE, NEAR_SIZE } from '../src/animals/bodies'
 import { B, bodyOf, type Body } from '../src/animals/body'
@@ -158,6 +158,18 @@ describe('animals on the land', () => {
     const look = makeLook(), scene = new Scene(), quiet = createAnimals({ scene, look, ground: g, calm: true, place: FIELDS, day, make: (n, s, done) => done(body(n, s)) }); let walked = 0
     for (let i = 0; i < 60 * 20; i++) { const was = quiet.beasts.map((q) => [q.x, q.z, q.on, q.homeX]); quiet.update(camera, a.me, 1 / 60, { night: 0 }); quiet.beasts.forEach((q, k) => { if (q.on && was[k][2] && was[k][3] === q.homeX) walked = Math.max(walked, Math.hypot(q.x - (was[k][0] as number), q.z - (was[k][1] as number)) * 60) }) } expect(quiet.numbers().animals).toBeGreaterThan(0); expect(walked).toBeLessThan(1.2)
     a.animals.show('elephant', 9); a.run(1); const e = a.animals.beasts.find((q) => q.on && q.name === 'elephant'); expect(e).toBeDefined(); expect(Math.hypot(e!.x - a.me.x, e!.z - a.me.z)).toBeLessThan(12)
+  })
+  it('have keys that are the same on every page, also when one walks up from elsewhere', () => {
+    const g = landAt(FIELDS, false)!, a = visit(g, FIELDS), b = visit(g, FIELDS); a.run(5); b.run(5); const keys = (v: typeof a) => v.animals.targets().map((t) => t.key).sort(); expect(keys(a).length).toBeGreaterThan(2); expect(keys(b)).toEqual(keys(a)); expect(new Set(keys(a)).size).toBe(keys(a).length); for (const k of keys(a)) expect(k).toMatch(/^w[0-9a-z/#:_.-]{1,60}$/)
+    // Who came down 90 m further on meets the same ones of the land, with the same keys; only the first group is their own.
+    const n = 2 ** 15, far: Place = { lat: FIELDS.lat, lon: FIELDS.lon + (90 / g.frame.side / n) * 360 }, c = visit(g, far); c.run(6); const of = (v: typeof a) => new Map(v.animals.targets().filter((t) => !t.key.startsWith('wf')).map((t) => [t.key, t.kind])), x = of(a), y = of(c); let both = 0; for (const [k, kind] of x) if (y.has(k)) { both++; expect(y.get(k)).toBe(kind) } expect(both).toBeGreaterThan(0)
+  })
+  it('fall when they are hit, lie still, fade, and come back only after some minutes', () => {
+    const g = landAt(FIELDS, false)!, a = visit(g, FIELDS); a.run(4); const t = { ...a.animals.targets()[0] }, b = a.animals.beasts.find((q) => q.on && Math.hypot(q.x - t.x, q.z - t.z) < 0.01)!; expect(a.animals.fall('nobody')).toBe(false); expect(a.animals.fall('w1/2/3/4#0:1')).toBe(false); expect(a.animals.fall(t.key)).toBe(true); a.run(2); const x = b.x, z = b.z; expect(b.pose.side).toBe(1); expect(a.animals.targets().find((q) => q.key === t.key)!.down).toBe(true); expect(a.animals.near().some((n) => Math.hypot(n.x - b.x, n.z - b.z) < 0.01)).toBe(false)
+    a.me.x = b.x + 1; a.me.z = b.z; a.animals.horn(b.x + 3, b.z); a.run(10); expect(Math.hypot(b.x - x, b.z - z)).toBe(0); expect(b.shown).toBe(1); a.run(12); const there = () => a.animals.targets().some((q) => q.key === t.key); expect(there()).toBe(false); a.run(AWAY - 30); expect(there()).toBe(false); a.run(20); a.me.x += 40; a.run(25); expect(there()).toBe(true)
+  })
+  it('run from a hunter that is near', () => {
+    const g = landAt(FIELDS, false)!, a = visit(g, FIELDS); a.run(4); const t = a.animals.targets().filter((q) => !q.key.startsWith('wf')).at(-1) ?? a.animals.targets()[0], key = t.key, x = t.x + 7, z = t.z, far = () => { const q = a.animals.targets().find((o) => o.key === key)!; return Math.hypot(q.x - x, q.z - z) }; a.animals.fear([{ x, z, speed: 4 }]); a.run(4); expect(far()).toBeGreaterThan(10)
   })
   it('sleep at night, and cost little', () => {
     const g = landAt(FIELDS, false)!, a = visit(g, FIELDS); a.run(4, { night: 1 }); const on = a.animals.beasts.filter((b) => b.on); expect(on.length).toBeGreaterThan(0); expect(on.filter((b) => b.doing === 'lie' || b.doing === 'side').length / on.length).toBeGreaterThan(0.4)

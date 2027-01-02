@@ -8,11 +8,12 @@ import type { Asset } from '../src/assets/shelf'
 import { dressed, forget } from '../src/assets/wardrobe'
 
 const A = 'AAAAAAAAAAAAAAAA', B = 'BBBBBBBBBBBBBBBB', S = 'spot_spot-spot12', card = { title: 'Ravi Tea', about: 'Tea and snacks', offer: 'Tea 10', hours: '6 to 21', phone: '+91 98765 43210', link: 'https://example.com/menu', to: null }
-const thing = { rev: 2, name: 'Ravi Tea', what: 'shop', wide: 4.5, high: 3, size: [4.5, 3, 4.6], triangles: 2700, bytes: 50_000, rider: null, inside: true, card }, spot = { id: S, thing: A, lat: 10.77, lon: 76.65, turn: 90, lift: 0, low: false, hides: false, mine: true }
+const thing = { rev: 2, name: 'Ravi Tea', what: 'shop', wide: 4.5, high: 3, size: [4.5, 3, 4.6], triangles: 2700, bytes: 50_000, rider: null, inside: true, life: null, card }, spot = { id: S, thing: A, lat: 10.77, lon: 76.65, turn: 90, lift: 0, low: false, hides: false, private: false, mine: true }
 afterEach(() => { vi.unstubAllGlobals(); forget() })
 
 describe('what stands near', () => {
   test('is read whole', () => { const n = readNear({ n: 7, owner: true, things: { [A]: thing }, spots: [spot] })!; expect(n.n).toBe(7); expect(n.owner).toBe(true); expect(n.things.get(A)).toEqual(thing); expect(n.spots).toEqual([spot]) })
+  test('with what it can do, and without what is no such thing', () => { const life = { is: 'animal', way: 'walks', hunts: false, pet: true, high: 0.5, long: 0.9, wide: 0.15, legs: 4 }, of = (l: unknown) => readNear({ n: 1, things: { [A]: { ...thing, life: l } }, spots: [spot] })!.things.get(A)!.life; expect(of(life)).toEqual(life); expect(of({ is: 'rocket' })).toBeNull(); expect(of(undefined)).toBeNull() })
   test('without what is damaged, and without a place whose thing is missing', () => {
     for (const bad of [null, 5, [], {}, { n: 'x' }]) expect(readNear(bad)).toBeNull()
     const n = readNear({ n: 1, things: { [A]: thing, '../x': thing, [B]: { ...thing, wide: 900 } }, spots: [spot, { ...spot, thing: B }, { ...spot, id: 'x' }, { ...spot, lat: 99 }, { ...spot, turn: 'north' }, null, 5] })!; expect([...n.things.keys()]).toEqual([A]); expect(n.spots).toEqual([spot]); expect(n.owner).toBe(false)

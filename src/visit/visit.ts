@@ -21,9 +21,12 @@ import { numberOf, type Gesture } from '../person/gestures'
 import { createJeep, type Jeep } from '../person/jeep'
 import { jeepShapes } from '../person/jeep-shape'
 import { createPassenger, type Car, type Passenger } from '../person/passenger'
-import { NAME_UP } from '../person/seats'
+import { NAME_UP, seatsOf } from '../person/seats'
 import { SEAT } from '../person/jeep-feel'
-import { createBike, type Bike } from '../person/bike'
+import { createBike, type Bike, type BikeKind } from '../person/bike'
+import { feelOf, toneOf } from '../person/bike-feel'
+import { createGun, type GunInHand } from '../person/gun'
+import { floatsAt } from '../person/bike-rules'
 import { createGrass } from '../plants/grass'
 import { plantAmount } from '../plants/amount'
 import { nameAt, standOnRoad } from '../built/where'
@@ -32,18 +35,26 @@ import { dryPlace } from './dry'
 import { createHour } from './hour'
 import { AMOUNTS, HANDHELD } from './device'
 import { byDay, say, ui } from '../ui/store'
+import { createAlive } from './alive'
 import { createAssets } from '../assets/assets'
+import { flies } from '../assets/life'
 import type { Asset, Spot } from '../assets/shelf'
 import { createShared } from '../assets/world'
 import type { Near, NearSpot, Stand } from '../assets/mine'
+import type { Pet } from '../assets/wander'
 import { freeSpots } from '../together/beside'
 import { createOthers, nameFor, type Others } from '../together/others'
+import { createReals } from '../together/real'
 import type { Together } from '../together/together'
+import type { Has } from '../together/wire'
 import type { Sound } from '../sound/sound'
 import type { Part } from '../sound/shots'
 
 const HIGH = 620, WIDE = 760, FALL = 2600
 const ease = (t: number) => t * t * (3 - 2 * t)
+/** Ridden, not driven: it is turned to where one looks. */
+const small = (kind: BikeKind | 'jeep') => kind === 'bicycle' || kind === 'motorbike'
+
 export type Ending = 'landed' | 'water' | 'nothing'
 
 export interface Visit {
@@ -72,14 +83,18 @@ export interface Visit {
   correct: (x: number, y: number) => void
   /** Calls the jeep, gets in or out. */
   jeep: () => void
-  /** Gets on what stands beside, or off again: the jeep, a bike of the visitor, or a free seat of somebody else. */
+  /** Gets on what stands beside, or off again: the jeep, a bike of the visitor, or a free seat of somebody else. And takes what is made for the hand, or puts it down. */
   ride: () => void
+  /** With what one holds in the hand. */
+  shoot: () => void; putDown: () => void; /** The scope to the eye or away, and the gun into the bag or out of it. */ scope: () => void; pack: () => void; /** Up or down with what flies. */ rise: (to: number) => void
   /** The one of the visitor's things on which one sits. */
   rides: () => string | null
   /** The visitor's own things: those that have a place stand there. */
   assets: (list: Asset[]) => void
   /** What people put into the world around here, and which of it the visitor wants to see. */
   world: (near: Near | null, keep: (s: NearSpot) => boolean) => void
+  /** The pets of the visitor: they come along. */
+  pets: (list: Pet[]) => void
   /** A spot before the visitor for something so many metres wide, a little to the side so that one does not stand in front of it. It looks back at the visitor. null: there is no room. */
   ahead: (wide: number) => Spot | null
   /** Goes to something that stands in the world: before its front, looking at it. `deep`: metres from its front to its back. False: the land there is not here. */
@@ -108,11 +123,11 @@ export function openVisit({ renderer, dom, place, sound, parked, file, moved, to
   const frame = frameAt(place), at = toMetres(frame, place), home = new THREE.Vector3(at.x, 0, at.z)
   look.from.value.set(at.x, at.z); for (const l of LAYERS) look.made[l].value = 0
   const seatAt = new THREE.Vector3()
-  let roof = false, jeep: Jeep | null = null, bike: Bike | null = null, others: Others | null = null, sits: Passenger | null = null, /* who drives, as long as the visitor rides along */ driver = '', unseen = 0, rides: string | null = null, theirs = false, readAgain = 0, thumb = false, remember = 0, mine: Asset[] = [], heard: Part | null = null, look2 = 0; const air = { wind: 0, rain: 0, night: 0, trees: 0, warm: 0, water: 0, morning: 0 }
+  let roof = false, jeep: Jeep | null = null, bike: Bike | null = null, others: Others | null = null, sits: Passenger | null = null, /* who drives, as long as the visitor rides along */ driver = '', unseen = 0, rides: string | null = null, theirs = false, readAgain = 0, thumb = false, remember = 0, mine: Asset[] = [], heard: Part | null = null, look2 = 0, gun: GunInHand | null = null, /* what is in the hand, and whether it stands in the world for everybody */ armed: { id: string; theirs: boolean; has: Has; seen: boolean } | null = null, told3 = false, around: Near | null = null; const air = { wind: 0, rain: 0, night: 0, trees: 0, warm: 0, water: 0, morning: 0 }
   const land = createLand({ scene, look, place }), sky = createSky({ scene, renderer, look, calm, height: land.height, covered: () => roof, thunder: (m) => sound.thunder(m) }), weather = createWeather({}), making = createMaking({ calm })
   const hour = createHour(byDay()), life = createLife({ scene, look, calm, height: land.height, region: () => ({ lat: place.lat, lon: place.lon, green: 0.35 + 0.65 * air.trees }), ground: land }), grass = createGrass({ scene, look, ground: land }), animals = createAnimals({ scene, look, ground: land, calm, place })
   let person: Awaited<ReturnType<typeof createPerson>> | null = null, physics: Awaited<ReturnType<typeof createPhysics>> | null = null, gone = false
-  let phase: 'waiting' | 'making' | 'landing' | 'walking' = 'waiting', turn = -0.6, since = 0, waited = 0, high = FALL, ended: ((e: Ending) => void) | null = null, heightKnown = false, named = '', nameAgain = 0, unknown = false, free = 0
+  let phase: 'waiting' | 'making' | 'landing' | 'walking' = 'waiting', turn = -0.6, since = 0, waited = 0, high = FALL, /* so long something has been in the way of what should go down */ caught = 0, ended: ((e: Ending) => void) | null = null, heightKnown = false, named = '', nameAgain = 0, unknown = false, free = 0
   // One body for the person, the driver and the rider. It is made when the land is opened, and what was asked before is then already known.
   let dress: Dressed = { look: PLAIN, worn: null }, body: Body | null = null; const before: Body[] = []
   const worn = () => (body ??= createBody(dress, AMOUNTS.net))
@@ -122,6 +137,7 @@ export function openVisit({ renderer, dom, place, sound, parked, file, moved, to
   const listen = [land.onPieces(() => { if (!made) for (const p of land.pieces()) plain.take(p.x, p.z) }), land.onShift((x, z) => { home.x += x; home.z += z; at.x += x; at.z += z; sky.moved(x, z); life.moved(x, z); animals.moved(x, z) })]
   const breath = () => new Promise<void>((f) => setTimeout(f, 20))
   void createPhysics(land).then(async (p) => { if (gone) return p.dispose(); physics = p; animals.solid(p); person = createPerson({ scene, camera, ground: land, look, dom, calm, physics: p, body: worn() }); person.visible = false; person.enabled = false
+    gun = createGun({ scene, camera, ground: land, physics: p, person, dom, calm, aim: alive.aim, asks: shootNow, scopes: scopeNow, packs: packNow }); void renderer.compileAsync(gun.ready(), camera, scene).catch(() => {}).then(() => gun?.hush())
     // The jeep waits out of sight, so that nothing has to be prepared when it is called.
     // It is built piece by piece, and the picture goes on in between.
     const shapes = await jeepShapes(breath); if (gone) return
@@ -129,12 +145,13 @@ export function openVisit({ renderer, dom, place, sound, parked, file, moved, to
     await breath(); if (gone) return
     bike = createBike({ scene, camera, ground: land, look, dom, calm, physics: p, lamp: jeep }); void bike.wear(worn()); bike.onHorn(honk); warm()
     sits = createPassenger({ camera, ground: land, look, physics: p, dom, calm, lamp: jeep }); void sits.wear(worn())
-    others = createOthers({ scene, look, ground: land, physics: p, calm, people: together.people, level: () => level, shapes: jeep.shapes, mine: vehicle, prepare: (thing) => renderer.compileAsync(thing, camera, scene), dressed }) })
-  function honk(): void { const on = jeep?.driving ? jeep : bike?.driving && bike.kind === 'motorbike' ? bike : null; if (on) { sound.horn(); animals.horn(on.place.x, on.place.z) } }
+    others = createOthers({ scene, look, ground: land, physics: p, calm, people: together.people, level: () => level, shapes: jeep.shapes, mine: vehicle, model: reals.of, prepare, dressed }) })
+  const prepare = (thing: THREE.Object3D) => renderer.compileAsync(thing, camera, scene), reals = createReals({ file, rider: (thing) => around?.things.get(thing)?.rider })
+  function honk(): void { const on = jeep?.driving ? jeep : bike?.driving && bike.kind !== 'bicycle' ? bike : null; if (on) { sound.horn(); animals.horn(on.place.x, on.place.z) } }
   /** Who moves through the world now. */
   const goes = () => (jeep?.driving ? jeep : bike?.driving ? bike : sits?.on ? sits : person)
   /** What the visitor drives, for the seats beside them. */
-  const vehicle = (): Car | null => (jeep?.driving && jeep.driver.parent ? { kind: 'jeep', group: jeep.driver.parent, rise: 0, heading: jeep.heading, speed: jeep.speed, lights: jeep.lights } : bike?.driving ? { kind: bike.kind, group: bike.group, rise: bike.rise, heading: bike.heading, speed: bike.speed, lights: bike.lit } : null)
+  const vehicle = (): Car | null => (jeep?.driving && jeep.driver.parent ? { kind: 'jeep', drive: null, group: jeep.driver.parent, rise: 0, heading: jeep.heading, speed: jeep.speed, lights: jeep.lights } : bike?.driving ? { kind: bike.kind, drive: bike.drive, group: bike.group, rise: bike.rise, heading: bike.heading, speed: bike.speed, lights: bike.lit } : null)
   /** What one sees everything from, and around what the land is there. */
   const middle = () => (jeep?.driving ? jeep.place : bike?.driving ? bike.place : sits?.on ? sits.place : person?.visible ? person.place : home)
   /** Under a bridge, or in a gallery: what is put down there does not belong on top of it. */
@@ -145,9 +162,9 @@ export function openVisit({ renderer, dom, place, sound, parked, file, moved, to
     const g = goes(), now = performance.now(); if (phase !== 'walking' || !g || !person) return
     const { zero, side } = land.frame, h = g.heading, base = { x: zero.x + g.place.x / side, y: zero.y + g.place.z / side, high: g.place.y, heading: h, look: h, vx: Math.sin(h) * g.speed, vz: -Math.cos(h) * g.speed, pitch: 0, roll: 0, bar: 0, deep: 0, grounded: true, lights: false, brakes: false, lies: false }
     if (jeep?.driving) { lies.setFromQuaternion(jeep.rules.q); together.here({ ...base, what: 'jeep', pitch: lies.x, roll: lies.z, bar: jeep.rules.wheels[0].turn, lights: jeep.lights, brakes: jeep.rules.braking }, now) }
-    else if (bike?.driving) together.here({ ...base, what: bike.kind, pitch: bike.rules.pitch, roll: -bike.rules.lean, bar: bike.rules.bar, lights: bike.lit, brakes: bike.rules.braking }, now)
+    else if (bike?.driving) together.here({ ...base, what: bike.kind === 'bicycle' || bike.kind === 'motorbike' || (bike.kind === 'bus' && !bike.drive) ? bike.kind : 'drives', pitch: bike.rules.pitch, roll: -bike.rules.lean, bar: bike.rules.bar, lights: bike.lit, brakes: bike.rules.braking }, now)
     else if (sits?.on) together.here({ ...base, what: 'rides', heading: sits.faces, look: sits.look }, now)
-    else { const w = person.walker; together.here({ ...base, what: 'walks', look: person.look, vx: w.vx, vz: w.vz, deep: w.deep, grounded: w.grounded, lies: w.lies, does: numberOf(person.does) }, now) }
+    else { const w = person.walker; together.here({ ...base, what: 'walks', look: person.look, vx: w.vx, vz: w.vz, deep: w.deep, grounded: w.grounded, lies: w.lies, does: numberOf(person.does), aims: person.aims }, now) }
   }
   /** What one says stands over one's own head too. Through the eyes there is no head: then the page shows it as a line. */
   const myself = () => { const g = goes(); return phase !== 'walking' || !g || g.view === 'eyes' || g.view === 'driver' ? null : g === sits ? { place: sits.head, up: NAME_UP, words: ui.get().heard } : g === jeep ? { place: wheel.set(SEAT.x, SEAT.y, SEAT.z).applyQuaternion(jeep.driver.parent!.quaternion).add(g.place), up: NAME_UP, words: ui.get().heard } : { place: g.place, up: g === person && person?.lies ? 0.95 : g === person && person?.does === 'sit' ? 1.25 : 0.24 + (g === person ? dress.look.body.height : 1.74), words: ui.get().heard } }
@@ -198,13 +215,13 @@ export function openVisit({ renderer, dom, place, sound, parked, file, moved, to
   }
   function getOff(save = true): void {
     if (!bike?.driving || !person || !rides) return
-    const p = bike.leave(), id = rides, { x, z } = bike.place, low = under(bike.place); rides = null; if (theirs) { if (shared.back(id, x, z, bike.heading, low) === 'goes') say('It goes back to its place.', { stays: 4 }) } else { const at = own.back(id, x, z, bike.heading, low); if (save) parked(id, at) }
+    const p = bike.leave(), id = rides, { x, z } = bike.place, low = under(bike.place); rides = null; together.drives(null); if (theirs) { if (shared.back(id, x, z, bike.heading, low) === 'goes') say('It goes back to its place.', { stays: 4 }) } else { const at = own.back(id, x, z, bike.heading, low); if (save) parked(id, at) }
     person.stand(p.x, p.z, p.heading, p.y); person.visible = true; person.enabled = true; ui.set({ kmh: null })
   }
   /** The server has given a seat: now one sits there. */
   function sitDown(r: { with: number; seat: number }, car: Car | null): void {
     if (!car || !sits || !person || goes() !== person || phase !== 'walking' || !sits.take(car, r.seat)) return together.getOut()
-    driver = nameOf(r.with); unseen = 0; person.enabled = false; person.visible = false; ui.set({ kmh: 0, beside: false, offer: null, bike: car.kind !== 'jeep', guest: driver, lies: false }); say(`You ride with ${driver}.`, { stays: 4 })
+    driver = nameOf(r.with); unseen = 0; person.enabled = false; person.visible = false; ui.set({ kmh: 0, beside: false, offer: null, bike: small(car.kind), guest: driver, lies: false }); say(`You ride with ${driver}.`, { stays: 4 })
   }
   /** Out of the vehicle of somebody. `why`: words for when the ride ended by itself. False: there is no land to stand on yet, so one stays. */
   function stepOut(why?: string): boolean {
@@ -221,18 +238,56 @@ export function openVisit({ renderer, dom, place, sound, parked, file, moved, to
   }
   function rideNow(): void {
     if (phase !== 'walking' || !person) return
-    if (jeep?.driving) return jeepNow(); if (bike?.driving) return getOff(); if (sits?.on) return void stepOut()
+    if (jeep?.driving) return jeepNow(); if (bike?.driving) return bike.lands() ? getOff() : say(bike.high === null ? 'Go nearer to the shore to get out.' : bike.high > 0.4 ? 'Land first, then get out.' : 'Land on the ground to get out.', { stays: 4 }); if (sits?.on) return sits.lands() ? void stepOut() : say('Wait until it has landed.', { stays: 4 })
     const free = ui.get().offer; if (free) return together.sit(free.id, () => say(`There is no free seat with ${free.name} any more.`, { stays: 4 }))
-    const { x, z } = person.place, near = nearest(x, z), car = !!jeep?.near(x, z); if (!near || !bike || (car && Math.hypot(jeep!.place.x - x, jeep!.place.z - z) < near.far)) { if (car) jeepNow(); return }
+    const { x, z } = person.place, near = nearest(x, z), car = !!jeep?.near(x, z); if (!near || !bike || (car && Math.hypot(jeep!.place.x - x, jeep!.place.z - z) < near.far)) { if (car) jeepNow(); else if (armed && !gun?.packed) putDown(); return }
     const o = (near.theirs ? shared : own).take(near.id); if (!o) return
-    if (!bike.take({ ...o, near: person.place.y, heading: person.look })) { if (near.theirs) shared.leave(near.id); else own.back(near.id, o.x, o.z, person.look, false); return }
-    rides = near.id; theirs = near.theirs; remember = since + 10; person.enabled = false; person.visible = false; ui.set({ kmh: 0, beside: false, bike: true, lies: false })
-    if (!localStorage.getItem('rode')) { say(matchMedia('(pointer: coarse)').matches ? 'Left thumb: forward and back. Right thumb: left and right.' : `W A S D to ride, Space to brake, E to get off${o.kind === 'motorbike' ? ', H for the horn' : ''}`, { stays: 6 }); try { localStorage.setItem('rode', '1') } catch { /* fine */ } }
+    // A bike is turned to where one looks. A bus stays as it stands.
+    if (o.kind === 'gun') return grasp(near, o); const big = !small(o.kind), heading = big ? (o.turn * Math.PI) / 180 : person.look, drive = o.life?.is === 'drive' ? o.life : null; if (!bike.take({ ...o, kind: o.kind, near: person.place.y, heading, drive })) { if (o.kind === 'boat') say('A boat needs deeper water. Put it on a lake or a river.', { stays: 5 }); if (near.theirs) shared.leave(near.id); else own.back(near.id, o.x, o.z, heading, false); return }
+    // So the others see it with them, and no longer at its spot: else it stands there too, and is nearer than the free seat.
+    together.drives({ thing: o.thing, rev: o.rev, spot: o.spot, kind: bike.kind, seats: seatsOf(bike.kind, bike.drive).length }); rides = near.id; theirs = near.theirs; remember = since + 10; person.enabled = false; person.visible = false; ui.set({ kmh: 0, beside: false, bike: !big, lies: false })
+    teach(bike.kind)
   }
-  const onGround = (x: number, z: number, low?: boolean) => { const h = land.height(x, z); return h === null ? null : physics?.level(x, z, low ? h : undefined) ?? h }
-  const own = createAssets({ scene, ground: land, calm, level: onGround, say: (text) => say(text, { stays: 6 }) }), shared = createShared({ scene, ground: land, bare: look.bare, physics: () => physics, calm, level: onGround, file, moved, prepare: (thing) => renderer.compileAsync(thing, camera, scene) })
-  /** What can be ridden here, of one's own or out of the world. */
-  const nearest = (x: number, z: number) => { const a = own.near(x, z), b = shared.near(x, z); return b && (!a || b.far < a.far) ? { ...b, theirs: true } : a && { ...a, theirs: false } }
+  /** How it is driven. Said once for each kind. */
+  function teach(kind: BikeKind): void {
+    const touch = matchMedia('(pointer: coarse)').matches, long = kind === 'bus' || kind === 'truck', boat = kind === 'boat', sky = flies(kind), name = sky ? `flew-${kind}` : small(kind) ? 'rode' : long ? 'drove-bus' : boat ? 'drove-boat' : 'drove'; if (localStorage.getItem(name)) return
+    if (sky) { say(`${touch ? 'The blue arrows go up and down.' : 'Space to go up, Shift to go down, W A S D to fly.'} ${kind === 'glider' ? (touch ? 'Drive fast to take off.' : 'Drive fast on open ground, then it takes off. Let go of the gas to land.') : 'Land to get out.'}`, { stays: 9 }); try { localStorage.setItem(name, '1') } catch { /* fine */ } return }
+    const keys = touch ? 'Left thumb: forward and back. Right thumb: left and right.' : small(kind) ? `W A S D to ride, Space to brake, E to get off${kind === 'motorbike' ? ', H for the horn' : ''}` : `W A S D to ${boat ? 'steer' : 'drive'}, ${boat ? '' : 'Space to brake, '}E to get out, H for the horn`
+    say(`${keys}${keys.endsWith('.') ? '' : '.'}${long ? ' It is long, so take wide bends.' : boat ? ' Get out near the shore.' : ''}`, { stays: long || boat ? 7 : 6 }); try { localStorage.setItem(name, '1') } catch { /* fine */ }
+  }
+
+  // ---- What one holds in the hand
+  type Took = NonNullable<ReturnType<typeof own.take> | ReturnType<typeof shared.take>>
+  function grasp(near: { id: string; theirs: boolean }, o: Took): void {
+    if (!gun || !o.own || o.life?.is !== 'gun') { if (near.theirs) shared.leave(near.id); else own.back(near.id, o.x, o.z, (o.turn * Math.PI) / 180, false); return }
+    /* The bag holds one: what was in it lies here now. */ const old = gun.held?.name; if (armed) putDown(true, false); if (old) say(`The ${old} from your bag lies here now.`, { stays: 4 })
+    gun.take({ thing: o.own.thing, life: o.life, name: o.name }); armed = { ...near, has: { thing: o.thing, rev: o.rev, spot: o.spot, kind: 'gun', seats: 0 }, seen: !!o.spot }; together.holds(armed.has); ui.set({ gun: true, bag: null, beside: false, take: false })
+    if (!localStorage.getItem('shot')) { say(`${matchMedia('(pointer: coarse)').matches ? 'The red button fires, the one beside it is the scope, and the bag keeps the gun.' : 'Click or F to shoot, right click or Z for the scope, B for the bag, E to put it down.'} People and pets are never hit.`, { stays: 9 }); try { localStorage.setItem('shot', '1') } catch { /* fine */ } }
+  }
+  /** `words`: say who can take it now. */
+  function putDown(save = true, words = true): void {
+    if (!gun?.held || !armed || !person) return; const { id, theirs: everybody, seen } = armed, h = person.heading, { x, z } = person.place, free = physics?.free({ x, y: person.place.y + 0.5, z }, { x: Math.sin(h), y: 0, z: -Math.cos(h) }, 1) ?? 0, far = Math.max(Math.min(free - 0.3, 0.7), 0), to = { x: x + Math.sin(h) * far, z: z - Math.cos(h) * far }, low = under(person.place)
+    gun.drop(); armed = null; together.holds(null); ui.set({ gun: false, bag: null, scope: 0 }); let goesBack = false; if (!everybody) { const at = own.back(id, to.x, to.z, h, low); if (save) parked(id, at) } else goesBack = shared.back(id, to.x, to.z, h, low) === 'goes'
+    if (!words || !save) return; if (goesBack) say('It goes back to its place.', { stays: 4 }); else if (!told3) { told3 = true; say(seen ? 'It lies here now. Others can take it.' : 'It lies here now. Only you see it. In "My assets" you can make it public, then others can take it.', { stays: seen ? 4 : 7 }) }
+  }
+  const onFoot = () => phase === 'walking' && !!person && goes() === person
+  function scopeNow(): void { if (onFoot()) gun?.scope() }
+  function packNow(): void { if (!gun?.held || !armed || !onFoot()) return; gun.pack(); together.holds(gun.packed ? { ...armed.has, bag: true } : armed.has); ui.set({ gun: !gun.packed, bag: gun.packed ? gun.held.name : null, scope: 0 }) }
+  function shootNow(): void {
+    const s = phase === 'walking' ? gun?.shoot() : null; if (!s) return; const { zero, side } = land.frame, tile = (v: THREE.Vector3): [number, number, number] => [zero.x + v.x / side, zero.y + v.z / side, v.y]
+    sound.gun(0); if (s.key) alive.hit(s.key); together.hit(s.key, tile(s.from), tile(s.to))
+  }
+  const nobody: ReadonlySet<string> = new Set(), onGround = (x: number, z: number, low?: boolean) => { const h = land.height(x, z); return h === null ? null : physics?.level(x, z, low ? h : undefined) ?? h }
+  const floats = (x: number, z: number, draft: number) => (physics ? floatsAt(physics, x, z, draft) : null)
+  const alive = createAlive({ scene, camera, look, ground: land, animals, physics: () => physics, calm, file, prepare, together, here: middle, known: (key) => shared.lives(key), shots(who, from, to) { gun?.flash(from, to); others?.shot(who); sound.gun(camera.position.distanceTo(from as THREE.Vector3)) } })
+  const own = createAssets({ living: alive.living, floats, scene, ground: land, calm, level: onGround, say: (text) => say(text, { stays: 6 }) }), shared = createShared({ living: alive.living, floats, scene, ground: land, bare: look.bare, physics: () => physics, calm, level: onGround, file, moved, out: () => others?.out() ?? nobody, prepare })
+  /** What can be ridden or taken here, of one's own or out of the world. Who has something in the hand takes nothing else. */
+  const nearest = (x: number, z: number) => { const full = !!armed && !gun?.packed, a = own.near(x, z, full), b = shared.near(x, z, full); return b && (!a || b.far < a.far) ? { ...b, theirs: true } : a && { ...a, theirs: false } }
+  /** What the visitor drives, or the jeep that waits, as animals see it. */
+  const drives = { place: home as { x: number; z: number }, heading: 0, speed: 0, here: false, driving: false, wide: 1, long: 2.2 }
+  function driven(): typeof drives | null {
+    const on = bike?.driving ? bike : jeep; if (!on) return null; const box = on === bike ? feelOf(bike.kind, bike.drive).box : undefined; return Object.assign(drives, { place: on.place, heading: on.heading, speed: on.speed, here: on.here, driving: on.driving, wide: box ? box.wide : on === bike ? 0.4 : 1, long: box ? (box.front + box.back) / 2 : on === bike ? 1 : 2.2 })
+  }
   const key = (e: KeyboardEvent) => { if (e.code !== 'KeyE' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return; rideNow() }
   addEventListener('keydown', key); listen.push(() => removeEventListener('keydown', key))
   function circle(dt: number, k: number): void {
@@ -263,15 +318,16 @@ export function openVisit({ renderer, dom, place, sound, parked, file, moved, to
         if (m.slow && !told2) { told2 = true; say('This takes longer than usual.', { action: { label: 'Back to the Earth', run: () => finish('nothing') } }) }
         if (m.done && phase === 'making') void goDown()
       }
-      physics?.around(jeep?.here && !jeep.driving ? [focus, jeep.place] : [focus]); person?.update(dt); jeep?.update(dt); bike?.update(dt); tellOthers(); others?.update(camera, dt, performance.now(), myself(), !!ui.get().hint, together.ride ? { with: together.ride.with, done: (car) => along(car, dt) } : null); if (sits?.on && !together.ride) along(null, dt)
+      physics?.around(jeep?.here && !jeep.driving ? [focus, jeep.place] : [focus]); person?.update(dt); gun?.update(dt); jeep?.update(dt); bike?.update(dt); tellOthers(); others?.update(camera, dt, performance.now(), myself(), !!ui.get().hint, together.ride ? { with: together.ride.with, done: (car) => along(car, dt) } : null); if (sits?.on && !together.ride) along(null, dt)
       if (walks) {
         const on = jeep?.driving ? jeep : bike?.driving ? bike : null
-        if (on) ui.set({ kmh: Math.round(on.kmh), bike: on === bike, view: on.view === 'driver' ? 'eyes' : 'behind', horn: on === jeep || bike!.kind === 'motorbike', lamps: on === jeep ? jeep.lights : bike!.lit, tipped: on === jeep && jeep.tipped }); else if (sits?.on) ui.set({ kmh: Math.round(sits.kmh), bike: sits.kind !== 'jeep', view: sits.view === 'driver' ? 'eyes' : 'behind', horn: false, lamps: false, tipped: false }); else { const car = !!jeep?.near(focus.x, focus.z), near = nearest(focus.x, focus.z), seat = others?.offer(focus.x, focus.z) ?? null, old = ui.get().offer, /* what is one's own goes first when it is nearer */ ownFar = Math.min(near?.far ?? Infinity, car ? Math.max(Math.hypot(jeep!.place.x - focus.x, jeep!.place.z - focus.z) - 1, 0) : Infinity), offer = !seat || ownFar < seat.far ? null : old?.id === seat.id && old.name === seat.name && old.bike === seat.bike ? old : { id: seat.id, name: seat.name, bike: seat.bike }; ui.set({ offer, beside: car || !!near, bike: !!near && !(car && Math.hypot(jeep!.place.x - focus.x, jeep!.place.z - focus.z) < near.far), view: person!.view, lies: person!.lies }) }
+        if (on) ui.set({ fly: on === bike && bike.high !== null, high: on === bike && bike.high !== null ? Math.round(bike.high) : null, kmh: Math.round(on.kmh), bike: on === bike && small(bike.kind), view: on.view === 'driver' ? 'eyes' : 'behind', horn: on === jeep || bike!.kind !== 'bicycle', lamps: on === jeep ? jeep.lights : bike!.lit, tipped: on === jeep && jeep.tipped }); else if (sits?.on) ui.set({ fly: false, high: null, kmh: Math.round(sits.kmh), bike: small(sits.kind), view: sits.view === 'driver' ? 'eyes' : 'behind', horn: false, lamps: false, tipped: false }); else { const car = !!jeep?.near(focus.x, focus.z), near = nearest(focus.x, focus.z), seat = others?.offer(focus.x, focus.z) ?? null, old = ui.get().offer, /* what is one's own goes first when it is nearer */ ownFar = Math.min(near?.far ?? Infinity, car ? Math.max(Math.hypot(jeep!.place.x - focus.x, jeep!.place.z - focus.z) - 1, 0) : Infinity), offer = !seat || ownFar < seat.far ? null : old?.id === seat.id && old.name === seat.name && old.bike === seat.bike ? old : { id: seat.id, name: seat.name, bike: seat.bike }; const first = near && !(car && Math.hypot(jeep!.place.x - focus.x, jeep!.place.z - focus.z) < near.far) ? near.kind : null; ui.set({ offer, fly: flies(first), high: null, beside: car || !!near, take: first === 'gun', bike: !!first && first !== 'gun' && small(first), view: person!.view, lies: person!.lies, scope: Math.round(person!.power * 10) / 10 }) }
+        const was = caught; caught = bike?.caught ? caught + dt : 0; if (was < 0.8 && caught >= 0.8) say('A tree or a house is below you. Fly to a free place to land.', { stays: 5 })
         // Where it is now, in case the page is closed while somebody rides.
         if (rides && !theirs && since > remember) { remember = since + 10; parked(rides, own.at(rides, focus.x, focus.z, bike!.heading, under(focus))) }
         for (const f of person!.feet) if (f.hit && person!.visible) sound.step(person!.walker.deep > 0.05 ? 'water' : person!.walker.on === 'hard' ? 'tar' : air.trees > 0.3 ? 'grass' : 'earth', Math.min(1, 0.25 + person!.speed / 6))
-        if (bike?.driving) sound.jeep({ on: true, speed: Math.min(1, Math.abs(bike.speed) / 27), gas: bike.load, ground: bike.on, tone: bike.kind === 'motorbike' ? 1.45 : 0 })
-        else if (sits?.on) sound.jeep({ on: true, speed: Math.min(1, Math.abs(sits.speed) / 27), gas: sits.load, ground: 'tar', ...(sits.kind !== 'jeep' && { tone: sits.kind === 'motorbike' ? 1.45 : 0 }) })
+        if (bike?.driving) sound.jeep({ on: true, speed: Math.min(1, Math.abs(bike.speed) / 27), gas: bike.load, ground: bike.on, tone: toneOf(bike.kind) })
+        else if (sits?.on) sound.jeep({ on: true, speed: Math.min(1, Math.abs(sits.speed) / 27), gas: sits.load, ground: 'tar', ...(sits.kind !== 'jeep' && { tone: toneOf(sits.kind) }) })
         else if (jeep) sound.jeep({ on: jeep.driving, speed: Math.min(1, Math.abs(jeep.speed) / 27), gas: jeep.driving ? jeep.load : 0, ground: jeep.on === 'tar' ? 'tar' : 'earth' })
         if (since > look2) { look2 = since + 0.5; listenAround(focus.x, focus.y, focus.z) }
       }
@@ -282,7 +338,7 @@ export function openVisit({ renderer, dom, place, sound, parked, file, moved, to
       sky.set(w.weather, since < 4 ? 0 : 6); const light = hour.at(here, Date.now(), byDay(), dt, ui.get().calm); sky.update({ camera, focus, place: here, at: light, dt })
       if (walks) life.update(camera, focus, dt, sky.now, sunFrom(here, light).y)
       // Already while the land is made, so that the bodies are there when the visitor is.
-      animals.update(camera, focus, dt, { night: look.night.value, jeep: bike?.driving ? bike : jeep }); if (jeep) jeep.input.brake = (animals.brake || thumb) && jeep.driving; if (bike) bike.input.brake = (animals.brake || thumb) && bike.driving
+      animals.update(camera, focus, dt, { night: look.night.value, jeep: bike?.driving ? bike : jeep }); const near_ = others?.around(); alive.update(dt, { focus, night: look.night.value, amount: level < 0 ? 1 : level, owner: walks ? { x: focus.x, y: focus.y, z: focus.z, speed: Math.abs(goer!.speed), heading: goer!.heading, drives: goer !== person } : null, vehicle: driven(), people: near_?.people, cars: near_?.cars }, !!walks); if (jeep) jeep.input.brake = (animals.brake || thumb) && jeep.driving; if (bike) bike.input.brake = (animals.brake || thumb) && bike.driving
       if (walks) { air.wind = Math.min(1, sky.wind() / 55); air.rain = Math.min(1, Math.sqrt(w.weather.rain / 18)) * (roof ? 0.6 : 1) * (1 - snowShare(w.weather)); air.night = look.night.value; air.warm = Math.min(1, Math.max(0, (w.weather.temperature - 6) / 20)); sound.air(air) }
       look.hazeTo.value *= 0.35 + 0.65 * ui.get().sees; look.hazeFrom.value *= 0.35 + 0.65 * ui.get().sees
       grass.update(camera, focus, dt)
@@ -299,12 +355,12 @@ export function openVisit({ renderer, dom, place, sound, parked, file, moved, to
     zoom: (by) => goes()?.zoom(by),
     stick(x, y, run) { const on = goes(); if (person) Object.assign(person.input, on !== person ? { x: 0, y: 0, run: false } : { x, y, run }); for (const c of [jeep, bike]) if (c) Object.assign(c.input, on === c ? { gas: y, steer: x } : { gas: 0, steer: 0 }) },
     wear: (d) => void wear(d), gesture(name) { if (person && goes() === person) person.does = person.does === name ? null : name },
-    jump() { if (person && goes() === person) person.input.jump = true }, lie(on) { if (person && goes() === person) person.lies = on ?? !person.lies }, brake(on) { thumb = on }, horn: honk,
+    jump() { if (person && goes() === person) person.input.jump = true }, lie(on) { if (person && goes() === person) person.lies = on ?? !person.lies }, brake(on) { thumb = on }, rise(to) { if (bike) bike.input.rise = to }, horn: honk,
     lamps() { if (jeep?.driving) jeep.lights = !jeep.lights; else if (bike?.driving) bike.light(!bike.lit) }, lift() { if (jeep?.driving) jeep.upright() },
     level(l) { if (l === level) return; level = l; plantAmount.value = [0.3, 0.6, 1][l]; life.amount([0.4, 0.7, 1][l]); animals.amount([0.25, 0.4, 0.55][l]); sky.quality([{ shadow: 1024, reach: 45, clouds: 96 }, { shadow: 1024, reach: 60, clouds: 64 }, { shadow: 2048, reach: 80, clouds: 48 }][l]) },
-    jeep: jeepNow, ride: rideNow, rides: () => rides, veil: () => veil, still: () => phase === 'walking' && !person?.does && Math.abs(goes()?.speed ?? 0) < 0.05 && !others?.spots().length,
-    world: (near, keep) => shared.show(near, keep),
-    assets(list) { mine = list; if (rides && !theirs && !list.some((a) => a.id === rides && a.at)) getOff(false); own.show(list); warm() },
+    jeep: jeepNow, ride: rideNow, shoot: shootNow, scope: scopeNow, pack: packNow, putDown: () => putDown(), rides: () => rides, veil: () => veil, still: () => phase === 'walking' && !person?.does && Math.abs(goes()?.speed ?? 0) < 0.05 && !others?.spots().length,
+    world(near, keep) { around = near; shared.show(near, keep) }, pets: alive.pets,
+    assets(list) { mine = list; if (rides && !theirs && !list.some((a) => a.id === rides && a.at)) getOff(false); if (armed && !armed.theirs && !list.some((a) => a.id === armed!.id && a.at)) putDown(false); own.show(list); warm() },
     ahead(wide) {
       const p = goes(), c = camera.getWorldDirection(new THREE.Vector3()), to = p ? Math.atan2(c.x, -c.z) : 0, far = 2.2 + wide * 0.6 + (jeep?.driving || sits?.on ? 3 : bike?.driving ? 1.5 : 0), a = p?.place ?? at, room = Math.min(wide / 2, 4) + 0.15
       // Not in a wall, not in a tree, and not behind a wall: to the right, to the left, and then farther around.
@@ -321,7 +377,7 @@ export function openVisit({ renderer, dom, place, sound, parked, file, moved, to
       const p = seatAt.applyMatrix4(camera.matrixWorldInverse), side = Math.sign(p.x) || 1, behind = p.z > -0.3; if (!behind) p.applyMatrix4(camera.projectionMatrix)
       const x = behind ? side * 2 : Math.min(2, Math.max(-2, p.x)), y = behind ? 0 : Math.min(2, Math.max(-2, p.y)); sign.style.setProperty('--x', `${(((x + 1) / 2) * innerWidth).toFixed(1)}px`); sign.style.setProperty('--y', `${(((1 - y) / 2) * innerHeight).toFixed(1)}px`)
     },
-    map(canvas, big) { const p = goes(); if (p) drawMap(canvas, land.pieces(), land.frame, p.place.x, p.place.z, p.heading, big ? 1200 : 260, big, null, [...own.spots(), ...shared.spots()], others?.spots()) },
+    map(canvas, big) { const p = goes(); if (p) drawMap(canvas, land.pieces(), land.frame, p.place.x, p.place.z, p.heading, big ? 1200 : 260, big, null, [...own.spots(), ...shared.spots(), ...alive.spots()], others?.spots()) },
     beside(id) {
       const s = others?.spots().find((o) => o.id === id); if (!s || !person || phase !== 'walking' || land.height(s.x, s.z) === null || Math.hypot(s.x - goes()!.place.x, s.z - goes()!.place.z) > 1500) return false
       if (jeep?.driving) jeepNow(); getOff(); if (!stepOut()) return false; return person.stand(s.x + Math.cos(s.heading) * 1.4, s.z + Math.sin(s.heading) * 1.4, s.heading, s.y)
@@ -331,8 +387,8 @@ export function openVisit({ renderer, dom, place, sound, parked, file, moved, to
       if (jeep?.driving) jeepNow(); getOff(); if (!stepOut()) return false; return person.stand(m.x + Math.sin(a) * d, m.z - Math.cos(a) * d, a + Math.PI)
     },
     correct(x, y) { if (!person) return; if (jeep?.driving) jeepNow(); getOff(); if (!stepOut()) return; const to = { x: person.place.x + x * 1200, z: person.place.z + y * 1200 }, road = standOnRoad(land.pieces(), land.frame, to.x, to.z); if (road && Math.hypot(road.x - to.x, road.z - to.z) < 60) person.stand(road.x, road.z, road.heading); else person.stand(to.x, to.z, person.heading); ui.set({ bigMap: false }) },
-    numbers: () => ({ ...land.numbers(), ...sharp?.numbers(), ...shared.numbers(), snow: Math.round(look.snow.value), animals: animals.beasts.filter((b) => b.on && b.shown > 0.05).map((b) => ({ kind: b.name, x: b.x, z: b.z, far: Math.hypot(b.x - (goes()?.place ?? home).x, b.z - (goes()?.place ?? home).z) })).sort((a, b) => a.far - b.far).map((a) => { const p = goes()?.place ?? home; return `${a.kind} ${a.far.toFixed(0)} m ${Math.round((Math.atan2(a.x - p.x, p.z - a.z) * 180) / Math.PI)}`; }).join(', '), birds: life.who().join(', '), ...(person ? { 'person at': `${person.place.x.toFixed(0)}, ${person.place.y.toFixed(1)}, ${person.place.z.toFixed(0)}` } : {}) }),
-    dispose() { gone = true; sharp?.dispose(); together.parked(null); together.leave(); others?.dispose(); if (rides && bike) { const { x, z } = bike.place, low = under(bike.place); if (theirs) shared.back(rides, x, z, bike.heading, low); else parked(rides, own.at(rides, x, z, bike.heading, low)) } bike?.dispose(); sits?.dispose(); own.dispose(); shared.dispose(); for (const end of listen) end(); sound.jeep({ on: false, speed: 0, gas: 0, ground: 'tar' }); ui.set({ kmh: null, beside: false, offer: null, guest: null, bike: false, horn: false, lamps: false, tipped: false, lies: false, reading: null }); animals.dispose(); jeep?.dispose(); person?.dispose(); for (const b of before.splice(0)) b.dispose(); body?.dispose(); physics?.dispose(); plain.dispose(); grass.dispose(); life.dispose(); sky.dispose(); weather.dispose(); land.dispose(); scene.clear() },
+    numbers: () => ({ ...land.numbers(), ...sharp?.numbers(), ...shared.numbers(), 'living things': ((n) => `${n.creatures}, ${n.mine} moved here, ${n.triangles} triangles`)(alive.numbers()), snow: Math.round(look.snow.value), animals: animals.beasts.filter((b) => b.on && b.shown > 0.05).map((b) => ({ kind: b.name, x: b.x, z: b.z, far: Math.hypot(b.x - (goes()?.place ?? home).x, b.z - (goes()?.place ?? home).z) })).sort((a, b) => a.far - b.far).map((a) => { const p = goes()?.place ?? home; return `${a.kind} ${a.far.toFixed(0)} m ${Math.round((Math.atan2(a.x - p.x, p.z - a.z) * 180) / Math.PI)}`; }).join(', '), birds: life.who().join(', '), ...(person ? { 'person at': `${person.place.x.toFixed(0)}, ${person.place.y.toFixed(1)}, ${person.place.z.toFixed(0)}` } : {}) }),
+    dispose() { gone = true; sharp?.dispose(); together.parked(null); together.leave(); gun?.dispose(); others?.dispose(); reals.dispose(); alive.dispose(); if (rides && bike) { const { x, z } = bike.place, low = under(bike.place); if (theirs) shared.back(rides, x, z, bike.heading, low); else parked(rides, own.at(rides, x, z, bike.heading, low)) } bike?.dispose(); sits?.dispose(); own.dispose(); shared.dispose(); for (const end of listen) end(); sound.jeep({ on: false, speed: 0, gas: 0, ground: 'tar' }); ui.set({ kmh: null, beside: false, offer: null, guest: null, bike: false, horn: false, lamps: false, tipped: false, lies: false, gun: false, bag: null, scope: 0, fly: false, high: null, take: false, reading: null }); animals.dispose(); jeep?.dispose(); person?.dispose(); for (const b of before.splice(0)) b.dispose(); body?.dispose(); physics?.dispose(); plain.dispose(); grass.dispose(); life.dispose(); sky.dispose(); weather.dispose(); land.dispose(); scene.clear() },
   }
 }
 let told: string | null = null

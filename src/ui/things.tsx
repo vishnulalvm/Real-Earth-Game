@@ -73,6 +73,12 @@ function Put({ own, sign, done }: { own: Own; sign: string; done: () => void }) 
 }
 const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`
 const came = (s: Seen) => [s.came && many(s.came, 'person came', 'people came'), s.called && `${s.called} called`, s.link && `${s.link} opened the website`, s.way && `${s.way} asked for the way`].filter(Boolean).join(', ')
+/** One place where it stands: who sees it there, and how to change that or take it away. `spot` null: it is only in this browser. */
+function Place({ own, spot, at, where, hidden }: { own: Own; spot: string | null; at: { lat: number; lon: number; turn: number }; where: string; hidden: boolean }) {
+  const busy = useKeeping().busy !== null
+  return <div><Row icon={hidden ? <Icon.Lock /> : <Icon.Friends />} note="Go there" onClick={() => keeping.to(at, own.wide)}><span>{where}<em>{hidden ? 'Private: only you see it' : 'Public: everybody sees it'}</em></span></Row>
+    <div className="two">{!own.photo && <button type="button" disabled={busy} onClick={() => void keeping.showTo(own.id, spot, !hidden)}>{hidden ? 'Make it public' : 'Make it private'}</button>}<button type="button" disabled={busy} aria-label={`Remove ${own.name} from there`} onClick={() => void keeping.remove(own.id, spot)}>Remove</button></div></div>
+}
 function One({ own, back }: { own: Own; back: () => void }) {
   const on = useUI((s) => s.mode === 'ground'), busy = useKeeping().busy !== null, [writes, setWrites] = useState(false), [sign, setSign] = useState<string | null>(null); useAgain(); useStep(back); const me = on ? keeping.here() : null
   const where = (p: { lat: number; lon: number }) => (me ? `${farWords(apart(me, p))} from here` : `${Math.abs(p.lat).toFixed(2)}° ${p.lat < 0 ? 'south' : 'north'}, ${Math.abs(p.lon).toFixed(2)}° ${p.lon < 0 ? 'west' : 'east'}`), sum = own.spots.reduce<Seen>((a, { seen: b }) => ({ came: a.came + b.came, called: a.called + b.called, link: a.link + b.link, way: a.way + b.way }), { came: 0, called: 0, link: 0, way: 0 })
@@ -82,19 +88,35 @@ function One({ own, back }: { own: Own; back: () => void }) {
       <div className="whole"><Picture small={own.small} /><b>{own.name}</b></div>
       {own.photo ? <>{on && <button type="button" className="main" disabled={busy} onClick={() => void keeping.alone(own.id)}>{own.alone ? 'Bring it here' : 'Put it here'}</button>}<p className="note">Only you see it. A photo can show people and homes, so it never leaves this browser.</p></>
         : on ? <>
-          <button type="button" className="main" disabled={busy} onClick={() => void keeping.share(own.id, own.spots[0]?.id)}>{busy ? 'One moment…' : own.spots.length ? 'Bring it here' : 'Put it here'}</button>
-          <p className="note">Everybody who comes here sees it, for as long as you leave it here.</p>
-          <div className="two">{own.spots.length > 0 && <button type="button" disabled={busy} onClick={() => void keeping.share(own.id)}>Put another one here</button>}<button type="button" disabled={busy} onClick={() => void keeping.alone(own.id)}>Only for me</button></div>
+          <button type="button" className="main" disabled={busy} onClick={() => void (own.spots.length ? keeping.share(own.id, { move: own.spots[0].id }) : own.alone ? keeping.alone(own.id) : keeping.put(own.id))}>{busy ? 'One moment…' : own.spots.length || own.alone ? 'Bring it here' : 'Put it here'}</button>
+          {own.spots.length ? <div className="two"><button type="button" disabled={busy} onClick={() => void keeping.put(own.id)}>Put another one here</button></div> : !own.alone && <p className="note">You are asked first whether everybody may see it, or only you.</p>}
         </> : !own.spots.length && !own.alone && <p className="note">Go to a place on the ground. There you can put it down.</p>}
-      {(own.spots.length > 0 || own.alone) && <div className="list own">
-        {own.spots.map((s) => <div className="pairs" key={s.id}><Row icon={<Icon.Pin />} note="Go there" onClick={() => keeping.to(s, own.wide)}><span>{where(s)}</span></Row><button type="button" className="bin" aria-label={`Take ${own.name} away`} title="Take it away" onClick={() => void keeping.away(s.id, own.name)}><Icon.Close /></button></div>)}
-        {own.alone && <div className="pairs"><Row icon={<Icon.Eye />} note="Go there" onClick={() => keeping.to(own.alone!, own.wide)}><span>{where(own.alone)}, only for you</span></Row><button type="button" className="bin" aria-label={`Take ${own.name} away`} title="Take it away" onClick={() => void keeping.unplace(own.id)}><Icon.Close /></button></div>}
+      {(own.spots.length > 0 || own.alone) && <div className="list own places">
+        {own.spots.map((s) => <Place key={s.id} own={own} spot={s.id} at={s} where={where(s)} hidden={s.private === true} />)}
+        {own.alone && <Place own={own} spot={null} at={own.alone} where={where(own.alone)} hidden />}
+        {own.spots.length + (own.alone ? 1 : 0) > 1 && <Twice label="Remove it from everywhere" sure="Tap again: it stays in My assets" onClick={() => void keeping.remove(own.id)} />}
       </div>}
       {own.card && own.spots.length > 0 && <p className="note">{came(sum) ? `In the last 30 days: ${came(sum)}.` : 'Nobody has read the card yet.'}</p>}
       {!own.photo && <Row icon={<Icon.Info />} onClick={() => setWrites(true)}>{own.card ? 'Change its card' : 'Write a card for it'}</Row>}
       {own.signs.map((s) => <div key={s.name}><div className="pairs"><Row icon={<Icon.Plus />} onClick={() => setSign(sign === s.name ? null : s.name)}><span>{s.has ? 'Another picture' : 'Put a picture'} on "{s.name}"</span></Row>{s.has && <button type="button" className="bin" aria-label={`Take the picture off "${s.name}"`} title="Take the picture off" onClick={() => void keeping.picture(own.id, s.name, null)}><Icon.Close /></button>}</div>{sign === s.name && <Put own={own} sign={s.name} done={() => setSign(null)} />}</div>)}
       <Twice label="Delete it for good" sure="Tap again: it is gone everywhere" onClick={() => { back(); void keeping.destroy(own.id) }} />
     </>
+  )
+}
+
+const seenBy = (o: Own): string => { const open = o.spots.filter((s) => !s.private).length, all = o.spots.length + (o.alone ? 1 : 0); return !all ? 'Not in the world' : open === all ? 'Public' : open ? 'Public and private' : 'Private' }
+/** Before something is put down: who may see it? */
+export function AskWho() { const who = useUI((s) => s.who); return who ? <Who key={who.id} {...who} /> : null }
+function Who({ id, name }: { id: string; name: string }) {
+  const first = useRef<HTMLButtonElement>(null), shut = () => ui.set({ who: null }); useEffect(() => { first.current?.focus({ preventScroll: true }) }, [])
+  const put = (hidden: boolean) => { shut(); void keeping.share(id, { hidden }) }
+  return (
+    <div className="asks" onClick={(e) => { if (e.target === e.currentTarget) shut() }}>
+      <div className="ask who" role="dialog" aria-modal="true" aria-label={`Who may see ${name}?`}>
+        <b>Who may see {name}?</b><button type="button" className="shut" aria-label="Close" onClick={shut}><Icon.Close /></button>
+        <div><button type="button" ref={first} onClick={() => put(false)}><Icon.Friends /><span>Public<em>Everybody who comes here sees it. It is a part of the game.</em></span></button><button type="button" onClick={() => put(true)}><Icon.Lock /><span>Private<em>Only you see it.</em></span></button></div>
+      </div>
+    </div>
   )
 }
 
@@ -107,7 +129,7 @@ export function Assets() {
   return (
     <div ref={top}>
       {view === 'here' ? <Here back={back} /> : one ? <One key={one.id} own={one} back={back} /> : <>
-        {own.length > 0 && <div className="list own">{own.map((o) => <Row key={o.id} icon={<Picture small={o.small} />} note={note(o)} onClick={() => setView(o.id)}><span>{o.name}</span></Row>)}</div>}
+        {own.length > 0 && <div className="list own">{own.map((o) => <Row key={o.id} icon={<Picture small={o.small} />} note={note(o)} onClick={() => setView(o.id)}><span>{o.name}<em>{seenBy(o)}</em></span></Row>)}</div>}
         {!own.length && <p className="note">Your bike, your dog, your house or your shop can stand here. Add a photo or a 3D file, or let your AI build it.</p>}
         <Row icon={<Icon.Plus />} onClick={() => window.open('/give#assets', '_blank', 'noopener')}>Add a photo or 3D file</Row>
         {on && others > 0 && <Row icon={<Icon.Friends />} note={String(others)} onClick={() => setView('here')}>Put here by others</Row>}

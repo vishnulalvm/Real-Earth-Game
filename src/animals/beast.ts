@@ -47,6 +47,7 @@ export class Beast {
   /** 0..1 how much of it is there, and how much it should be. */ shown = 0; there = true
   private phase = 0; private hold_ = 0; private slopeF = 0; private slopeS = 0; private still = false; private drive = 0; private curve = 0; private probe = 0
   /** For each foot: where it is, where it left, whether it is in the air, and whether its turn was on. */ readonly feet = new Float64Array(4 * 6); private readonly air = [false, false, false, false]; private readonly was = [false, false, false, false]; private readonly own = new Float32Array(4)
+  /** Seconds since it fell, -1: it lives. */ fell = -1
   private s = 1; private tailAt = 0; private tailFor = 0; private earAt = 0; private earOf = 0; private reachAt = 4; private own1 = 0
   /** How the ground rises to its right and to its front, metres for a metre. */ get slopeSide(): number { return Math.tan(this.slopeS) } get slopeAlong(): number { return Math.tan(this.slopeF) }
   /** Room that it needs around its middle. */ get wide(): number { return this.f.h * 0.72 * this.scale }
@@ -55,7 +56,7 @@ export class Beast {
 
   put(name: Name, f: Frame, seed: number, x: number, z: number, yaw: number, doing: Doing, a: Around): void {
     Object.assign(this.pose, { sink: 0, pitch: 0, roll: 0, shift: 0, bend: 0, neck: 0, neckYaw: 0, head: 0, headYaw: 0, headRoll: 0, jaw: 0, ears: 0, earL: 0, earR: 0, tail: 0, tailUp: 0, breath: 0, lie: 0, side: 0, sit: 0, curl: 0, curlSide: 0 })
-    this.name = name; this.f = f; this.way = WAYS[name]; this.s = seed | 0; this.x = this.homeX = x; this.z = this.homeZ = z; this.yaw = yaw; this.y = a.height(x, z) ?? 0; this.speed = this.rate = this.watch = this.looks = this.hurry = this.calmed = this.seen = this.told = 0; this.goal = false; this.shown = 0; this.there = true; this.on = true; this.phase = 0; this.grazing = 0; this.still = false; this.roam = 6
+    this.name = name; this.f = f; this.way = WAYS[name]; this.s = seed | 0; this.x = this.homeX = x; this.z = this.homeZ = z; this.yaw = yaw; this.y = a.height(x, z) ?? 0; this.speed = this.rate = this.watch = this.looks = this.hurry = this.calmed = this.seen = this.told = 0; this.goal = false; this.shown = 0; this.there = true; this.on = true; this.phase = 0; this.grazing = 0; this.still = false; this.roam = 6; this.fell = -1
     this.doing = doing; this.left = 14 + 50 * this.lot(); this.stepIn = (this.way.steps ?? 10) * (0.3 + this.lot()); this.pose.hand = this.lot() < 0.5 ? -1 : 1; this.pose[doing === 'lie' || doing === 'side' || doing === 'sit' ? doing : 'sink'] = doing === 'graze' || doing === 'stand' ? 0 : 1; if (doing === 'graze') this.grazing = 1; this.own1 = this.lot(); this.tailAt = a.time + 3 * this.lot(); this.earAt = a.time + 4 * this.lot(); this.reachAt = a.time + 6 * this.lot()
     // Nobody stands with all four feet in line.
     for (let n = 0; n < 4; n++) { this.own[n] = (this.lot() - 0.5) * 0.13 * f.h * (name === 'elephant' ? 1.6 : 1); this.air[n] = this.was[n] = false; this.home(n, 0); const o = n * 6; this.feet[o] = hx; this.feet[o + 1] = a.height(hx, hz) ?? this.y; this.feet[o + 2] = hz }
@@ -84,7 +85,16 @@ export class Beast {
   /** Something loud or strange: it looks there for a while. */
   startle(seconds: number): void { this.watch = Math.max(this.watch, seconds); this.told = 1 }
 
+  /** It falls on its side and lies there. After a while it is gone. */
+  fall(): void { if (this.fell >= 0) return; this.fell = 0; this.goal = false; this.hurry = this.watch = this.looks = this.told = 0; this.doing = 'side' }
+  private lying(dt: number): void {
+    const p = this.pose; this.fell += dt; if (this.fell > LIES) this.there = false; this.shown = toward(this.shown, this.there ? 1 : 0, dt / 1.4); this.speed = ease(this.speed, 0, 9, dt); this.rate = 0
+    p.side = Math.min(1, p.side + dt * (0.7 + 3.4 * p.side)); p.lie = toward(p.lie, 0, dt * 2); p.sit = toward(p.sit, 0, dt * 2); p.pitch = this.slopeF; p.roll = this.slopeS * p.side
+    for (const k of LOOSE) p[k] = ease(p[k], k === 'neck' ? -0.3 : k === 'head' ? -0.12 : k === 'jaw' ? 0.1 : 0, 5, dt); for (let n = 0; n < 4; n++) p.feet[n * 5 + 3] = p.feet[n * 5 + 4] = 0
+  }
+
   update(dt: number, a: Around): void {
+    if (this.fell >= 0) return this.lying(dt)
     const { f, way, pose: p } = this, h = f.h, root = Math.sqrt(h), dx = a.x - this.x, dz = a.z - this.z, far = Math.hypot(dx, dz), down = Math.max(p.lie, p.side, p.sit), asleep = this.doing === 'side' || (a.night > 0.6 && this.doing === 'lie')
     this.shown = toward(this.shown, this.there ? 1 : 0, dt / 1.4)
     // ---- what it notices ----
@@ -177,4 +187,7 @@ export function choose(name: Name, night: number, lot: number): Doing {
   lot *= sum; for (const k of ALL) { lot -= by(k); if (lot < 0) return k } return 'stand'
 }
 let hx = 0, hz = 0
+/** Seconds that a fallen one lies there. */
+export const LIES = 20
+const LOOSE = ['sink', 'shift', 'bend', 'neck', 'neckYaw', 'head', 'headYaw', 'headRoll', 'jaw', 'ears', 'earL', 'earR', 'tail', 'tailUp', 'breath', 'curl', 'curlSide'] as const
 const THIRDS = [0.3, 0.62, 1], ALL: Doing[] = ['graze', 'stand', 'lie', 'side', 'sit']

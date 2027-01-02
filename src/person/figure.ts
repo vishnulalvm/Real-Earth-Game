@@ -3,7 +3,8 @@
  * Hips, knees and ankles follow from that, arms and shoulders swing against the legs. Everything is a sum of soft curves, no recorded movement.
  * All of it is calculated for a body of 1.74 m. Who is smaller or larger is drawn so, and lives in a world that is as much larger or smaller: so the steps fit.
  */
-import { Bone, BufferGeometry, Euler, Group, Matrix4, Quaternion, Skeleton, SkinnedMesh, Vector3, type Material } from 'three'
+import { Bone, Box3, BufferAttribute, BufferGeometry, Euler, Group, Matrix4, Quaternion, Skeleton, SkinnedMesh, Vector3, type Material, type Object3D } from 'three'
+import type { GunLife } from '../assets/life'
 import { PLAIN } from './avatar'
 import { TALL, type Body } from './body'
 import { GESTURES, type Gesture } from './gestures'
@@ -27,9 +28,13 @@ export interface Moves {
   does?: number
   /** One is about to jump: the knees bend first. */
   leaps?: boolean
+  /** Who holds a weapon aims it: so far it looks up, in radians. Missing: it is carried low, across the body. */
+  aims?: number
   /** Height of what one stands on. */
   floor: (x: number, z: number) => number
 }
+/** Something for the right hand, as it lies in its file: see GunLife. */
+export interface Held { thing: Object3D; life: GunLife }
 /** A foot as others need it: where it is in the world, and if it came down just now. */
 export interface Foot { x: number; y: number; z: number; yaw: number; hit: boolean; down: boolean }
 interface Own extends Foot { side: -1 | 1; /** Radians: heel up is positive, toes up negative. */ pitch: number; lift: number; fx: number; fy: number; fz: number; fyaw: number; fpitch: number; /** 0..1 of a small step while standing, 1 is done. */ step: number }
@@ -58,9 +63,11 @@ export function createFigure(first?: Body) {
     asked = b; await b.ready; if (gone || asked !== b) return
     for (const m of worn) m.removeFromParent(); worn.length = 0; mesh.geometry = b.geometry; stuff.wear(b.look, b.colour); size = b.look.body.height / TALL; skirted = ['skirt', 'long_skirt', 'mundu'].includes(b.look.bottom.kind); mesh.visible = true
     for (const { geometry, material } of b.worn) { const m = new SkinnedMesh(geometry, material === 'body' ? stuff.material : material); m.bind(skeleton, mesh.bindMatrix); m.castShadow = mesh.castShadow && !(m.material as Material).transparent; m.receiveShadow = true; m.frustumCulled = mesh.frustumCulled; m.boundingSphere = mesh.boundingSphere; worn.push(m); mesh.add(m) }
-    show(seen)
+    sleeves?.end(); sleeves = null; show(seen)
   }
-  const show = (on: boolean) => { seen = on; for (const m of [mesh, ...worn]) { const a = m.material as Material; if (a === stuff.material) a.colorWrite = a.depthWrite = on; else m.visible = on } }
+  const show = (on: boolean) => { seen = on; for (const m of [mesh, ...worn]) { const a = m.material as Material; if (a === stuff.material) a.colorWrite = a.depthWrite = on; else m.visible = on } if (on && sleeves) sleeves.mesh.visible = false }
+  /** Through one's own eyes one sees only the arms, and only when they hold something. They are made when they are needed for the first time. */
+  let sleeves: { mesh: SkinnedMesh; end: () => void } | null = null
   const ready = first ? wear(first) : Promise.resolve()
 
   const legs: Own[] = ([-1, 1] as const).map((side) => ({ side, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, lift: 0, fx: 0, fy: 0, fz: 0, fyaw: 0, fpitch: 0, down: true, step: 1, hit: false })), feet: Foot[] = legs.map((f) => ({ x: 0, y: 0, z: 0, yaw: 0, hit: false, down: f.down }))
@@ -69,8 +76,8 @@ export function createFigure(first?: Body) {
   const q = new Quaternion(), qp = new Quaternion(), qa = new Quaternion(), qb = new Quaternion(), qc = new Quaternion(), e = new Euler(), m = new Matrix4(), v = new Vector3(), hip = new Vector3(), ankle = new Vector3(), knee = new Vector3(), right = new Vector3(), upv = new Vector3(), back = new Vector3(), dir = new Vector3(), place = new Vector3()
   const set = (name: string, x: number, y: number, z: number) => by[name].quaternion.setFromEuler(e.set(x, y, z, 'YXZ'))
   /** What the figure is told, in its own metres. */
-  const o = { place, heading: 0, vx: 0, vz: 0, grounded: true, look: 0, deep: 0, lies: false, does: 0, leaps: false, floor: (x: number, z: number) => told.floor(x * size, z * size) / size }; let told: Moves = { place, heading: 0, vx: 0, vz: 0, grounded: true, up: 0, look: 0, deep: 0, floor: () => 0 }
-  const hear = (t: Moves) => { told = t; place.copy(t.place).divideScalar(size); o.heading = t.heading; o.vx = t.vx / size; o.vz = t.vz / size; o.grounded = t.grounded; o.look = t.look; o.deep = t.deep / size; o.lies = !!t.lies; o.does = t.does ?? 0; o.leaps = !!t.leaps }
+  const o = { place, heading: 0, vx: 0, vz: 0, grounded: true, look: 0, deep: 0, lies: false, does: 0, leaps: false, aims: undefined as number | undefined, floor: (x: number, z: number) => told.floor(x * size, z * size) / size }; let told: Moves = { place, heading: 0, vx: 0, vz: 0, grounded: true, up: 0, look: 0, deep: 0, floor: () => 0 }
+  const hear = (t: Moves) => { told = t; place.copy(t.place).divideScalar(size); o.heading = t.heading; o.vx = t.vx / size; o.vz = t.vz / size; o.grounded = t.grounded; o.look = t.look; o.deep = t.deep / size; o.lies = !!t.lies; o.does = t.does ?? 0; o.leaps = !!t.leaps; o.aims = t.aims }
   const tell = () => legs.forEach((f, i) => { const g = feet[i]; g.x = f.x * size; g.y = f.y * size; g.z = f.z * size; g.yaw = f.yaw; g.hit = f.hit; g.down = f.down })
   /** Where the feet belong when standing. Who rests on one leg puts the other one a little forward. */
   const home = (f: Own) => { const c = Math.cos(o.heading), s = Math.sin(o.heading), a = f.side * 0.1, b = f.side * 0.02 + (weightTo * f.side < 0 ? 0.045 : 0); return { x: place.x + c * a + s * b, z: place.z + s * a - c * b, yaw: o.heading + f.side * (weightTo * f.side < 0 ? 0.3 : 0.15) } }
@@ -78,9 +85,11 @@ export function createFigure(first?: Body) {
   function reset(t: Moves): void { hear(t); for (const f of legs) { const h = home(f); Object.assign(f, { ...h, y: o.floor(h.x, h.z), pitch: 0, lift: 0, down: true, step: 1, hit: false }) } body = high = place.y; yaw = o.heading; moving = false; active = air = flown = rising = 0; was = true; dip = dipping = lower = 0; low = o.lies ? 1 : 0; tell() }
   const lift = (f: Own) => { f.down = false; f.fx = f.x; f.fy = f.y + f.lift; f.fz = f.z; f.fyaw = f.yaw; f.fpitch = f.pitch }
 
+  /** Who aims looks at the goal and goes to the side or backwards too: the feet turn only as far as the hips let them. */
+  const way = (to: number) => { if (!gun || raise < 0.3) return to; const off = turn(to - o.heading); return o.heading + clamp(Math.abs(off) > 1.75 ? turn(off + Math.PI) : off, -0.8, 0.8) }
   function walk(dt: number, speed: number): void {
     // Uphill and downhill the steps are shorter.
-    const steep = 1 - 0.3 * soft(0.1, 0.6, Math.abs(hill)), stride = mix(1.42 * Math.max(speed / 1.5, 0.12) ** 0.55, 3.25 * (Math.max(speed, 1) / 5) ** 0.7, run) * steep, stance = mix(mix(0.66, 0.6, soft(0.4, 1.3, speed)), 0.28, run), dx = o.vx / speed, dz = o.vz / speed, firm = soft(0.3, 1.4, speed)
+    const steep = 1 - 0.3 * soft(0.1, 0.6, Math.abs(hill)), stride = mix(1.42 * Math.max(speed / 1.5, 0.12) ** 0.55, 3.25 * (Math.max(speed, 1) / 5) ** 0.7, run) * steep, stance = mix(mix(0.66, 0.6, soft(0.4, 1.3, speed)), 0.28, run), dx = o.vx / speed, dz = o.vz / speed, firm = soft(0.3, 1.4, speed), toes = way(Math.atan2(dx, -dz))
     ahead = stance * stride * mix(0.418, 0.355, run)
     if (!moving) {
       // The foot that is further behind goes first.
@@ -102,7 +111,7 @@ export function createFigure(first?: Body) {
         f.x = mix(f.fx, tx, g); f.z = mix(f.fz, tz, g); f.y = mix(f.fy, ground, soft(0, 0.8, u))
         const above = Math.max(o.floor(f.x, f.z) - f.y, 0)
         f.lift = above + mix(curve(u, [0, 0], [0.3, 0.045], [0.62, 0.022], [0.85, 0.022], [1, 0]) * mix(0.45, 1, firm), curve(u, [0, 0], [0.36, 0.26], [0.7, 0.16], [1, 0]) * soft(2, 5.5, speed), run)
-        f.yaw = f.fyaw + turn(Math.atan2(dx, -dz) + f.side * 0.09 - f.fyaw) * soft(0, 0.8, u)
+        f.yaw = f.fyaw + turn(toes + f.side * 0.09 - f.fyaw) * soft(0, 0.8, u)
         const way = mix(curve(u, [0, 63], [0.1, 64], [0.5, 12], [0.74, -6], [1, -18]) * firm, curve(u, [0, 74], [0.3, 92], [0.62, 44], [0.86, 0], [1, -6]), run) * RAD
         f.pitch = mix(mix(f.fpitch, way, soft(0, 0.22, u)), strike, soft(0.9, 1, u))
       }
@@ -196,12 +205,70 @@ export function createFigure(first?: Body) {
   }
   /** Standing still, one does something with a hand now and then. */
   function habits(dt: number, idle: number): void {
-    const free = idle > 0.95 && !doing && low === 0 && air < 0.1; if (!free) { if (!habit) habitAt = Math.max(habitAt, 6); habitFor = habit ? Math.min(habitFor, 0.35) : 0 }
+    const free = idle > 0.95 && !doing && !gun && low === 0 && air < 0.1; if (!free) { if (!habit) habitAt = Math.max(habitAt, 6); habitFor = habit ? Math.min(habitFor, 0.35) : 0 }
     if (!habit) { habitAt -= dt; if (habitAt < 0 && free) { habit = Math.random() < 0.5 ? 1 : 2; habitFor = 3.4; habitAt = 14 + Math.random() * 18 } return }
     habitFor -= dt; if (habitFor <= 0) { habit = 0; return } const k = soft(0, 0.7, habitFor) * soft(3.4, 2.5, habitFor), y = by.hips.position.y - 0.95, rub = Math.sin(time * 7) * 0.012
     // A hand in the neck, or the strap is put right.
     if (habit === 1) { arm(1, 0.06, 1.545 + y + rub, 0.1, 0.9, 0.35, -0.25, k); ease3('handR', 0.3, 0.9, 0, k); ease3('gripR', 0.5, 0, 0, k); by.head.quaternion.multiply(qc.setFromEuler(e.set(-0.14 * k, 0.1 * k, -0.05 * k))) }
     else { arm(-1, -0.1, 1.33 + y + rub, -0.155, -0.7, -0.8, 0.3, k); ease3('handL', 0.35, 0, -0.3, k); ease3('gripL', 0.9, 0, 0, k); by.head.quaternion.multiply(qc.setFromEuler(e.set(-0.1 * k, 0.16 * k, 0))) }
+  }
+
+  // ---- What one holds
+  let gun: Held | null = null, long = false, butt = 0, top = 0, raise = 0, loose = 0, jolt = 0
+  /** It hangs here, in the space of the figure: so it is as much smaller or larger as the person is. */
+  const slot = new Group(), grip = new Vector3(), fore = new Vector3(), muzzle = new Vector3(), at = new Vector3(), lay = new Quaternion(), to = new Vector3(), lies = new Quaternion(), goal = new Vector3(), palm = new Vector3(), hand = new Quaternion(), twist = new Quaternion(), one = new Quaternion()
+  /** How the hands lie on it. The right one is around the grip, with the fingers to the front and the thumb above. The left one carries it from below, or closes around the right one when it is short. */
+  const RIGHT = new Quaternion().setFromEuler(new Euler(76 * RAD, 0, 0)), LEFT = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0.28, 0.96, 0), new Vector3(-0.46, 0.13, 0.88), new Vector3(0.84, -0.25, 0.48))), BESIDE = new Quaternion().setFromEuler(new Euler(62 * RAD, 0.35, 0.2)), BACK = RIGHT.clone().invert(), PALM_R = new Vector3(-0.03, -0.072, -0.008), PALM_L = new Vector3(0.034, -0.07, 0)
+  function hold(h: Held | null): void {
+    if (h?.thing === gun?.thing) return; slot.clear(); slot.removeFromParent(); gun = h; jolt = 0; if (!h) { if (sleeves) sleeves.mesh.visible = false; return }
+    h.thing.removeFromParent(); const box = new Box3().setFromObject(h.thing), { hand2 } = h.life; grip.set(...h.life.grip); muzzle.set(...h.life.muzzle); const far = grip.z - muzzle.z
+    long = hand2 ? grip.z - hand2[2] > 0.14 : far > 0.45; butt = clamp(box.max.z - grip.z, 0, 0.5); top = clamp(box.max.y - grip.y, 0.03, 0.3)
+    if (hand2) fore.set(...hand2); else if (long) fore.set(muzzle.x, muzzle.y - 0.02, grip.z - Math.min(far * 0.55, 0.36)); else fore.copy(grip)
+    raise = seen ? 0 : 1; loose = long ? 0 : 1; slot.add(h.thing); group.add(slot)
+  }
+  /** Where a bone is, in the space of the figure. */
+  const whereIs = (name: string, p: Vector3, r: Quaternion) => { p.set(0, 0, 0); r.identity(); for (let b: Object3D | null = by[name]; b && b !== mesh; b = b.parent) { p.applyQuaternion(b.quaternion).add(b.position); r.premultiply(b.quaternion) } }
+  /** Where the grip is while one aims, and how the weapon lies then. Through the eyes it is fixed to the eyes, else to the shoulders. */
+  function aimed(p: Vector3, r: Quaternion, up: number, kick = 0): void {
+    const a = clamp(turn(o.look - o.heading), -1.9, 1.9), L = by.hips.position; r.setFromEuler(e.set(up + kick * 0.05, -a, 0, 'YXZ'))
+    if (!seen) { p.set(long ? 0.125 : 0.1, long ? -0.17 : -0.15, (long ? -0.3 : -0.4) + kick * 0.03).applyQuaternion(r); p.y += mix(1.625 + (L.y - 0.95) * 0.8, 0.46, soft(0, 1, low)) + place.y - body; return }
+    p.set(long ? 0.105 : 0.045, (long ? clamp(1.545 - top, 1.33, 1.47) : clamp(1.55 - top, 1.38, 1.5)) - 1.42, (long ? -clamp(butt + 0.07, 0.24, 0.33) : -0.44) + kick * 0.035).applyQuaternion(r); p.x += L.x; p.y += 1.42 + L.y - 0.95; p.z += L.z
+  }
+  /** Turns a hand as it shall lie and closes it. Half of the turn is in the forearm, as it really is. */
+  function clasp(side: -1 | 1, want: Quaternion, close: number, k: number): void {
+    const n = side < 0 ? 'L' : 'R', lower = by[`fore${n}`], x = side * Math.sin(ARM), y = -Math.cos(ARM); whereIs(`fore${n}`, v, qa); q.copy(qa).invert().multiply(want); const d = q.x * x + q.y * y; twist.set(x * d, y * d, 0, q.w); if (twist.lengthSq() > 1e-6) { twist.normalize(); lower.quaternion.multiply(qc.copy(one).slerp(twist, 0.5 * k)) }
+    whereIs(`fore${n}`, v, qa); by[`hand${n}`].quaternion.slerp(q.copy(qa).invert().multiply(want), k); by[`grip${n}`].quaternion.slerp(qc.setFromEuler(e.set(0, 0, -side * close, 'XYZ')), k)
+  }
+  /** Brings it up, and both hands to it. What is short hangs in the right hand as long as nobody aims; so does everything in water and on the belly. */
+  function holding(dt: number, t: number, a: number): void {
+    const ease = (k: number) => 1 - Math.exp(-dt * k), rests = doing ? soft(0, 1, done) : 0, wet = o.deep > 0.85, aims = !seen || (o.aims !== undefined && !doing && low < 0.02 && !wet), up = o.aims ?? 0, L = by.hips.position
+    raise = seen ? raise + ((aims ? 1 : 0) - raise) * ease(aims ? 18 : 6) : 1; loose += ((!aims && (!long || wet || o.lies) ? 1 : 0) - loose) * ease(aims ? 18 : 7); jolt *= 1 - ease(13); const k = soft(0, 1, raise), falls = loose * (1 - k), yaw_ = clamp(turn(o.look - o.heading), -1.9, 1.9), blade = long ? 0.62 : 0.12
+    if (k > 0.001) {
+      // The left shoulder goes forward, the trunk leans with the weapon, and the head comes to it.
+      const trunk = qa.setFromEuler(e.set(clamp(up, -0.9, 0.9) * 0.42 - 0.03, -yaw_ - blade, 0, 'YXZ')), half = qb.copy(by.hips.quaternion).slerp(trunk, 0.45), head = hand.setFromEuler(e.set(clamp(up, -1, 1) * 0.9 - 0.05, -yaw_ - (long ? 0.04 : 0), long ? -0.13 : -0.02, 'YXZ')), neck = twist.copy(trunk).slerp(head, 0.5)
+      by.spine.quaternion.slerp(q.copy(by.hips.quaternion).invert().multiply(half), k); by.chest.quaternion.slerp(q.copy(half).invert().multiply(trunk), k); by.neck.quaternion.slerp(q.copy(trunk).invert().multiply(neck), k); by.head.quaternion.slerp(q.copy(neck).invert().multiply(head), k)
+    }
+    // Carried: across the body, the barrel to the left and a little down. It goes along with the steps.
+    const s = Math.sin(t) * a, hop = Math.cos(2 * t) * a; at.set(0.165 + L.x - s * 0.012, 1.075 + L.y - 0.95 + hop * mix(0.004, 0.02, run), -0.185 + L.z - 0.03 * run); lay.setFromEuler(e.set(-0.2 + hop * 0.03 * run, 1.12 + s * mix(0.03, 0.13, run), 0, 'YXZ'))
+    aimed(to, lies, up, jolt); at.lerp(to, k); lay.slerp(lies, k)
+    if (falls < 0.999) { const w = (1 - falls) * (1 - rests); hand.copy(lay).multiply(RIGHT); goal.copy(at).sub(palm.copy(PALM_R).applyQuaternion(hand)); arm(1, goal.x, goal.y, goal.z, mix(0.9, 0.85, k), mix(-0.5, -0.85, k), mix(0.75, 0.25, k), w); hand.copy(lay).multiply(RIGHT); clasp(1, hand, 1.5, w) }
+    if (falls > 0.001) { by.gripR.quaternion.slerp(qc.setFromEuler(e.set(0, 0, -1.5)), falls * (1 - rests)); if (low < 0.02) by.foreR.quaternion.multiply(qc.setFromEuler(e.set(0.22 * falls, 0, 0))) }
+    // From here on it is where the right hand is, and the left one follows it.
+    whereIs('handR', at, hand); at.add(palm.copy(PALM_R).applyQuaternion(hand)); lay.copy(hand).multiply(BACK); slot.quaternion.copy(lay); slot.position.copy(at).sub(palm.copy(grip).applyQuaternion(lay)); slot.scale.setScalar(Math.max(1 - rests, 0.001)); slot.visible = rests < 0.98
+    const w = (long ? 1 - falls : k) * (1 - rests)
+    if (w > 0.001) {
+      hand.copy(lay).multiply(long ? LEFT : BESIDE); palm.copy(PALM_L).applyQuaternion(hand); whereIs('armL', shoulder, qa)
+      // Who has short arms holds it nearer to the body.
+      to.copy(fore).sub(grip); if (!long) to.add(v.set(-0.012, -0.022, -0.03)); goal.copy(to).applyQuaternion(lay).add(at).sub(palm); for (let i = 0; i < 12 && long && goal.distanceTo(shoulder) > UPPER_ARM + FORE_ARM - 0.012; i++) { to.multiplyScalar(0.94); goal.copy(to).applyQuaternion(lay).add(at).sub(palm) }
+      arm(-1, goal.x, goal.y, goal.z, long ? -0.45 : -0.8, -1, 0.1, w); hand.copy(lay).multiply(long ? LEFT : BESIDE); clasp(-1, hand, long ? 1.05 : 1.35, w)
+    }
+    if (!seen && !sleeves && mesh.visible && asked) sleeves = armsOf(asked); if (sleeves) sleeves.mesh.visible = !seen && rests < 0.5
+  }
+  /** The arms alone, out of the same body: with its points, and only the triangles that belong to them. */
+  function armsOf(b: Body): { mesh: SkinnedMesh; end: () => void } {
+    const all = b.geometry, index = all.index!, bone = all.getAttribute('skinIndex'), share = all.getAttribute('skinWeight'), its = new Set(JOINTS.flatMap(([n], i) => (/^(fore|hand|grip)/.test(n) ? [i] : []))), is = (i: number) => { let most = 0, j = 0; for (let c = 0; c < 4; c++) { const w = share.getComponent(i, c); if (w > most) { most = w; j = bone.getComponent(i, c) } } return its.has(j) }, out: number[] = []
+    for (let i = 0; i < index.count; i += 3) { const x = index.getX(i), y = index.getX(i + 1), z = index.getX(i + 2); if (is(x) && is(y) && is(z)) out.push(x, y, z) }
+    const g = new BufferGeometry(); for (const [n, a] of Object.entries(all.attributes)) g.setAttribute(n, a); g.setIndex(new BufferAttribute(new Uint32Array(out), 1)); const own = createStuff(b.look); own.wear(b.look, b.colour); const m = new SkinnedMesh(g, own.material); m.bind(skeleton, mesh.bindMatrix); m.frustumCulled = false; m.receiveShadow = true; mesh.add(m); return { mesh: m, end() { m.removeFromParent(); g.dispose(); own.dispose() } }
   }
 
   function update(t_: Moves, dt: number): void {
@@ -226,7 +293,7 @@ export function createFigure(first?: Body) {
 
     // The trunk. t is the phase of the right leg: at 0 its heel comes down in front.
     const t = ((phase + 0.5) % 1) * TAU, a = active, idle = 1 - a, near = Math.cos(t)
-    lean += (((mix(1, 9, run) * RAD + clamp(hill, -0.5, 0.8) * 0.24) * a + push * mix(0.028, 0.012, run)) - lean) * ease(6); bank += (clamp(turning * speed * 0.016, -0.12, 0.12) - bank) * ease(5)
+    lean += (((mix(1, 9, run) * RAD * (gun && raise > 0.3 && speed > 0.3 ? Math.cos(turn(Math.atan2(o.vx, -o.vz) - o.heading)) : 1) + clamp(hill, -0.5, 0.8) * 0.24) * a + push * mix(0.028, 0.012, run)) - lean) * ease(6); bank += (clamp(turning * speed * 0.016, -0.12, 0.12) - bank) * ease(5)
     weightAt -= dt; if (weightAt < 0) { weightAt = 5 + Math.random() * 8; weightTo = weightTo ? (Math.random() < 0.4 ? 0 : -weightTo) : Math.random() < 0.5 ? -1 : 1 } if (a > 0.3 || doing) weightTo = 0; weight += (weightTo * idle - weight) * ease(2.2)
     const breath = Math.sin(time * TAU * mix(0.24, 0.55, run)), sway = (Math.sin(time * 0.61) * 0.6 + Math.sin(time * 0.273 + 1) * 0.5) * idle
     const hipYaw = near * mix(7.5, 9, run) * soft(0.1, 1, a) * RAD * a, hipRoll = (Math.sin(t + 0.55) * mix(3.2, 3, run) * RAD) * a + weight * 0.075
@@ -292,6 +359,7 @@ export function createFigure(first?: Body) {
     }
     habits(dt, idle); gesture(dt)
     low = clamp(low + (o.lies ? dt : -dt) / 0.7); if (low > 0) { lie(dt, speed); if (low > 0.3) for (const f of legs) f.hit = false }
+    if (gun) holding(dt, t, a)
     tell()
   }
   return {
@@ -300,12 +368,18 @@ export function createFigure(first?: Body) {
     bones: by, get size() { return size }, get worn(): readonly SkinnedMesh[] { return worn },
     /** Height of the eyes over the ground, with the movement of the hips. */
     eyes: () => mix(1.625 + (by.hips.position.y - 0.95) * 0.8, 0.46, soft(0, 1, low)) * size,
+    /** Puts something into the right hand, or takes it away again. Who gives it also ends it. */
+    hold,
+    /** It was shot: it jumps a little in the hands. */
+    jolt() { jolt = 1 },
+    /** Where the shot comes out, in the world. `up`: as if one aimed already, for the hands need a moment to bring it up. */
+    muzzle(out: Vector3, up?: number): Vector3 { if (!gun) return out.copy(place).multiplyScalar(size); /* On the belly and in water it stays where the hand is. */ if (up === undefined || (seen && (low > 0.02 || o.deep > 0.85))) return slot.localToWorld(out.copy(muzzle)); aimed(to, lies, up); return group.localToWorld(out.copy(muzzle).sub(grip).applyQuaternion(lies).add(to)) },
     /** 0 standing .. 1 lying on the ground. */
     low: () => soft(0, 1, low),
     /** Seen or not: the shadow stays, for through one's own eyes one still sees that. */
     show,
     shift(x: number, z: number) { x /= size; z /= size; for (const f of legs) { f.x += x; f.z += z; f.fx += x; f.fz += z } },
-    dispose() { gone = true; group.removeFromParent(); nothing.dispose(); stuff.dispose(); skeleton.dispose() },
+    dispose() { gone = true; hold(null); sleeves?.end(); group.removeFromParent(); nothing.dispose(); stuff.dispose(); skeleton.dispose() },
   }
 }
 export type Figure = ReturnType<typeof createFigure>

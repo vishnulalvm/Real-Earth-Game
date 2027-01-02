@@ -12,7 +12,7 @@
   input { user-select: text; -webkit-user-select: text; } button, a, label, canvas { -webkit-tap-highlight-color: transparent; }
 
   /* top: the speed on the left, the hint in the middle, the map on the right and the menu beside it */
-  .all { --from-left: var(--left); --from-right: calc(var(--axis) + 32px); } .ground { --from-right: calc(var(--edge) + var(--map) + 208px); } .ground:has(.speed) { --from-left: calc(var(--left) + 116px); } .all.wide { --from-left: var(--left); --from-right: calc(var(--edge) + min(560px, 100dvh - var(--top) - var(--low)) + 66px); }
+  .all { --from-left: var(--left); --from-right: calc(var(--axis) + 32px); } .ground { --from-right: calc(var(--edge) + var(--map) + 208px); } .ground:has(.speed) { --from-left: calc(var(--left) + 116px); } .ground:has(.speed.flies) { --from-left: calc(var(--left) + 206px); } .all.wide { --from-left: var(--left); --from-right: calc(var(--edge) + min(560px, 100dvh - var(--top) - var(--low)) + 66px); }
   .map { left: auto; right: var(--edge); top: var(--top); bottom: auto; width: var(--map); height: var(--map); transform-origin: 100% 0; }
   /* Beside the microphone, which stays where it is. */
   .map.big { right: calc(var(--edge) + 54px); width: min(560px, 100dvh - var(--top) - var(--low)); height: min(560px, 100dvh - var(--top) - var(--low)); } .map .close { width: 44px; height: 44px; }
@@ -38,12 +38,18 @@
   .feet .tiny svg { width: 21px !important; height: 21px !important; } .feet.signs { gap: 4px; }
   /* The two arrows stand apart. The small ones are around them: lights and exit above, the horn at the edge. */
   .wheel { display: grid; grid-template-columns: var(--arrow) 20px var(--arrow) 44px; gap: 8px; place-items: center; } .wheel > :is(.left, .lamps, .lift) { grid-column: 1; } .wheel > .ride { grid-area: 1 / 3; } .wheel > .lamps { grid-row: 1; } .wheel > .arrow { grid-row: 2; } .wheel > .right { grid-column: 3; } .wheel > .horn { grid-area: 2 / 4; }
+  /* What flies: up and down stand over left and right, and the exit is at the edge. */
+  .wheel.flies > .rise { grid-area: 1 / 1; } .wheel.flies > .sink { grid-area: 1 / 3; } .wheel.flies > .ride { grid-area: 2 / 4; } .sink.arrow svg { transform: rotate(180deg); } .thumbs :is(.rise, .sink) { background: rgb(40 110 170 / .62); } .thumbs :is(.rise, .sink).held { background: rgb(70 150 215 / .85); }
   .thumbs .round { width: var(--thumb); height: var(--thumb); } .thumbs .round svg { width: 27px; height: 27px; } .thumbs .large { width: var(--large); height: var(--large); } .thumbs .large svg { width: 38px; height: 38px; }
+  /* Over the two others, and so far to the left that the microphone at the edge stays free on the lowest phone. */
+  .feet .shoot { position: absolute; right: calc(var(--large) - 6px); bottom: calc(var(--thumb) + 12px); } .thumbs .shoot { width: 72px; height: 72px; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .42), 0 1px 6px rgb(0 0 0 / .25); } .thumbs .shoot svg { width: 44px; height: 44px; } .thumbs .shoot { background: rgb(190 42 32 / .72); } .thumbs .shoot.held { background: rgb(226 62 48 / .9); }
+  /* Beside it, each a fingertip away: the scope, and the bag. With the gun in the bag only the bag is there, where the large one was. */
+  .feet :is(.scopes, .bag) { position: absolute; right: calc(var(--large) + 76px); bottom: calc(var(--thumb) + 22px); } .feet .bag { right: calc(var(--large) + 86px + var(--thumb)); } .feet .bag.full { right: calc(var(--large) + 4px); } .thumbs .scopes[aria-pressed='true'] { background: var(--on); color: #14181d; }
   .thumbs .arrow { width: var(--arrow); height: var(--arrow); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .42), 0 1px 6px rgb(0 0 0 / .25); } .thumbs .arrow svg { width: 50%; height: 50%; } .down.arrow svg { transform: rotate(180deg); } .left.arrow svg { transform: rotate(-90deg); } .right.arrow svg { transform: rotate(90deg); }
   .thumbs .held { transform: scale(.92); background: rgb(255 255 255 / .3); } .thumbs [aria-pressed='true']:is(.lie, .lamps) { background: var(--on); color: #14181d; }
   /* Small signs: the microphone under the map, and what one needs now and then while driving. The place around each is as large as a fingertip. */
   .talk { position: absolute; right: var(--edge); top: calc(var(--top) + var(--map) + 8px); } .thumbs :is(.mic, .tiny) { width: 44px; height: 44px; padding: 5px; background-clip: content-box !important; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; } .thumbs :is(.mic, .tiny) svg { width: 19px; height: 19px; } .talk .mic .ring { inset: 2px; }
-  .join { --from-x: calc(var(--left) + var(--ring) + 48px); --to-x: calc(var(--edge) + var(--map) + 36px); --from-y: calc(var(--top) + 80px); --to-y: calc(var(--low) + var(--large) + 36px); }
+  .join { --from-x: calc(var(--left) + var(--ring) + 48px); --to-x: calc(var(--edge) + var(--map) + 36px); --from-y: calc(var(--top) + 80px); --to-y: calc(var(--low) + var(--large) + 36px); } .all:has(.shoot, .bag) .join { --to-y: calc(var(--low) + var(--thumb) + 120px); }
   .controls { right: calc(var(--axis) - 28px); bottom: var(--low); gap: 12px; } .controls .locate { width: 56px; height: 56px; } .controls .locate svg:not(.ring) { width: 26px; height: 26px; }
   /* Upper left, for in the middle it would stand on the jeep. */
   .speed { left: var(--left); top: var(--top); bottom: auto; transform: none; padding: 3px 13px; } .speed b { font-size: 19px; }

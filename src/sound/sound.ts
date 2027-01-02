@@ -1,7 +1,7 @@
 /** Every sound of the page, made in code. Quiet and natural. Nothing is built before the first tap, and what is silent costs nothing. */
 import { flow, glide, layer, NOISES, noises, openSpace, type Kit, type Layer } from './kit'
 import { gearFor, gust, levels, nextCall, part01, turns, type Air, type Levels } from './plan'
-import { playBird, playClick, playHorn, playLanded, playPart, playStep, playThunder, playWork, type Ground, type Part, type Perch, type Work } from './shots'
+import { playBird, playClick, playGun, playHorn, playLanded, playPart, playStep, playThunder, playWork, type Ground, type Part, type Perch, type Work } from './shots'
 export type { Air, Ground, Part, Work }
 
 export type Scene = 'earth' | 'falling' | 'making' | 'ground'
@@ -21,6 +21,8 @@ export interface Sound {
   thunder: (metres: number) => void
   jeep: (j: Jeep) => void
   horn: () => void
+  /** A shot, so many metres away: 0 is in one's own hand. */
+  gun: (metres: number) => void
   click: () => void
   landed: () => void
   work: (name: Work) => void
@@ -122,7 +124,7 @@ export function createSound({ context, random = Math.random }: SoundOptions = {}
       gear = gearFor(speed, gear); const want = turns(speed, gas, gear) * (tone || 1) * (1 + 0.018 * Math.sin(t * 2.3) + 0.012 * Math.sin(t * 5.1)); rate = Math.abs(want - rate) > 0.004 ? want : rate
       e.motor.level(on && tone ? (0.62 + 0.2 * speed + 0.18 * gas) * (tone > 1 ? 0.8 : 1) : 0, on ? 0.6 : 0.9); e.tyres.level(on && speed > 0.01 ? speed ** 1.2 * (j.ground === 'earth' ? 1 : 0.7) : 0, 0.6); e.drive(rate, (680 + 240 * speed + 380 * gas) * (tone || 1), j.ground === 'earth', t)
     },
-    horn: () => safely((e) => playHorn(e.kit)), click: () => safely((e) => playClick(e.kit)), landed: () => safely((e) => playLanded(e.kit)), work: (name) => safely((e) => playWork(e.kit, name)),
+    horn: () => safely((e) => playHorn(e.kit)), gun: (metres) => safely((e) => playGun(e.kit, metres)), click: () => safely((e) => playClick(e.kit)), landed: () => safely((e) => playLanded(e.kit)), work: (name) => safely((e) => playWork(e.kit, name)),
     dispose() { clearTimeout(resting); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', look); try { e?.close() } catch { /* it is closed already */ } e = null; broken = true },
   }
 }

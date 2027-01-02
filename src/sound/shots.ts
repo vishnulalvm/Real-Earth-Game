@@ -57,6 +57,13 @@ export function playBird(k: Kit, warm: number, perch: Perch): void {
   o.connect(f); f.connect(g); g.connect(p); p.connect(k.out); g.connect(e); e.connect(k.far); o.start(t); o.stop(end + 0.03); o.onended = () => { for (const n of [o, f, g, p, e]) n.disconnect() }
 }
 
+/** A dry shot, and never so loud that somebody is startled. Far away it is only a dull knock, and it comes later, as it really does. */
+export function playGun(k: Kit, metres: number): void {
+  const d = Math.min(1500, Math.max(0, metres > 0 ? metres : 0)), near = 1 / (1 + d / 28), t = soon(k) + d / 343, pan = d < 2 ? 0.06 : k.random() * 0.8 - 0.4, r = about(k, 1, 0.06); if (near < 0.03) return
+  brush(k, { t, noise: 'white', type: 'lowpass', from: (900 + 4200 * near) * r, to: 320, q: 0.4, peak: 0.65 * near * (0.35 + 0.65 * near), attack: 0.002, release: 0.055, pan })
+  brush(k, { t: t + 0.004, noise: 'pink', from: (420 + 700 * near) * r, to: 190, q: 0.6, peak: 0.95 * near ** 0.8, attack: 0.003, hold: 0.008, release: 0.12 + 0.1 * (1 - near), pan, far: 0.3 + 0.5 * (1 - near) })
+  tone(k, { t, from: 165 * r, to: 62, peak: 0.3 * near ** 0.8, attack: 0.003, release: 0.1, pan })
+}
 export function playHorn(k: Kit): void { const t = soon(k); for (const [f, pan] of [[311, -0.08], [392, 0.08]] as const) { tone(k, { t, type: 'triangle', from: f * 0.985, to: f, peak: 0.085, attack: 0.035, hold: 0.34, release: 0.16, pan, far: 0.35 }); tone(k, { t, type: 'sine', from: f * 3, peak: 0.012, attack: 0.05, hold: 0.3, release: 0.14, pan }) } }
 export function playClick(k: Kit): void { const t = soon(k); tone(k, { t, from: A5, to: A5 * 0.94, peak: 0.03, attack: 0.004, release: 0.045 }); brush(k, { t, noise: 'pink', from: 1800, peak: 0.05, attack: 0.003, release: 0.02 }) }
 export function playLanded(k: Kit): void { const t = soon(k); tone(k, { t, from: 82, to: 55, peak: 0.13, attack: 0.02, release: 0.4 }); brush(k, { t, noise: 'pink', type: 'lowpass', from: 1100, to: 300, peak: 0.12, attack: 0.04, release: 0.8, far: 0.4 }); [D3, A3, D4, F4].forEach((f, i) => tone(k, { t: t + 0.1 + i * 0.07, from: f, peak: 0.02, attack: 0.5, release: 2, pan: i * 0.3 - 0.45, far: 0.6 })) }

@@ -1,15 +1,26 @@
 // What an AI reads before it builds. Written for a model that sees nothing else: numbers first, then how to make it look good.
 import { PARTS, TRIANGLES } from './limits.mjs'
 import { PLAN } from './build.mjs'
+import { EXAMPLES } from './examples.mjs'
 import { ON } from './worn.mjs'
+import { most } from './life.mjs'
 
 const BASICS = `HOW THINGS ARE BUILT HERE
 All numbers are metres, real size. x = right, y = up, z = back. THE FRONT LOOKS TO -z: a headlight is at negative z, a tail light at positive z. The ground is y = 0. Build around x = 0, z = 0.
 You send a list of parts. Each part is one shape with a place ("at" = its middle), a colour and a finish. At most ${PARTS} parts and ${TRIANGLES / 1000} thousand triangles; 25 to 90 parts are normal. A phone draws it.
 
 HOW TO WORK
-1. Write down the real size and the few big volumes. 2. make_asset. It answers with four pictures and with notes about mistakes. 3. Look at the pictures as a critic: is the outline right from the side and from the front? Do parts float or stick through? 4. change_asset (edit, add, remove), two or three rounds. Each version goes to the player at once and replaces the one before. 5. When the player wants it in the world: place_asset.
+1. Write down the real size and the few big volumes. 2. make_asset. It answers with four pictures and with notes about mistakes. 3. Look at the pictures as a critic: is the outline right from the side and from the front? Do parts float or stick through? 4. change_asset (edit, add, remove), two or three rounds. Each version goes to the player at once and replaces the one before. 5. When the player wants it in the world: ask "Public or private?" (everybody sees it, or only they), then place_asset with "public".
 From a photo: name the big volumes first, estimate their sizes from things of known size (a door 2.1 m, a floor 3 m, a person 1.7 m, a car 4 m, a brick 0.2 m), take the colours from the photo as they are in the shade between sun and shadow, then the five details by which one knows this very thing.
+
+WHAT WORKS IN THE GAME
+You decide how it looks, the game makes it work. "what" says what it is, and the names of its parts say what moves:
+driven: car, truck, van, auto, bus, boat. ridden: bicycle, motorbike. flown: helicopter, balloon, glider (a motor glider or another small plane). They need wheels (not the boat and what flies), a "driver seat" and something with "moves":"steer"; other seats take friends along.
+ONLY SMALL ONES FLY, for 1 to 4 people: a helicopter up to ${most('helicopter')}, a balloon up to ${most('balloon')}, a glider up to ${most('glider')}. Airliners, jets, airships, rockets and large helicopters do not fly here. When the player asks for one, tell them so and offer a small one; or make it with "what":"other", then it only stands there.
+alive: dog, cow, animal, bird. They need parts named leg, head, tail, wing. "hunts":true lets it hunt other animals, "pet":true lets it follow the player.
+held in the hand: gun, with the parts "grip" and "muzzle".
+entered: house and shop with a "room"; rooms, windows and lamps ("finish":"glow") shine at night.
+Everything else (tree, furniture, statue, large plane, train) just stands there. Before you make one of the first kinds, call read_guide with "about": it has a whole example that works. The answer of make_asset says what the thing can do, and what is missing.
 
 SHAPES (every length in metres)
 box       {"shape":"box","size":[0.6,0.4,1.2],"at":[0,0.5,0]}   size = [x,y,z]; "round":0.05 for soft edges
@@ -42,11 +53,30 @@ WHAT MAKES IT LOOK GOOD
 
 REAL SIZES (length x width x height): bicycle 1.75 x 0.6 x 1.05, motorbike 2.0 x 0.8 x 1.1, scooter 1.9 x 0.7 x 1.15, auto rickshaw 2.65 x 1.3 x 1.75, small car 3.7 x 1.65 x 1.5, street dog 0.95 x 0.25 x 0.6 (shoulder 0.5), goat 1.0 x 0.3 x 0.95 (shoulder 0.65), cow 2.2 x 0.6 x 1.4, chair 0.5 x 0.5 x 0.9 (seat 0.45), table 1.2 x 0.7 x 0.75, tea stall 2.0 x 1.4 x 2.3, door 2.1 high, coconut palm 12 high, a person 1.7 high.
 
-Call read_guide again with "about" for an exact plan: bicycle, motorbike, car, auto, animal, tree, house, shop, stall, billboard, avatar, outfit, place.`
+Call read_guide again with "about" for an exact plan: bicycle, motorbike, car, truck, van, auto, bus, boat, helicopter, balloon, glider, animal, bird, hunter, pet, gun, house, shop, stall, tree, billboard, avatar, outfit, place.`
 
 const B = PLAN.bicycle, M = PLAN.motorbike, [bx, by, bz] = B.hands, [mx, my, mz] = M.hands, [fx, fy, fz] = M.feet
-const RIDE = `Only "what":"bicycle" and "what":"motorbike" can be ridden. The player then sits on it, so some places are fixed. Keep to them and the body fits:`
+const RIDE = `The player sits on it, so some places are fixed. Keep to them and the body fits:`
 const TURNS = `The wheels turn by themselves when they have "shape":"wheel". Give "moves":"steer" to everything that turns with the handlebar (fork, stem, handlebar, grips, bell, front lamp, front mudguard, basket).`
+/// A whole recipe as an AI would send it, one part in a line.
+const example = key => { const { parts, ...head } = EXAMPLES[key]; return `A whole one that works, to start from (${Object.entries(head).map(([k, v]) => `"${k}":${JSON.stringify(v)}`).join(', ')}). Change its look as the player wants, and keep the names:\n[${parts.map(p => JSON.stringify(p)).join(',\n')}]` }
+const WHEELS = '- Wheels: "shape":"wheel", standing on y = 0, "mirror":"x". Two axles or more. The one in front steers, all of them roll by themselves. Parts named hub, rim or nut on a wheel turn with it; anything else there needs "moves":"front_wheel" or "back_wheel".', RIGHT = ' In India it is at the right, x > 0.'
+const HELM = turn => `- Steering wheel: torus with "axis":"y" and "turn":[${turn},0,0], "moves":"steer". Its middle is 0.33 in front of the middle of the driver's cushion and 0.38 over its top. Its spokes get "moves":"steer" too, the column does not.`
+const BARS = '- In the place of a steering wheel a handlebar: a tube with "moves":"steer", and two parts named "grip" with "moves":"steer", 0.36 in front of the middle of the cushion and 0.3 over its top. Mudguard and fork of the front wheel: "moves":"steer".'
+const CABIN = '- Room for people: 0.9 from the cushion up to the roof, 0.3 to 0.45 from the floor up to the cushion. Build it hollow, from thin sides, a floor and a roof, with "finish":"glass" for the windows: one sees the people, and they look out.'
+/// What a vehicle needs to be driven. `wheels`, `helm`, `cabin`: the lines that are not the same for all of them.
+const drive = ({ wheels = WHEELS, side = RIGHT, helm = HELM(60), cabin = CABIN } = {}) => ['WHAT THE GAME NEEDS OF IT (the look is free)', wheels, `- "driver seat": only the cushion, about [0.5,0.14,0.5].${side} Its back is a part of its own, "seat back".`, helm, '- Who rides along: each other cushion named "passenger seat", "seat", "back seat" or "bench" takes one person for 0.45 m of its width. At most 7.', cabin, `- ${wheels ? 'Headlamps and tail lamps' : 'Lamps'} with "finish":"glow".`, `Speed, sound and turning circle come from the game.${wheels ? ' Mirrors do not count as width.' : ''}`].filter(Boolean).join('\n')
+const STICK = '- Control stick: a cylinder between the knees with "moves":"steer", its upper end 0.2 over the cushion and 0.45 in front of its middle.'
+/// The rule of the owner of the game, for each of the three.
+const SMALL = what => `ONLY SMALL ONES FLY: at most ${most(what)}, all in all. A larger one only stands there, and the answer says so. Then tell the player that large aircraft do not fly in this game, and offer a small one. Do not make a large one smaller without a word.`
+const fly = (lines, helm = STICK, people = 3) => drive({ wheels: '', side: '', helm, cabin: `- Room for people: 0.25 to 0.45 from the floor up to the cushion, 0.9 from there up to a roof. The glass over them gets "finish":"glass".\n${lines}` }).replace('At most 7.', `At most ${people}.`) + ' It flies up to 260 m over the land, and lands on roads, fields and flat roofs. The player gets in where it stands, goes up with Space and down with Shift, or with the two buttons on a phone.'
+const LIVE = `WHAT THE GAME NEEDS OF IT (the look is free)
+- Head to -z. The NAMES say what moves. "leg": also thigh, shin, paw, hoof, foot, toe. "head": also neck, eye, ear, horn, muzzle, beak, teeth. "jaw", "tail", "arm" (also hand), "wing". Everything else is the body and keeps still. With another name: "moves":"leg" (or head, jaw, arm, tail, wing); "moves":"still" keeps a part with the body.
+- A leg goes from inside of the body down to y = 0. It stands on one side, and "mirror":"x" makes the other one: never one part for both. All parts of one leg touch each other.
+- Legs, neck, tail and wings begin 3 to 5 cm deep inside of the body, for they turn there.
+- The game moves it: it walks, stands, rests, looks around, and keeps away from people, cars, walls and water. "hunts":true: it runs after other animals and bites them, never people or pets. "pet":true: it follows the player. It does so once it stands in the world: place_asset.
+- "what": "dog", "cow", "animal" (all else that walks or creeps, also a dinosaur or a snake without legs) or "bird" (all that flies). Fish do not swim.
+No boxes. Tubes with radii become smooth flesh.`
 const ABOUT = {
   bicycle: `A BICYCLE THAT CAN BE RIDDEN
 ${RIDE}
@@ -91,23 +121,76 @@ ${RIDE}
 ${TURNS}
 Big volumes of a motorbike, from the front: round headlamp at [0,0.87,-0.55] radius 0.09 (moves steer); tank as a tube [[0,0.86,-0.36],[0,0.9,-0.18],[0,0.84,0.08]] radii [0.07,0.14,0.08]; engine block box [0.24,0.28,0.4] at [0,0.4,0] in dark grey with a cylinder of stacked thin plates (repeat) leaning a little to the front above it; side covers under the seat; seat as a tube or a soft box 0.26 broad; exhaust as a tube from [0.1,0.5,-0.2] down to [0.16,0.27,0] and back to [0.18,0.3,0.85], metal; swing arm from [0.1,0.34,0.2] to the back axle; two shock absorbers from [0.12,0.4,0.6] to [0.12,0.72,0.5]; mudguards as a part of a torus over both wheels; tail lamp at [0,0.77,0.9] red; number plate.
 Big volumes of a scooter: wheels disc, radius 0.24, width 0.1. Front shield as a tube that is scaled broad, never as an extrude (that looks like a board from the front): [[0,0.32,-0.36],[0,0.55,-0.47],[0,0.78,-0.46],[0,0.95,-0.4]] radii [0.1,0.13,0.11,0.06], "scale":[1.6,1,0.6]; a dark plate behind it for the knees. Head with the lamp: egg [0.3,0.16,0.2] at [0,1.0,-0.42], moves steer, lamp in its front. Footboard: soft box [0.42,0.06,0.5] at [0,0.29,-0.15], black on top; with the name "footboard" it needs no footrest. Body under the seat as a tube [[0,0.5,0.1],[0,0.56,0.4],[0,0.62,0.75],[0,0.66,0.92]] radii [0.17,0.2,0.16,0.07], "scale":[1.05,1,1], and a soft box below its front end down to the floor. Seat on it, mudguard over the front wheel (moves steer), a part of a torus over the back one, silencer low on the right, mirrors on the handlebar (moves steer), orange turn lamps on the shield, red lamp and number plate behind.`,
-  car: `A CAR (cannot be driven, it stands there). "what":"car"
-Length 3.7 to 4.3, width 1.65 to 1.8, height 1.45 to 1.55 (SUV 1.7). Axles at z = -1.25 and z = 1.25, wheels radius 0.3, width 0.19, style alloy, at x = 0.74, "mirror":"x".
-1. Lower body: extrude, axis x, depth = width, outline in [z,y] from the side with the nose at negative z: [-1.85,0.28],[-1.88,0.55],[-1.75,0.72],[-0.85,0.86],[1.75,0.9],[1.85,0.75],[1.85,0.3]. Cut the wheel arches into the outline: go up around each wheel with 5 to 7 points at a radius of 0.36.
-2. Cabin: a second extrude, narrower (1.4), outline [-0.85,0.84],[-0.25,1.38],[1.0,1.42],[1.6,0.9]. Body colour for the roof only (a thin extrude on top); the cabin itself dark glass colour "#1d2429", finish shiny. Then pillars as thin tubes in body colour.
-3. Dark strip along the bottom, bumpers as soft boxes, headlamps (finish glow, "#fff4d6") and a dark grille in front, red lamps at the back, mirrors at [0.88,0.95,-0.6] with "mirror":"x", door lines as boxes 6 mm thin and dark, door handles, number plates "#e9e9e4".`,
-  auto: `AN AUTO RICKSHAW (cannot be driven, it stands there). "what":"auto"
-Length 2.65, width 1.3, height 1.75. One small wheel in front at [0,0.2,-0.95], two at the back at x = 0.52, z = 0.75, "mirror":"x"; radius 0.2, width 0.1, style disc.
-The side decides: a rounded nose that leans back, an open side without doors, a soft black roof that goes down at the back.
-1. Floor: box [1.15,0.06,1.9] at [0,0.36,-0.05]. 2. Nose: extrude, axis x, depth 0.95, outline [z,y] [-1.18,0.42],[-1.24,0.62],[-1.12,0.95],[-0.92,1.0],[-0.82,0.36], and a half round mudguard over the front wheel. 3. Windscreen: glass in a dark frame from [y 0.98, z -1.0] to [y 1.55, z -0.72], width 1.05. 4. Back body: from z 0.3 to 1.3, y 0.36 to 0.95, width 1.25, upper edge a little in. 5. Roof, black, matte: extrude along x, width 1.22, a bent sheet: outline [-0.85,1.56],[-0.6,1.68],[0.6,1.72],[1.15,1.6],[1.3,1.0],[1.24,1.0],[1.08,1.54],[0.6,1.66],[-0.6,1.62],[-0.84,1.51]; close its sides at the back with a thin panel (extrude, axis x, depth 0.02) at x 0.6, "mirror":"x". 6. Two roof pillars at each side, dark. 7. Seats: driver's at z -0.35, y 0.62; bench behind at z 0.55, y 0.62 with a back rest. 8. Handlebar at [0,0.98,-0.62], one or two headlamps in front at y 0.75 (glow), orange turn lamps, red lamps behind, mirrors, number plate, a yellow or white stripe along the side.
-In Kerala it is black below with a yellow roof or body, in other places green and yellow.`,
-  animal: `AN ANIMAL THAT STANDS (it does not move). "what":"dog", "cow" or "other"
-Head to -z. No boxes. Build with tubes that have radii: they become smooth flesh.
-Street dog, shoulder 0.5 high: body tube [[0,0.425,-0.24],[0,0.415,-0.12],[0,0.44,0.1],[0,0.45,0.25]] radii [0.095,0.118,0.09,0.082], "scale":[0.85,1,1] (deep chest in front, thin belly). Neck tube [[0,0.43,-0.17],[0,0.5,-0.3],[0,0.585,-0.375]] radii [0.1,0.085,0.062]. Head sphere size [0.14,0.13,0.17] at [0,0.61,-0.4]; muzzle capsule from [0,0.595,-0.42] to [0,0.58,-0.545], radius 0.05, radius2 0.036; nose a black shiny sphere size [0.042,0.03,0.028] at [0,0.598,-0.548]; ears as thin triangles (extrude, axis z, depth 0.02) at [0.05,0.66,-0.375], they stand or fold; eyes radius 0.012 at [0.045,0.632,-0.462]; ears and eyes with "mirror":"x".
-Front leg tube [[0.06,0.42,-0.19],[0.07,0.25,-0.185],[0.07,0.04,-0.2]] radii [0.06,0.03,0.022], "mirror":"x", paw as an egg at [0.07,0.02,-0.215]. Hind leg bends: [[0.06,0.42,0.22],[0.075,0.28,0.17],[0.07,0.17,0.28],[0.07,0.04,0.26]] radii [0.082,0.05,0.025,0.021]. Tail tube that curls up.
-Lighter fur on belly, muzzle and paws; one or two spots as spheres of nearly the roundness of the body, pushed in until only a few millimetres stand out. When a spot looks like a plate or like a hole in the picture, push it in or out a little.
-A goat: shoulder 0.65, the same plan 1.3 times as large with a straight back and a deeper belly, neck more upright, long ears that hang down (tubes with radii, flat by "scale"), horns as tubes that bend back, a beard, a short tail that stands up, dark hooves.
-A cow: the same plan, shoulder 1.3, body 1.5 long with radius up to 0.33 and a straight back, hump and dewlap for an Indian one, horns as bent tubes with radii, ears to the side, udder, hooves dark.`,
+  car: `A CAR THAT CAN BE DRIVEN. "what":"car"
+Length 3.7 to 4.3, width 1.65 to 1.8, height 1.45 to 1.55 (SUV or jeep 1.7). Wheels radius 0.3 (SUV 0.36), style alloy, axles 2.4 to 2.7 apart.
+${drive()}
+The outline from the side decides: cut the wheel arches into the sides with 5 points each, lean the windscreen by 50 to 60 degrees. Then door lines, handles, mirrors, grille, plates.
+${example('car')}`,
+  truck: `A TRUCK THAT CAN BE DRIVEN. "what":"truck"
+Length 5 to 10, width 2.2 to 2.5, height 2.8 to 3.5. Wheels radius 0.45 to 0.5, style disc. Back wheels in pairs: "repeat":{"count":2,"step":[-0.3,0,0]} with "mirror":"x"; a heavy one has two or three axles at the back, each a part of its own. The cushion at y = 1.5 to 1.6, the floor of the cab at 1.1. A pick-up is a "truck" with the sizes of a car. An Indian one has a painted wooden load body, bright colours, "HORN OK PLEASE" as a sign on the back ("turn":[0,180,0]).
+${drive({ helm: HELM(34) })}
+${example('truck')}`,
+  van: `A VAN OR MINIBUS THAT CAN BE DRIVEN. "what":"van"
+Length 4 to 6, width 1.7 to 2, height 1.9 to 2.5. The driver sits high and near the front: cushion at y = 0.85 to 0.95. Ambulance, school van, delivery van: the same with other colours and a "sign" on each side ("turn":[0,90,0] looks to the left, [0,-90,0] to the right).
+${drive({ helm: HELM(46) })}
+${example('van')}`,
+  auto: `AN AUTO RICKSHAW THAT CAN BE DRIVEN. "what":"auto"
+Length 2.65, width 1.3, height 1.75. One wheel in front at x = 0, two at the back; radius 0.2, style disc. The side decides: a rounded nose that leans back, an open side without doors, a soft roof that goes down at the back. In Kerala it is black with a yellow roof, in other places green and yellow.
+${drive({ wheels: WHEELS.replace('"mirror":"x". Two axles or more.', 'the two at the back with "mirror":"x".'), side: ' Here in the middle, x = 0.', helm: BARS })}
+${example('auto')}`,
+  bus: `A BUS THAT CAN BE DRIVEN. "what":"bus"
+Length 8 to 12, width 2.5, height 3.1. Wheels radius 0.5, width 0.27, style disc. The driver sits in front of the front axle: cushion top at y = 1.6, floor at 1.1.
+Front door at the left behind or before the front wheel, with steps; rows of seats every 0.75 to 0.8 m; the name and the place as signs, stripes along the sides. KSRTC in Kerala: cream and dark red.
+${drive({ helm: HELM(28.6) })}
+${example('bus')}`,
+  boat: `A BOAT THAT CAN BE DRIVEN. "what":"boat"
+It needs no wheels, but a "driver seat", "moves":"steer" and, for friends, parts named "bench". Name the hull "hull": a third of its height lies in the water. If it should be another depth, paint a thin stripe named "waterline" at that height. Rowing boat 3.5 m, ferry 5 to 8, house boat up to 20 with "room" on it. It drives only on water that is deep enough and stops at the shore: place_asset on a river, a lake or the sea; look_at_place shows the water.
+Front (bow) to -z. Hollow: curved sides from a thin tube that "scale" makes high, a flat bottom, benches across.
+${drive({ wheels: '', side: '', cabin: '- Room for people: 0.25 to 0.45 from the floor up to the cushion, 0.9 from there up to a roof.' })}
+${example('boat')}`,
+  helicopter: `A SMALL HELICOPTER THAT CAN BE FLOWN. "what":"helicopter"
+${SMALL('helicopter')}
+Two seats: cabin 1.3 to 1.5 wide, 7 to 9 long with the tail, rotor 7 to 9 across at y = 2.6 to 2.9. Four seats: cabin 1.6, rotor 10. Also an open one with a frame of pipes, or a gyrocopter.
+${fly('- "rotor blade": the blades over it, one blade with "repeat" around y and "center" on the mast, or one long bar over the mast. "rotor hub" turns with them, "rotor mast" stands still. They turn by themselves, level, 0.5 m or more over the roof.\n- "tail rotor blade": an upright bar beside the end of the tail. It turns too.\n- It stands on two skids or on wheels that reach down to y = 0.')}
+${example('helicopter')}`,
+  balloon: `A HOT AIR BALLOON THAT CAN BE FLOWN. "what":"balloon"
+${SMALL('balloon')}
+Basket 1.2 to 1.6 square and 1.1 high, hollow, on y = 0. Envelope 10 to 15 wide, its lower edge at y = 3.5 to 4.5, its top at 14 to 20.
+${fly('- "envelope": the balloon itself, as "lathe" from its mouth up to its top, in two to six bands of different colours, each with the name "envelope". Other forms are fine too, such as a heart or a fish from spheres, as long as they have that name.\n- Ropes and posts go from the basket up to the envelope, and a "burner" in between.', '')}
+${example('balloon')}`,
+  glider: `A MOTOR GLIDER OR ANOTHER SMALL PLANE THAT CAN BE FLOWN. "what":"glider"
+${SMALL('glider')}
+5 to 8 long, 9 to 14 from wing tip to wing tip, for one or two. Also an ultralight, a trike with a cloth wing, a paramotor (the cloth over it gets the name "wing"), a small old double-decker.
+${fly('- "wing": from the middle out to the right, x > 0, with "mirror":"x". All that belongs to it has the word wing in its name.\n- "propeller": a bar across, or blades with "repeat" around z. "propeller hub" turns with it, "motor" stands still. In front or behind, 5 cm away from everything else.\n- "tailplane" and "fin" at the back. It stands on small wheels, which need no "moves".')}
+It needs speed to fly: the player drives forward on a road or a field, and it takes off by itself.
+${example('glider')}`,
+  animal: `AN ANIMAL THAT LIVES. "what":"dog", "cow" or "animal"
+${LIVE}
+HOW IT LOOKS GOOD: one body tube from chest to hips, deep chest in front, thin belly. Front legs nearly straight; hind legs bend: thigh to the front, shin back. Radii thick at the top and thin at the foot. Eyes as small shiny black spheres that stand out of the head a little. Lighter fur on belly, muzzle and paws. A spot that looks like a plate: push it in until only a few millimetres stand out.
+Sizes (shoulder): dog 0.5, goat 0.65 with ears that hang and horns that bend back, sheep 0.7, deer 0.9, cow 1.3, horse 1.5, elephant 2.8 with legs like pillars and a trunk from 8 points, cat 0.25 with a round head. A dog as a whole: about "pet". A dinosaur: about "hunter".
+${example('animal')}`,
+  bird: `A BIRD THAT FLIES. "what":"bird"
+It flies in wide circles, flaps, glides, and comes down to rest. Also a flying dinosaur, a dragon, a bat.
+${LIVE}
+Build it with the wings spread out to the sides, flat, as it looks from above: the game moves them. Each wing is a thin extrude with "axis":"y", beginning inside of the body, "mirror":"x"; feathers named "wing feather" go with it. Two legs named "leg" under the middle. Spread from tip to tip: sparrow 0.24, crow 0.9, kite 1.2, eagle 2, a flying dinosaur 6. With "hunts":true it hunts.
+${example('bird')}`,
+  hunter: `A DINOSAUR, TIGER OR OTHER HUNTER. "what":"animal","hunts":true
+It looks for animals near it, runs after one and bites it; that one falls down, and the hunter eats and rests. It never hurts people or pets. Name its lower jaw "jaw": it opens when it bites.
+${LIVE}
+On two legs: each leg of thigh, shin and foot under the middle of the body, so that the tail balances the head; small arms named "arm". A tiger: the plan of "animal" with a longer body, shoulder 0.95, stripes as thin dark tubes that lie on the fur (on a leg name them "leg stripe"). A long neck or a plant eater: the same without "hunts".
+${example('hunter')}`,
+  pet: `A PET. "pet":true, with "what":"dog", "cow", "animal" or "bird"
+It belongs to the player: it follows, runs to catch up, sits when the player stands still, and everybody near sees it when it is public. It needs the same as every animal, and one thing more: place_asset puts it into the world near the player, and from then on it follows. Any animal that was made before becomes one: change_asset with "pet":true.
+${LIVE}
+From a photo of a real pet: take over the colour of the fur, where the spots are, ears that stand or fold, the length of the muzzle and the tail; a collar named "collar" goes with the head.
+${example('pet')}`,
+  gun: `SOMETHING TO HOLD AND SHOOT IN THE GAME. "what":"gun"
+Also a bow, a toy gun, a water gun or a magic staff. In the game it only makes animals fall down for a while. Only its look is built here:
+- The front end looks to -z: the whole thing lies along z, x = 0 is its middle. Length 0.12 to 1.4: a small one 0.25, a long one 0.9 to 1.1, a bow 1.3 high.
+- "grip": where the right hand holds it, 0.03 to 0.05 thick. "muzzle": the front end, where the shot comes out. For the left hand on a long one: "fore grip".
+- A bow stands upright: limbs as one tube bent to the front, string, "grip" in its middle, an arrow along z with its tip named "muzzle".
+Make it beautiful: dark metal with "finish":"metal", warm wood, one bright detail; a toy in bright colours.
+${example('gun')}`,
   stall: `A TEA STALL OR CART. "what":"stall"
 For a shop that one walks into read "shop".
 Width (x) 2.0 to 2.6, depth (z) 1.2 to 1.6, height 2.3. The open side with the counter looks to -z.
@@ -127,7 +210,9 @@ Windows: a frame that stands out 3 cm, glass behind it ("glass" over a dark box,
 What makes it that very house: its colours (wall, a second colour for the bands), railings of the balcony (repeat), water tank on the roof, stairs outside, name board (sign), gate and wall, plants in pots, bulbs with glow, an electric meter, dish antenna.
 INSIDE, when it has rooms: people look around there, so furnish it. Living room 4 x 4 m: sofa, low table, lamp with glow, rug as a box 1 cm thick, shelf, pictures (signs with "art"), curtains beside the windows. Kitchen: counter 0.9 high along a wall, sink, stove, pots. Bedroom: bed 2.0 x 1.6 x 0.5, wardrobe. Inner walls are boxes 0.1 thick with a gap of 1 m, 2.1 high, for the way through. Leave free ways of 0.9 m. Each floor is a room of its own on top of the one below ("at" y = height of the lower one), without "ceiling" in the lower one where the stairs go up. Stairs: boxes in "repeat", each 0.17 higher and 0.28 farther, 0.95 wide. look_at_asset with "view":"inside" and "floor" shows each floor.
 On a slope the game itself puts a foundation under a house and a short ramp to its door. At most ${TRIANGLES / 1000} thousand triangles; 60 to 200 parts are normal.
-Then place_asset with "house": its number from look_at_place. That puts it on the middle of the real house, with its front to the road, and the plain one goes away. Look at it with look_at_place: the blue outline has to cover the old one.`,
+At night the walls inside of each "room", its glass and everything with "finish":"glow" shine warm: hang a lamp into every room. Windows that are no opening of a room need the name "window" to shine.
+Then place_asset with "house": its number from look_at_place. That puts it on the middle of the real house, with its front to the road, and the plain one goes away. Look at it with look_at_place: the blue outline has to cover the old one.
+${example('house')}`,
   shop: `A SHOP LIKE THE REAL ONE, TO FIND AND TO WALK INTO. "what":"shop"
 The roads here are the real roads, so a shop stands in the game where it stands in life, and people who find it here can go to the real one.
 1. Ask: Is it your own shop (or does its owner agree)? Where is it: are you standing there in the game now, or do you have its coordinates? Photos of the front, the sign, and the inside. What may everybody read: name, what you sell, hours, phone, website.
@@ -138,9 +223,9 @@ The roads here are the real roads, so a shop stands in the game where it stands 
 - the name board as a "sign" over the front, as wide as the front: the true name in the true colours, in the language of the sign on the photo, "lit":true. A second one that stands out from the wall, across to the street, "turn":[0,90,0] and "double":true
 - logo: draw it with "art", or "picture":"full" for the real file
 - a shop window or a counter: what is in front decides whether people come in
-4. Inside, for people walk in: shelves along the walls with goods in "repeat" and three or four colours, a counter with a till, lamps with glow, a mirror, a price board as a "sign" ("Tea 12 · Coffee 20"), a poster, two chairs. What the shop is known for stands in the middle. Dress shop: rails as thin cylinders with clothes as flat soft boxes in "repeat", two dolls without faces. Restaurant: tables 0.75 high with chairs around, menu board, kitchen counter at the back. Phone shop: glass counter with small dark boxes. Leave ways of 1 m.
+4. Inside, for people walk in: shelves along the walls with goods in "repeat" and three or four colours, a counter with a till, lamps with glow (the room shines at night), a mirror, a price board as a "sign" ("Tea 12 · Coffee 20"), a poster, two chairs. What the shop is known for stands in the middle. Dress shop: rails as thin cylinders with clothes as flat soft boxes in "repeat", two dolls without faces. Restaurant: tables 0.75 high with chairs around, menu board, kitchen counter at the back. Phone shop: glass counter with small dark boxes. Leave ways of 1 m.
 5. Look at it: "view":"front", then "inside". Can one read the sign? Can one walk in and around?
-6. place_asset: with "house": its number when it takes the place of a real house, else "roadside":"facing_road". 7. write_card with what people may read. 8. Offer a billboard at the main road that leads to it.
+6. place_asset with "public": true (a shop is for everybody): with "house": its number when it takes the place of a real house, else "roadside":"facing_road". 7. write_card with what people may read. 8. Offer a billboard at the main road that leads to it.
 Keep a shop under 25 thousand triangles. Never make a shop of somebody else look like the real one without their yes, and no false offers.
 A start for a small tea shop, 4 x 3.5 m:
 [{"name":"room","shape":"room","size":[4,2.9,3.5],"color":"#cfa75a","inside_color":"#dfe8dc","floor_color":"#8f4f3c","openings":[{"side":"front","at":0,"width":3.2,"height":2.3,"fill":"shutter","color":"#3f6f8f"},{"side":"back","at":1.2,"fill":"door"}]},
@@ -190,9 +275,14 @@ Files, for an AI that can run commands: drone pictures north up as "file":"pictu
 export const TOPICS = Object.keys(ABOUT)
 export const guide = about => about ? ABOUT[about] : BASICS
 /// The first thing that an AI gets to know about this server. The first 500 letters have to be enough.
-export const INSTRUCTIONS = `For the game Real Earth, a walk on the real Earth. With these tools you make things for the player and shape the world: any 3D thing (tree, house with rooms, vehicle, animal, statue), shops and billboards at real roads, an avatar with its clothes, and better real places from photos.
-- "Make me a red bicycle": read_guide, make_asset, look at the picture, change_asset two or three times. It appears in "My assets" in the game by itself; a bicycle or motorbike can be ridden.
-- "Put it here", "plant ten palms along this road": place_asset. It stands there for good and everybody sees it. take_away removes it.
+export const INSTRUCTIONS = `You make 3D things for the game Real Earth. You decide the look, the game makes them work. Driven: car, truck, van, auto, bus, boat. Ridden: bicycle, motorbike. Flown: helicopter, balloon, glider, ONLY SMALL ONES; large aircraft just stand there: tell the player. Alive: animals, birds; they hunt ("hunts") or follow ("pet"). Held: gun. Houses have rooms to enter, lit at night. Trees and statues just stand there. They work only with the right part names: ALWAYS call read_guide with "about" (car, pet, hunter...) before make_asset.
+It is a walk on the real Earth. Besides things you make shops and billboards at real roads, an avatar with its clothes, and better real places from photos.
+- "Make me a bus": read_guide "bus", make_asset, look at the picture, read what it can do, change_asset two or three times. It appears in "My assets" in the game by itself.
+- "A dinosaur that hunts", "a dog that follows me": read_guide "hunter" or "pet", make_asset with "hunts" or "pet", then place_asset: things come alive in the world. A boat must be placed on water.
+- "Make me a helicopter": read_guide "helicopter", "balloon" or "glider". "Make me an airliner I can fly": say that only small ones fly in this game (helicopter, hot air balloon, motor glider), and offer one.
+- An older car or animal that only stands there: change_asset with only its "id" makes it work.
+- "Put it here", "plant ten palms along this road": first ask "Public or private?", then place_asset with "public": true (everybody who comes there sees it) or false (only the player). It stands there for good. take_away removes it.
+- "My friends do not see it", "make it public", "only for me": list_assets says which place is public or private; place_asset with "move" and "public" changes it.
 - "Put my shop into the game", "advertise my shop": read_guide "shop" or "billboard", make_asset, place_asset "house" or "roadside", write_card (phone, offer, website), add_picture for a logo or poster.
 - "Make me an avatar", "design an outfit": read_guide "avatar" or "outfit", make_avatar, change_avatar. The player has it on at once.
 - "Here are photos of my village", "this house has two floors": read_guide "place", look_at_place, improve_place, and models of special buildings with make_asset and place_asset "instead_of_house".

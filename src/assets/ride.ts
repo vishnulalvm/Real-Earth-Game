@@ -1,12 +1,21 @@
 /** What of the visitor's things can be ridden, in which colour, and where one sits on a 3D file. */
 import { Box3, Raycaster, Vector3, type Mesh, type Object3D } from 'three'
 import type { BikeKind } from '../person/bike-feel'
+import { inwards } from './base'
+import type { Life } from './life'
 
-/** What the visitor said it is. Things from before that question go by their name. */
-export function rideOf(what: unknown, name: string): BikeKind | null {
-  if (what === 'motorbike' || what === 'bicycle') return what; if (typeof what === 'string') return null
+/** As what it is ridden or driven. What its file says counts first, then what the visitor said it is. Things from before that question go by their name. A car without `life` only stands there. */
+export function rideOf(what: unknown, name: string, life: Life | null = null): BikeKind | null {
+  if (life) return life.is === 'drive' ? life.kind : null
+  if (what === 'motorbike' || what === 'bicycle' || what === 'bus') return what; if (typeof what === 'string') return null
   return /bicycle|\bcycle\b/i.test(name) ? 'bicycle' : /bike|scooter|scooty|moped|bullet/i.test(name) ? 'motorbike' : null
 }
+
+const small = (ride: BikeKind) => ride === 'bicycle' || ride === 'motorbike'
+/** From how near one gets on. Into a car or a bus from nearer than where a friend who drives it offers a seat, so the seat goes first. A boat lies in the water, where one cannot walk. */
+export const getOn = (ride: BikeKind): number => (small(ride) ? 4.2 : ride === 'boat' ? 6 : 2.8)
+/** Metres from who stands at x, z (from the middle of the thing) to what can be ridden. What is large is long, so there it is the way to its side. `long`, `wide`: its whole size. */
+export function farFrom(ride: BikeKind, x: number, z: number, turn: number, long: number, wide = ride === 'auto' ? 1.3 : ride === 'car' ? 1.7 : 2.5): number { if (small(ride)) return Math.hypot(x, z); const p = inwards(x, z, turn); return Math.hypot(Math.max(Math.abs(p.x) - wide / 2, 0), Math.max(Math.abs(p.z) - long / 2, 0)) }
 
 /** The colour that a thing has, from its cut-out in RGBA: the strongest one near the middle counts most. What is left of a wall or a street around it is pale, so it hardly counts. */
 export function mainColour(rgba: Uint8ClampedArray, w: number, h: number): string {

@@ -10,23 +10,40 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v), 
 const glide = (t: number) => { const k = clamp(t, 0, 1); return k * k * k * (k * (k * 6 - 15) + 10) }
 /** Radians a second of the circle from above, and seconds without a touch before it begins. */
 const CIRCLE = 0.045, REST = 3
+/** Through the scope: so many times larger at first, at least, and at most. */
+export const SCOPE = { first: 4, least: 2, most: 10 }
 
 export function createCamera(camera: PerspectiveCamera, ground: Ground, physics: Physics, calm: boolean) {
   const pitch = { behind: 0.12, eyes: 0.02, above: 1.06 }, far = { behind: 4, eyes: 0, above: 172 }, wantFar = { ...far }
   const pivot = new Vector3(), at = new Vector3(), first = new Quaternion(), aim = new Quaternion(), look = { x: 0, y: 0, z: 0 }
   let view: View = 'behind', yaw = 0, wantYaw = 0, wantPitch = { ...pitch }, face: number | null = null, rest = 0, from: Rig | null = null, t = 1, long = 1, turned = false, room = 1e9, now: Rig = { yaw: 0, pitch: 0.12, far: 4, high: 1.42 }, done: (() => void) | null = null
   const limits = (v: View): [number, number] => (v === 'behind' ? [-0.45, 1.25] : v === 'eyes' ? [-1.35, 1.35] : [0.5, 1.5])
+  // The scope. 0: none. `wide`: how much one sees without it, `large`: so many times larger it is just now, for it comes softly.
+  let power = 0, large = 1, before: View = 'behind'; const wide = camera.fov
+  const lens = (to: number) => { if (to === large) return; large = to; camera.fov = (Math.atan(Math.tan((wide * Math.PI) / 360) / to) * 360) / Math.PI; camera.updateProjectionMatrix() }
   const fly = (seconds: number) => { from = { ...now }; t = 0; long = calm ? 0 : seconds; turned = false }
   const end = () => { done?.(); done = null }
   return {
     get view() { return view },
     /** Where the visitor looks, radians, 0 = north. */
     get yaw() { return yaw },
+    /** So many times larger through the scope, 0 without it. */
+    get power() { return power },
+    /** The part of the usual picture that one sees: 1, and less through the scope. */
+    get share() { return 1 / large },
+    /** The scope to the eye. `dir`: where to look, so that what was in the middle of the picture stays there. null: away from it, and the view is the one from before. */
+    scope(dir: { x: number; y: number; z: number } | null): void {
+      if (!dir === !power) return; rest = 0; face = null; const [a, b] = limits(dir ? 'eyes' : before)
+      if (dir) { before = view; view = 'eyes'; power = SCOPE.first; from = null; t = 1; end(); yaw = wantYaw = yaw + turn(Math.atan2(dir.x, -dir.z) - yaw); pitch.eyes = wantPitch.eyes = clamp(-Math.asin(clamp(dir.y / (Math.hypot(dir.x, dir.y, dir.z) || 1), -1, 1)), a, b); return }
+      power = 0; if (before === 'eyes') return; if (before === 'behind') pitch.behind = wantPitch.behind = clamp(pitch.eyes, a, b); view = before; fly(before === 'above' ? 1.2 : 0.35)
+    },
+    /** Without the scope at once: somebody else has the camera now. */
+    plain(): void { if (power) { power = 0; view = before } lens(1) },
     set(v: View) { if (v === view) return; const high = v === 'above' || view === 'above'; view = v; fly(high ? 2.2 : 1.1) },
     turn(dx: number, dy: number) { rest = 0; face = null; wantYaw += dx; const [a, b] = limits(view); wantPitch[view] = clamp(wantPitch[view] + dy, a, b) },
     /** Turns softly to a direction. */
     face(rad: number) { rest = 0; face = rad },
-    zoom(by: number) { rest = 0; if (view === 'behind') wantFar.behind = clamp(wantFar.behind * 0.8 ** by, 2, 12); else if (view === 'above') wantFar.above = clamp(wantFar.above * 0.8 ** by, 68, 453) },
+    zoom(by: number) { rest = 0; if (power) power = clamp(power * 1.25 ** by, SCOPE.least, SCOPE.most); else if (view === 'behind') wantFar.behind = clamp(wantFar.behind * 0.8 ** by, 2, 12); else if (view === 'above') wantFar.above = clamp(wantFar.above * 0.8 ** by, 68, 453) },
     /** Behind the person at once, without a flight. */
     jump(rad: number, place: Vector3) { yaw = wantYaw = rad; face = null; pivot.copy(place); t = 1; from = null; end() },
     /** From where a camera is now down to the person. */
@@ -42,7 +59,7 @@ export function createCamera(camera: PerspectiveCamera, ground: Ground, physics:
     shift(x: number, z: number) { pivot.x += x; pivot.z += z },
     /** `low`: 0 standing .. 1 lying on the ground. */
     update(place: Vector3, eyes: number, dt: number, low = 0) {
-      const ease = (k: number) => 1 - Math.exp(-dt * k); rest += dt
+      const ease = (k: number) => 1 - Math.exp(-dt * k); rest += dt; const goes = power || 1; lens(calm || Math.abs(goes - large) < 0.005 ? goes : large + (goes - large) * ease(16))
       if (face !== null) { const d = turn(face - wantYaw); wantYaw += d * ease(5); if (Math.abs(d) < 0.003) face = null }
       if (view === 'above' && rest > REST && !calm) wantYaw += CIRCLE * dt * Math.min((rest - REST) / 2, 1)
       yaw += (wantYaw - yaw) * ease(28); pitch[view] += (wantPitch[view] - pitch[view]) * ease(28); far[view] += (wantFar[view] - far[view]) * ease(7)

@@ -18,7 +18,7 @@ export function readWorn(raw) {
   if (!Array.isArray(list)) throw no('"wear" must be a list of parts, for example [{"on":"head","shape":"cone","radius":0.16,"height":0.3,"at":[0,1.86,0],"color":"#b3261e"}].'); if (list.length > WORN_PARTS) throw no(`There are ${list.length} worn parts. At most ${WORN_PARTS} are possible. Use "repeat" and "mirror".`)
   const notes = [], parts = list.map((p, i) => {
     const on = p && typeof p === 'object' ? p.on : undefined; if (typeof on !== 'string' || !Object.hasOwn(WORN, on)) throw no(`parts[${i}]${p?.name ? ` ("${tidy(p.name, 40)}")` : ''}: "on" says on which place of the body it sits, and must be one of ${ON.join(', ')}.`)
-    const { on: _, ...rest } = p, q = part(rest, i, notes); if (q.shape === 'room') throw no(`parts[${i}]: a room cannot be worn.`); if (q.picture) q.picture = null; if (q.moves) { q.moves = null; notes.push(`parts[${i}]: "moves" is only for bicycles and was not used.`) } return { q, joint: WORN[on] }
+    const { on: _, ...rest } = p, q = part(rest, i, notes); if (q.shape === 'room') throw no(`parts[${i}]: a room cannot be worn.`); if (q.picture) q.picture = null; if (q.moves) { q.moves = null; notes.push(`parts[${i}]: "moves" is only for things and was not used: what is worn moves with the body.`) } return { q, joint: WORN[on] }
   }); return { parts, notes }
 }
 /// {glb, facts}, or null when nothing is worn.

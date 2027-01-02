@@ -2,10 +2,11 @@
 import { LARGE, SMALL, TRIANGLES, no } from './limits.mjs'
 import { RIDDEN } from './recipe.mjs'
 import { boxOf, pack, readGlb, spot, times, upright, writeGlb } from './glb.mjs'
+import { DRIVEN, LIVING, edges, hint, lifeOf, zeroOf } from './life.mjs'
 import { room } from './room.mjs'
 import { ball, box, capsule, column, ring, sides, slab, tube, turned, simply } from './shapes.mjs'
 
-/// Where the game has the wheels, the head of the fork and the pedals of the two things that can be ridden: src/person/bike-feel.ts. What turns while one rides turns around these.
+/// Where the game has the wheels, the head of the fork and the pedals of the things that can be ridden: src/person/bike-feel.ts. What turns while one rides turns around these.
 export const PLAN = {
   bicycle: { axle: 0.53, wheel: 0.335, head: [0.82, -0.385, 0.29], pedals: [0.29, 0.03], seat: 0.89, hips: 0.24, hands: [0.25, 1.03, -0.265] },
   motorbike: { axle: 0.69, wheel: 0.31, head: [0.9, -0.42, 0.43], pedals: null, seat: 0.81, hips: 0.2, hands: [0.33, 1.045, -0.28], feet: [0.19, 0.335, 0.02] },
@@ -59,7 +60,6 @@ function wheel({ radius: R, width: w, style, spokes, color, rim, finish }) {
 }
 /// `t`: where the corners lie on the picture of a sign. In a mirror the writing must not be turned around.
 function place(m, by) { const up = upright(by), back = m.t && by[0] * (by[5] * by[10] - by[6] * by[9]) - by[4] * (by[1] * by[10] - by[2] * by[9]) + by[8] * (by[1] * by[6] - by[2] * by[5]) < 0, p = new Array(m.p.length), n = new Array(m.n.length); for (let k = 0; k < p.length; k += 3) { const a = spot(by, m.p[k], m.p[k + 1], m.p[k + 2]), b = up(m.n[k], m.n[k + 1], m.n[k + 2]); for (let j = 0; j < 3; j++) { p[k + j] = a[j]; n[k + j] = b[j] } } return { p, n, i: m.i, ...(m.t && { t: back ? m.t.map((v, j) => j % 2 ? v : 1 - v) : m.t }) } }
-const edges = (...ms) => { const min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9]; for (const m of ms) for (let k = 0; k < m.p.length; k++) { min[k % 3] = Math.min(min[k % 3], m.p[k]); max[k % 3] = Math.max(max[k % 3], m.p[k]) } return { min, max, mid: min.map((v, j) => (v + max[j]) / 2) } }
 /// How a part is turned and stretched, around its own middle, and where it goes. And the places of all its copies.
 function places(q, mid) {
   const [x, y, z] = q.turn, turn = times(around('x', x), times(around('y', y), around('z', z))), base = q.from ? times(move(...q.from.map((v, j) => (v + q.to[j]) / 2 + q.at[j])), times(along(q.from, q.to), grow(...q.scale))) : times(move(...mid.map((v, j) => v + q.at[j])), times(turn, times(grow(...q.scale), move(...mid.map(v => -v))))), out = []
@@ -67,13 +67,14 @@ function places(q, mid) {
   return out
 }
 
-/// {glb, facts}. facts: {wide, high, size, triangles, parts, rider, notes, rooms, signs}. `recipe` comes from readRecipe. `pictures`: what was put on the signs, by their names.
+const TURNING = { steer: 1, pedals: 1, front_wheel: 1, back_wheel: 1 }, PLAIN = ['matte', 'satin', 'shiny', 'metal']
+/// {glb, facts}. facts: {wide, high, size, triangles, parts, rider, life, why, notes, rooms, signs}. `recipe` comes from readRecipe. `pictures`: what was put on the signs, by their names.
 export function build(recipe, pictures = {}) {
   const notes = [...recipe.notes], ridden = RIDDEN.includes(recipe.what), plan = PLAN[recipe.what], all = []; let triangles = 0
   for (const [n, q] of recipe.parts.entries()) {
     const who = `parts[${n}]${q.name ? ` ("${q.name}")` : ''}`, shapes = simple(q, who), mid = ['tube', 'lathe', 'extrude'].includes(q.shape) ? edges(...shapes.map(s => s.m)).mid : [0, 0, 0], spots = places(q, mid)
     triangles += shapes.reduce((s, o) => s + o.m.i.length / 3, 0) * spots.length; if (triangles > TRIANGLES * 1.5) throw no(`Up to ${who} there are already ${Math.round(triangles / 1000)} thousand triangles. At most ${TRIANGLES / 1000} thousand are possible, for phones draw it. Lower "repeat.count" or "spokes", or leave out round parts that are very small.`)
-    for (const by of spots) { const made = shapes.map(s => ({ ...s, m: place(s.m, by) })); all.push({ who, q, made, box: edges(...made.map(s => s.m)) }) }
+    for (const by of spots) { const made = shapes.map(s => ({ ...s, m: place(s.m, by) })); all.push({ who, q, by, made, box: edges(...made.map(s => s.m)) }) }
   }
   const whole = { min: [0, 1, 2].map(j => Math.min(...all.map(a => a.box.min[j]))), max: [0, 1, 2].map(j => Math.max(...all.map(a => a.box.max[j]))) }; let size = whole.max.map((v, j) => v - whole.min[j]); const long = Math.max(size[0], size[2]), k = recipe.length ? recipe.length / long : 1
   if (Math.max(...size) * k > LARGE) throw no(`The thing is ${round(Math.max(...size) * k, 1)} metres large. At most ${LARGE} are possible. All numbers are metres, not centimetres.`); if (long * k < SMALL || Math.max(...size) * k < SMALL) throw no(`The thing is only ${round(long * k, 3)} metres long. At least ${SMALL} are needed. All numbers are metres.`)
@@ -81,22 +82,26 @@ export function build(recipe, pictures = {}) {
   // ---- On the ground. What one rides has its zero in the middle between the wheels, for it turns and leans around that.
   const wheels = ridden ? all.filter(a => a.q.shape === 'wheel') : [], front = wheels.filter(a => a.box.mid[2] < 0), back = wheels.filter(a => a.box.mid[2] >= 0), /* What grows or stands on posts may begin in the ground, so that no gap shows on a slope. */ deep = ['tree', 'billboard'].includes(recipe.what) && whole.min[1] < 0 && whole.min[1] >= -1, shift = [0, deep ? 0 : -whole.min[1], 0]; if (!deep && Math.abs(whole.min[1]) > 0.02) notes.push(`The lowest point was at y = ${round(whole.min[1])}, so everything was moved ${whole.min[1] > 0 ? 'down' : 'up'} by ${round(Math.abs(whole.min[1]))} to stand on the ground.`)
   if (ridden) { if (!front.length || !back.length) notes.push(`A ${recipe.what} that is ridden needs two parts with "shape":"wheel": one in front at z = -${plan.axle}, one at the back at z = ${plan.axle}. Only then do they turn.`); else { const z = (front[0].box.mid[2] + back[0].box.mid[2]) / 2; if (Math.abs(z) > 0.01) { shift[2] = -z; notes.push(`The middle between the wheels was at z = ${round(z)}, so everything was moved by ${round(-z)}.`) } } }
+  const zero = zeroOf(recipe, all); if (zero) { shift[0] = -zero[0]; shift[2] = -zero[1] }
   const fit = times(grow(k, k, k), move(...shift)); if (k !== 1 || shift.some(v => Math.abs(v) > 1e-6)) for (const a of all) { for (const s of a.made) s.m = place(s.m, fit); a.box = edges(...a.made.map(s => s.m)) } size = size.map(v => v * k)
   // ---- Parts in the air: a box around each, and who touches whom. What stands on the ground holds all that touches it.
   const near = 0.012 + Math.max(...size) * 0.004, held = new Set(all.filter(a => a.box.min[1] < near)), open = [...held]; while (open.length) { const a = open.pop(); for (const b of all) if (!held.has(b) && [0, 1, 2].every(j => a.box.min[j] - near < b.box.max[j] && b.box.min[j] - near < a.box.max[j])) { held.add(b); open.push(b) } }
   const loose = [...new Set(all.filter(a => !held.has(a)).map(a => a.who))]; if (loose.length) notes.push(`In the air, touching nothing: ${loose.slice(0, 8).join(', ')}${loose.length > 8 ? ` and ${loose.length - 8} more` : ''}. Move them until they touch the rest, unless that is what you want.`)
-  const rider = ridden ? sit(recipe.what, all, notes) : null
+  const alive = lifeOf(recipe, all, { back: p => p.map((v, j) => v / k - shift[j]), k, size }), could = alive ? null : hint(recipe, all); if (alive) notes.push(...alive.notes); if (could) notes.push(could); if ((recipe.pet || recipe.hunts) && !LIVING.includes(recipe.what)) notes.push(`"pet" and "hunts" are only for what lives: "what" dog, cow, animal or bird. They were not used.`)
+  /* A page that does not know `life` takes this as the sign that the file is made to measure. */ const life = alive?.life ?? null, rider = ridden ? sit(recipe.what, all, notes) : life?.is === 'drive' ? { seat: Math.min(Math.max(round(life.seat[1] - 0.095, 3), 0.3), 1.6), hands: null, feet: null } : null
   // ---- Joined: for each thing that moves, one mesh for each kind of surface.
-  const groups = new Map(); let count = 0
-  for (const a of all) { const name = ridden ? a.q.moves ?? (front.includes(a) ? 'front_wheel' : back.includes(a) ? 'back_wheel' : 'body') : 'body', g = groups.get(name) ?? groups.set(name, { looks: new Map(), box: [] }).get(name); g.box.push(a)
-    for (const s of a.made) { const [key, more] = surface(s, pictures, k), to = g.looks.get(key) ?? g.looks.set(key, { ...more, p: [], n: [], c: [], i: [] }).get(key), at = to.p.length / 3, c = [...linear(s.color), s.finish === 'glass' ? 0.38 : 1]; for (const v of s.m.p) to.p.push(v); for (const v of s.m.n) to.n.push(v); if (s.m.t) for (const v of s.m.t) to.t.push(v); for (let j = 0; j < s.m.p.length / 3; j++) to.c.push(...c); count += join(to, s.m, at) } }
+  const groups = new Map(), skins = new Map(); let count = 0
+  // A leg, a wing or a tail has one surface, that of its largest part: many of them move at the same time, and each surface is drawn by itself.
+  for (const t of alive?.tree ?? []) if (t.extras.bone && t.extras.bone !== 'head') { const l = all.filter(a => alive.of(a) === t.name), big = a => a.box.max.reduce((n, v, j) => n * (v - a.box.min[j]), 1); skins.set(t.name, l.reduce((p, q) => (big(q) > big(p) ? q : p)).q.finish) }
+  for (const a of all) { const name = ridden ? (a.q.moves in TURNING ? a.q.moves : null) ?? (front.includes(a) ? 'front_wheel' : back.includes(a) ? 'back_wheel' : 'body') : alive ? alive.of(a) : 'body', g = groups.get(name) ?? groups.set(name, { looks: new Map(), box: [] }).get(name); g.box.push(a)
+    for (const s of a.made) { const [key, more] = surface({ ...s, lit: shines(s, a, recipe.what), finish: skins.has(name) && PLAIN.includes(s.finish) && PLAIN.includes(skins.get(name)) ? skins.get(name) : s.finish }, pictures, k), to = g.looks.get(key) ?? g.looks.set(key, { ...more, p: [], n: [], c: [], i: [] }).get(key), at = to.p.length / 3, c = [...linear(s.color), s.finish === 'glass' ? 0.38 : 1]; for (const v of s.m.p) to.p.push(v); for (const v of s.m.n) to.n.push(v); if (s.m.t) for (const v of s.m.t) to.t.push(v); for (let j = 0; j < s.m.p.length / 3; j++) to.c.push(...c); count += join(to, s.m, at) } }
   if (count > TRIANGLES) throw no(`The thing has ${Math.round(count / 1000)} thousand triangles. At most ${TRIANGLES / 1000} thousand are possible, for phones draw it. Lower "repeat.count" or "spokes", or leave out round parts that are very small.`)
-  const facts = { wide: round(Math.max(size[0], size[2]), 3), high: round(Math.max(size[1], SMALL), 3), size: size.map(v => round(v)), triangles: count, parts: all.length, rider, notes, ...about(all, recipe, k, pictures) }
-  return { glb: writeGlb(nodesOf(groups, plan), recipe.name), facts }
+  const facts = { wide: round(Math.max(size[0], size[2]), 3), high: round(Math.max(size[1], SMALL), 3), size: size.map(v => round(v)), triangles: count, parts: all.length, rider, life, ...(alive && !life && { why: alive.why }), ...(alive?.wings && life.way === 'walks' && { wings: true }), notes, ...about(all, recipe, k, pictures) }
+  return { glb: writeGlb(alive ? living(groups, alive) : nodesOf(groups, plan), recipe.name), facts }
 }
 /// The mesh to which a piece belongs: one for each kind of surface, and one for each sign. {the key, how it looks}.
 function surface(s, pictures, k) {
-  if (!s.sign) return [`${s.finish} ${s.open}`, { finish: s.finish, open: s.open }]
+  if (!s.sign) return [`${s.finish} ${s.open} ${s.lit ?? ''}`, { finish: s.finish, open: s.open, lit: s.lit ?? null }]
   const q = s.sign, r = v => round(v * k, 3); q.key ??= `sign ${++signs}`; return [q.key, { finish: 'sign', open: false, t: [], sign: { name: q.name, wide: r(q.size[0]), high: r(q.size[1]), color: q.color, border: q.border, align: q.align, lines: q.lines, art: q.art, picture: q.picture, lit: q.lit }, image: q.picture && Object.hasOwn(pictures, q.name) ? pictures[q.name] : null }]
 }
 let signs = 0
@@ -119,6 +124,21 @@ function nodesOf(groups, plan) {
   if (groups.has('steer') || groups.has('front_wheel')) { const [y, z, lie] = plan.head, s = Math.sin(lie / 2), c = Math.cos(lie / 2), head = add(0, { name: 'head', translation: [0, y, z], rotation: [s, 0, 0, c] }), bar = add(head, { name: 'steer', extras: { turns: 'steer' } }), away = add(bar, { name: 'fork', rotation: [-s, 0, 0, c], translation: [0, -(y * Math.cos(lie) + z * Math.sin(lie)), y * Math.sin(lie) - z * Math.cos(lie)], ...(groups.has('steer') && { meshes: meshes('steer') }) }); if (groups.has('front_wheel')) turning(away, 'front_wheel', 'roll') }
   return nodes
 }
+/// The nodes of something that drives, lives or is held: what stays still, and what moves as life.mjs says. What it can do stands on the first one.
+function living(groups, { life, tree }) {
+  const nodes = [{ name: 'thing', children: [], ...(life && { extras: { life } }) }], meshes = (name, off) => [...groups.get(name)?.looks.values() ?? []].filter(m => m.i.length).map(m => ({ ...m, p: m.p.map((v, j) => v - off[j % 3]) })), add = (to, n) => { nodes.push(n); (nodes[to].children ??= []).push(nodes.length - 1); return nodes.length - 1 }
+  add(0, { name: 'body', meshes: meshes('body', [0, 0, 0]) })
+  const hang = (to, t, from) => {
+    const spot = t.at.map((v, j) => v - from[j]), at = spot.some(v => Math.abs(v) > 1e-9) ? { translation: spot } : {}
+    // What the hands hold lies back. It turns in a node that lies as it does, and its corners are turned back by as much.
+    if (t.lies !== undefined) { const s = Math.sin(t.lies / 2), c = Math.cos(t.lies / 2), turns = add(add(to, { name: 'helm', ...at, rotation: [s, 0, 0, c] }), { name: 'turns', extras: t.extras }); return void add(turns, { name: 'steering_wheel', rotation: [-s, 0, 0, c], meshes: meshes(t.of, t.at) }) }
+    const n = add(to, { name: t.name, ...at, extras: t.extras, ...(t.of && { meshes: meshes(t.of, t.at) }) }); for (const q of t.kids ?? []) hang(n, q, t.at)
+  }
+  for (const t of tree) hang(0, t, [0, 0, 0]); return nodes
+}
+const FLAT = /\b(windows?|panes?|glazing|doors?|sky ?light)\b/
+/// What shines in the dark: lamps, the walls inside of a room, and the glass of a house. Glass on a counter or a jar is no window.
+function shines(s, { q, box: b }, what) { if (s.lit) return s.lit; if (s.finish === 'glow') return 'lamp'; if (s.finish !== 'glass' || !['house', 'shop', 'stall'].includes(what)) return null; const [w, h, d] = b.max.map((v, j) => v - b.min[j]); return FLAT.test(q.name.toLowerCase()) || (['box', 'extrude'].includes(q.shape) && Math.min(w, d) < 0.07 && h > 0.45 && Math.max(w, d) > 0.35 && b.max[1] > 1.5) ? 'pane' : null }
 /// So deep one sits in a seat. And how high the seat is where the hips are, for a saddle goes up behind them.
 const SINK = 0.045, topOf = (parts, z) => { let here = -1, all = -1; for (const a of parts) for (const { m } of a.made) for (let k = 0; k < m.p.length; k += 3) { all = Math.max(all, m.p[k + 1]); if (Math.abs(m.p[k + 2] - z) < 0.06) here = Math.max(here, m.p[k + 1]) } return here > 0 ? here : all }
 /// How somebody sits on it: on the part with the name "seat", hands on "grip", feet on "footrest" or on the pedals.
@@ -135,12 +155,12 @@ function sit(what, all, notes) {
 /// A file made elsewhere: checked, turned with its front to -z, as long as it was said, and standing on the ground. What the game does not need is left out.
 export function adopt(bytes, { name, what, length, front = '+z' }) {
   const { json, bin, draws, triangles } = readGlb(bytes); if (json.nodes.some(n => n.skin !== undefined)) throw no('This file has a skeleton (a skin). Apply the pose, and export it as a plain mesh without armature.', 422)
-  const turn = { '-z': 0, '+z': 180, '+x': 90, '-x': -90 }[front], b = boxOf(draws), by = around('y', turn), ends = [0, 1].flatMap(i => [0, 1].map(j => spot(by, [b.min, b.max][i][0], 0, [b.min, b.max][j][2]))), x = ends.map(e => e[0]), z = ends.map(e => e[2]), size = [Math.max(...x) - Math.min(...x), b.size[1], Math.max(...z) - Math.min(...z)], long = Math.max(size[0], size[2]), k = length ? length / long : 1, notes = [], ridden = RIDDEN.includes(what)
+  const turn = { '-z': 0, '+z': 180, '+x': 90, '-x': -90 }[front], b = boxOf(draws), by = around('y', turn), ends = [0, 1].flatMap(i => [0, 1].map(j => spot(by, [b.min, b.max][i][0], 0, [b.min, b.max][j][2]))), x = ends.map(e => e[0]), z = ends.map(e => e[2]), size = [Math.max(...x) - Math.min(...x), b.size[1], Math.max(...z) - Math.min(...z)], long = Math.max(size[0], size[2]), k = length ? length / long : 1, ridden = RIDDEN.includes(what), /* Nothing says where the wheels, seats and legs of a file are. */ still = DRIVEN.includes(what) ? 'be driven' : LIVING.includes(what) ? 'live' : what === 'gun' ? 'be held' : null, notes = what === 'bus' ? ['Nothing in a finished file says where its wheels and seats are. So it is driven like any bus of its size: its wheels do not turn, and the driver may sit in a wrong place. Built with make_asset it is driven with its own seats and wheels.'] : still ? [`A finished file only stands there: nothing in it says where its ${still === 'live' ? 'legs and its head' : still === 'be held' ? 'grip' : 'wheels and seats'} are. To let it ${still}, build it with make_asset.`] : []
   if (!(long > 0) || !Number.isFinite(long)) throw no('There is nothing to see in this file.', 422); if (Math.max(...size) * k > LARGE || long * k < SMALL) throw no(`The thing in this file is ${round(long * k, 3)} metres long and ${round(size[1] * k, 3)} high. It must be from ${SMALL} to ${LARGE}. Say "length" in metres when you ask for the address.`, 422)
-  const keep = (o, ...ks) => Object.fromEntries(ks.filter(q => o[q] !== undefined).map(q => [q, o[q]])), nodes = json.nodes.map(n => ({ ...keep(n, 'children', 'translation', 'rotation', 'scale', 'matrix', 'mesh'), ...(typeof n.name === 'string' && { name: n.name.slice(0, 60) }), ...(['roll', 'steer', 'pedals'].includes(n.extras?.turns) && { extras: { turns: n.extras.turns } }) })), a = turn / 2 * Math.PI / 180
+  const keep = (o, ...ks) => Object.fromEntries(ks.filter(q => o[q] !== undefined).map(q => [q, o[q]])), nodes = json.nodes.map(n => ({ ...keep(n, 'children', 'translation', 'rotation', 'scale', 'matrix', 'mesh'), ...(typeof n.name === 'string' && { name: n.name.slice(0, 60) }), ...(['roll', 'steer', 'pedals', 'helm'].includes(n.extras?.turns) && { extras: { turns: n.extras.turns } }) })), a = turn / 2 * Math.PI / 180
   nodes.push({ name: 'thing', children: json.scenes[json.scene ?? 0].nodes, rotation: [0, Math.sin(a), 0, Math.cos(a)], scale: [k, k, k], translation: [-(Math.max(...x) + Math.min(...x)) / 2 * k, -b.min[1] * k, -(Math.max(...z) + Math.min(...z)) / 2 * k] })
   const file = { asset: { version: '2.0', generator: 'Real Earth' }, scene: 0, scenes: [{ name, nodes: [nodes.length - 1] }], nodes, meshes: json.meshes.map(m => ({ primitives: m.primitives.map(q => keep(q, 'attributes', 'indices', 'material', 'mode')) })), ...(json.materials && { materials: json.materials.map(({ extras: _, ...m }) => m) }), ...keep(json, 'textures', 'samplers', 'images', 'accessors', 'bufferViews', 'buffers', 'extensionsUsed', 'extensionsRequired') }
-  size.forEach((v, i) => { size[i] = v * k }); return { glb: pack(file, bin), facts: { wide: round(Math.max(size[0], size[2]), 3), high: round(Math.max(size[1], SMALL), 3), size: size.map(v => round(v)), triangles, parts: draws.length, rider: ridden ? { seat: seatOf(draws, times(nodesMatrix(nodes.at(-1)), IDENTITY), PLAN[what]), hands: null, feet: null } : null, notes } }
+  size.forEach((v, i) => { size[i] = v * k }); return { glb: pack(file, bin), facts: { wide: round(Math.max(size[0], size[2]), 3), high: round(Math.max(size[1], SMALL), 3), size: size.map(v => round(v)), triangles, parts: draws.length, life: null, rider: what === 'bus' ? { seat: 1.555, hands: null, feet: null } : ridden ? { seat: seatOf(draws, times(nodesMatrix(nodes.at(-1)), IDENTITY), PLAN[what]), hands: null, feet: null } : null, notes } }
 }
 const nodesMatrix = n => { const a = Math.atan2(n.rotation[1], n.rotation[3]) * 2, c = Math.cos(a) * n.scale[0], s = Math.sin(a) * n.scale[0]; return [c, 0, -s, 0, 0, n.scale[1], 0, 0, s, 0, c, 0, ...n.translation, 1] }
 /// How high one sits on a file without names: the highest face under the hips.
