@@ -48,7 +48,8 @@ test('what an AI makes is shot, lives, comes along and is driven, for two people
 
   // A gun is taken into the hand, and the animal that it hits falls on both pages.
   await a.put('gun', 1.6); const cow = await a.put('animal', 13, -1, 90); await expect.poll(async () => (await a.ui()).take, { timeout: 30_000 }).toBe(true); await a.press('KeyE'); await expect.poll(async () => (await a.ui()).gun).toBe(true); for (const p of [a, b]) await expect.poll(async () => (await p.living()).length, { timeout: 30_000 }).toBe(1)
-  await expect.poll(() => fallen(b.page)).toMatch(/^1, 0 moved here/); const [far] = await a.living(), [same] = await b.living(); expect(metres(far, same)).toBeLessThan(3)
+  // One page moves it and the other one follows. Which one that is, is open: the one that had it first.
+  await expect.poll(async () => (await Promise.all([a, b].map((p) => fallen(p.page)))).map((s) => s.split(' moved')[0]).sort().join(' | '), { timeout: 15_000 }).toBe('1, 0 | 1, 1'); const [far] = await a.living(), [same] = await b.living(); expect(metres(far, same)).toBeLessThan(3)
   // It walks, so one may miss it. What lies stays where it is.
   let lies = false; for (let i = 0; i < 6 && !lies; i++) { const [c] = await a.living(); await aim(a.page, c.dx, c.dz, c.dy + 1); await a.press('KeyF'); await a.page.waitForTimeout(1500); const [was] = await a.living(); await a.page.waitForTimeout(1500); const [is] = await a.living(); lies = Math.hypot(was.dx - is.dx, was.dz - is.dz) < 0.01 && Math.abs(is.dy - was.dy) < 0.01 }
   await a.page.screenshot({ path: 'shots/living-gun.png' }); await b.page.screenshot({ path: 'shots/living-gun-other.png' }); expect(lies).toBe(true); const [down] = await a.living(), [there] = await b.living(); expect(metres(down, there)).toBeLessThan(1.6)
