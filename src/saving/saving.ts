@@ -1,6 +1,7 @@
 /** Places, the last place and three farms, kept in this browser only. Nothing here ever throws into the page: what went wrong is in `trouble()`, as a sentence for the visitor. */
-import { checkFarm, checkLast, checkPlace, coarse, isSlot, readFarm, readLast, readPlace, samePlace, VERSION, type Farm, type KeptPlace, type LastPlace } from './checks'
+import { checkFarm, checkLast, checkPlace, coarse, isSlot, readFarm, readHunt, readLast, readPlace, samePlace, VERSION, type Farm, type KeptPlace, type LastPlace } from './checks'
 import { browserShelf, memoryShelf, type Shelf } from './shelf'
+import { add, NONE, type Deed, type Trophies } from './trophies'
 export type { Farm, KeptPlace, LastPlace }
 
 export type FarmSlot = { slot: 1 | 2 | 3; empty: true; /** Something is there, but it cannot be read. */ trouble?: string } | (Farm & { empty: false })
@@ -13,6 +14,8 @@ export interface Saves {
   last: () => Promise<LastPlace | null>
   /** Only to about 1 km, unless the visitor saved this place: the exact place is not kept after a visit. */
   setLast: (p: { name: string; lat: number; lon: number }) => Promise<boolean>
+  /** What was hunted so far, with what happened now. Two open pages both count. null: it could not be read or written. */
+  hunt: (deeds?: readonly Deed[]) => Promise<Trophies | null>
   /** Always three, in order. */
   farms: () => Promise<FarmSlot[]>
   /** A farm of a newer version of the page is not written over, unless `over` is true. */
@@ -54,6 +57,7 @@ export function openSaves({ shelf, clock = Date.now }: { shelf?: Shelf; clock?: 
       const kept = (await readPlaces(s)).good.some((o) => samePlace(o, p)), last = checkLast({ ...p, at: clock() }); if (!last) return false
       await s.put('more', 'last', { v: VERSION, ...last, ...(kept ? {} : { lat: coarse(last.lat), lon: coarse(last.lon) }) }); return true
     }),
+    hunt: (deeds = []) => safely(null as Trophies | null, SAY.write, async (s) => { const raw = await s.get('more', 'hunt'), r = raw === undefined ? null : readHunt(raw); if (r && !r.ok && r.why === 'newer') return null; const now = deeds.reduce(add, r?.ok ? r.value : NONE); if (deeds.length) await s.put('more', 'hunt', { v: VERSION, ...now }); return now }),
     farms: () => safely(([1, 2, 3] as const).map((slot): FarmSlot => ({ slot, empty: true, trouble: SAY.read })), SAY.read, (s) => Promise.all(([1, 2, 3] as const).map(async (slot): Promise<FarmSlot> => {
       const raw = await s.get('farms', String(slot)); if (raw === undefined) return { slot, empty: true }
       const r = readFarm(raw); return r.ok && r.value.slot === slot ? { ...r.value, empty: false } : { slot, empty: true, trouble: !r.ok && r.why === 'newer' ? SAY.newerFarm : SAY.brokenFarm }

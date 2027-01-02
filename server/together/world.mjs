@@ -73,8 +73,8 @@ export function openWorld({ now = Date.now, people = 2000, each = 24 } = {}) {
     const rest = `,"list":${JSON.stringify(list)}}`; pass(p, id => `{"beasts":${id}${rest}`)
   }
   function hit(p, m) {
-    const h = readHit(m); if (!h || [h.from, h.to].some(q => q && !around(p, q[0], q[1]))) return; /* nobody can hurt a pet */ if (h.key && keepers.get(h.key)?.pet) h.key = null; if (!h.key && !h.from) return
-    const rest = `"hit":${JSON.stringify(h.key)},"from":${JSON.stringify(h.from)},"to":${JSON.stringify(h.to)}}`; pass(p, id => `{"by":${id},${rest}`)
+    const h = readHit(m); if (!h || [h.from, h.to].some(q => q && !around(p, q[0], q[1]))) return; /* nobody can hurt a pet */ if (h.key && keepers.get(h.key)?.pet) h.key = null; if (h.hurt && keepers.get(h.hurt[0])?.pet) h.hurt = undefined; if (!h.key && !h.from) return
+    const rest = `"hit":${JSON.stringify(h.key)},"from":${JSON.stringify(h.from)},"to":${JSON.stringify(h.to)}${h.hurt ? `,"hurt":${JSON.stringify(h.hurt)}` : ''}}`; pass(p, id => `{"by":${id},${rest}`)
   }
 
   function put(p, x, y) {

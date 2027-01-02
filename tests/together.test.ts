@@ -42,6 +42,8 @@ test('who holds a weapon up says how far it looks up, and nobody else does', () 
 test('what somebody drives and where a shot went is read with care', () => {
   expect(readHas({ ...BUS, more: 1 })).toEqual(BUS); expect(readHas(GUN)).toBeNull(); expect(readHas(GUN, true)).toEqual(GUN); expect(readHas(BUS, true)).toBeNull(); expect(readHas({ kind: 'bicycle', seats: 1 })).toEqual({ thing: null, rev: 1, spot: null, kind: 'bicycle', seats: 1 })
   for (const bad of [null, undefined, 7, [], { ...BUS, thing: '../x' }, { ...BUS, seats: 9 }, { ...BUS, rev: NaN }, { ...BUS, kind: 'constructor' }]) expect(readHas(bad)).toBeNull()
+  // One that was hit and lives: only with a shot, and never together with one that falls.
+  const shot = { from: [1, 2, 3], to: [1, 2, 4] }; expect(readHit({ hit: null, ...shot, hurt: ['w15/3/4#1', 0.5] })).toEqual({ key: null, ...shot, hurt: ['w15/3/4#1', 0.5] }); for (const hurt of [['x', 1], ['w15/3/4#1', 0], ['w15/3/4#1', 99], ['w15/3/4#1', NaN], ['w15/3/4#1'], 7]) expect(readHit({ hit: null, ...shot, hurt })).toEqual({ key: null, ...shot }); expect(readHit({ hit: 'w15/3/4#1', ...shot, hurt: ['w15/3/4#2', 1] })).toEqual({ key: 'w15/3/4#1', ...shot }); expect(readHit({ hit: null, hurt: ['w15/3/4#1', 1] })).toBeNull()
   expect(readHit({ hit: 'w15/3/4#1', from: [1, 2, 3], to: [1, 2, 4] })).toEqual({ key: 'w15/3/4#1', from: [1, 2, 3], to: [1, 2, 4] }); expect(readHit({ hit: ID(1) })).toEqual({ key: ID(1), from: null, to: null }); for (const bad of [{}, { hit: 'x' }, { hit: null, from: [1, 2, 3] }, { from: [1, 2], to: [1, 2, 3] }, { from: [1, NaN, 3], to: [1, 2, 3] }]) expect(readHit(bad)).toBeNull()
 })
 test('no bytes make a number that cannot be drawn', () => {

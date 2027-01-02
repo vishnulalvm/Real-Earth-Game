@@ -39,8 +39,8 @@ export interface Spec {
   eggs?: [number, number, number, number, number, number, number][]; sheets?: Tube[]
   /** The trunk of an elephant, from the face down. */
   hose?: [y: number, z: number, r: number][]
-  /** Length of wool or shaggy hair. */
-  wool?: number
+  /** Length of wool or shaggy hair, and where it ends when only the front has it: a mane. */
+  wool?: number; woolTo?: number; /** How fine the net of a woolly body is, against a smooth one. */ weave?: number
   paint: (p: Spot) => Paint
   /** Points along a line in which stripes run across. */
   fine?: number
@@ -131,7 +131,7 @@ export function bodyOf(s: Spec, size = 1): Body {
     const a = Math.abs(x); let d = y > 0.2 ? trunk(x, y, z) : 1
     for (const e of s.eggs ?? []) d = melt(d, egg(a - e[0], y - e[1], z - e[2], e[3], e[4], e[5]), e[6]); for (const t of s.sheets ?? []) d = melt(d, tube(t, x, y, z), 0.03)
     d = melt(d, tube(neckT, x, y, z, 2.1), 0.07)
-    if (wool) { const w = soft(0.02, 0.12, y - s.front.j[2][0] - 0.06) * soft(-0.1, -0.02, z - hd[1] - 0.12); d -= wool * w * (0.86 + 0.28 * noise(x * 26, y * 26, z * 26)) }
+    if (wool) { const w = soft(0.02, 0.12, y - s.front.j[2][0] - 0.06) * (s.woolTo === undefined ? soft(-0.1, -0.02, z - hd[1] - 0.12) : soft(s.woolTo, s.woolTo - 0.12, z)); d -= wool * w * (0.86 + 0.28 * noise(x * 26, y * 26, z * 26)) }
     return d
   }
   const body: Field = (x, y, z) => { let d = solid(x, y, z); if (y < 1) d = melt(d, Math.min(oneLeg(0, x, y, z), oneLeg(1, x, y, z)), y > 0.3 ? 0.05 : 0.01); return d }
@@ -184,7 +184,7 @@ export function bodyOf(s: Spec, size = 1): Body {
   const c = 0.042 * size, cutF = s.front.j[1][0] - 0.1, cutH = s.hind.j[1][0] - 0.12, ends = s.trunk, zMin = Math.min(hd[1] - 0.02, ends[0][0]) - 0.1, zMax = ends[ends.length - 1][0] + 0.08, wide = Math.max(...s.trunk.map((t) => t[2]), ...s.front.flesh.map((t) => t[2] + t[3]), ...s.hind.flesh.map((t) => t[2] + t[3])) + 0.05 + wool, low0 = Math.min(cutF, cutH), high = Math.max(...s.trunk.map((t) => t[1] + t[3]), ...s.neck.map((t) => t[0] + t[4]), ...(s.eggs ?? []).map((e) => e[1] + e[4])) + 0.05
   // The neck ends inside of the head, and legs begin inside of the flesh: both lie on the same surface there.
   const trunkF: Field = (x, y, z) => Math.max(body(x, y, z), (z < (s.front.j[0][1] + s.hind.j[0][1]) / 2 ? cutF : cutH) - 0.035 - y, z < hd[1] + 0.2 ? Math.min(-skull(x, y, z) - L * 0.05, (uv(y, z)[0] - 0.05) * L) : -1)
-  const woolly = wool ? 0.72 : 1
+  const woolly = wool ? s.weave ?? 0.72 : 1
   twin(trunkF, { from: [-wide, low0 - 0.06, zMin], to: [wide, high, zMax], cell: [c * woolly, c * woolly, c * 1.25 * woolly] }, body, weigh, 'body', (_x, y, z) => [0, 0, lineAt(y, z)], true)
   for (const k of [0, 1]) {
     const l = k ? s.hind : s.front, zs = l.j.map((p) => p[1]), top = (k ? cutH : cutF) + 0.0, r = Math.max(l.r[0], s.footSize * 1.4) * 1.5, legF: Field = (x, y, z) => Math.max(oneLeg(k, x, y, z), y - top), t = Math.max(Math.min(l.r[2] * 0.95, 0.03), 0.02) * size

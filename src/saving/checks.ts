@@ -1,9 +1,10 @@
 /** What a save looks like, and how an old one is made new. Without a browser, so that it can be tested in a moment. */
+import { checkHunt } from './trophies'
 export const VERSION = 1
 export interface KeptPlace { id: string; name: string; lat: number; lon: number; at: number; picture?: Blob }
 export interface LastPlace { name: string; lat: number; lon: number; at: number }
 export interface Farm { slot: 1 | 2 | 3; day: number; money: number; at: number; picture?: Blob; data: unknown }
-export type Kind = 'place' | 'last' | 'farm'
+export type Kind = 'place' | 'last' | 'farm' | 'hunt'
 export type Record_ = Record<string, unknown>
 /** How each kind gets from version N to N + 1. When the look of a save changes: raise VERSION, and write the step here. Never change an old step. */
 export type Steps = Record<number, Partial<Record<Kind, (old: Record_) => Record_>>>
@@ -35,6 +36,7 @@ export const checkFarm = (r: Record_): Farm | null => isSlot(r.slot) && number(r
 export const readPlace = (raw: unknown, steps?: Steps, version?: number) => read('place', raw, checkPlace, steps, version)
 export const readLast = (raw: unknown, steps?: Steps, version?: number) => read('last', raw, checkLast, steps, version)
 export const readFarm = (raw: unknown, steps?: Steps, version?: number) => read('farm', raw, checkFarm, steps, version)
+export const readHunt = (raw: unknown, steps?: Steps, version?: number) => read('hunt', raw, checkHunt, steps, version)
 
 /** About one kilometre: enough to go on in the same village, too coarse to find a house. */
 export const coarse = (degrees: number): number => Math.round(degrees * 100) / 100

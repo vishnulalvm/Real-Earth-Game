@@ -11,6 +11,7 @@ import { AskName } from './name'
 import { Stick, Talk, Thumbs, TurnPage } from './phone'
 import { PLACES } from './places'
 import { act, live, say, ui, useUI, type Credit, type Panel, type ViewShown } from './store'
+import { Film, Hunting, Profile } from './hunting'
 import { AskWho, Assets, Shop, Shops, stepBack, useShops } from './things'
 
 function Round({ label, onClick, children, className = '', at = 0 }: { label: string; onClick: () => void; children: ReactNode; className?: string; at?: number }) {
@@ -96,11 +97,11 @@ function Controls() {
 }
 
 /** Where a shot goes: a small dot in the middle of the picture. From high above one shoots straight ahead, so there is none. */
-function Sight() { return useUI((s) => s.gun && s.mode === 'ground' && s.kmh === null && s.guest === null && s.view !== 'above' && !s.scope && !s.bigMap && !s.upright) ? <i className="sight" aria-hidden="true" /> : null }
+function Sight() { return useUI((s) => s.gun && s.mode === 'ground' && s.kmh === null && s.guest === null && s.view !== 'above' && !s.scope && !s.bigMap && !s.upright && !s.film) ? <i className="sight" aria-hidden="true" /> : null }
 
 /** Through the scope: a round picture with a cross in it, and how many times larger it is. Everything else is dark, and the buttons lie over that. */
 function Scope() {
-  const on = useUI((s) => s.gun && s.scope > 0 && s.mode === 'ground' && s.kmh === null && s.guest === null && !s.bigMap && !s.upright), power = useUI((s) => s.scope)
+  const on = useUI((s) => s.gun && s.scope > 0 && !s.film && s.mode === 'ground' && s.kmh === null && s.guest === null && !s.bigMap && !s.upright), power = useUI((s) => s.scope)
   if (!on) return null
   return (
     <div className="scope">
@@ -210,7 +211,7 @@ function Friends() {
 /** Why turning the phone does nothing. */
 const GYRO: Partial<Record<Gyro, string>> = { closed: 'This works only when the address of the page begins with https. The browser keeps the motion sensor closed otherwise.', none: 'This phone does not tell how it is held.', refused: 'The motion sensor is not allowed. Close the page and open it again, then you are asked once more.' }
 function Settings() {
-  const quality = useUI((s) => s.quality), calm = useUI((s) => s.calm), sees = useUI((s) => s.sees), day = useUI((s) => s.day), sharp = useUI((s) => s.sharp), mapbox = useUI((s) => !!s.mapbox), sound = useUI((s) => s.sound), others = useUI((s) => s.others), tilts = useUI((s) => s.tilts), gyro = useUI((s) => s.gyro), [sure, setSure] = useState(false)
+  const quality = useUI((s) => s.quality), calm = useUI((s) => s.calm), sees = useUI((s) => s.sees), day = useUI((s) => s.day), sharp = useUI((s) => s.sharp), mapbox = useUI((s) => !!s.mapbox), sound = useUI((s) => s.sound), others = useUI((s) => s.others), attacks = useUI((s) => s.attacks), tilts = useUI((s) => s.tilts), gyro = useUI((s) => s.gyro), [sure, setSure] = useState(false)
   return (
     <>
       <fieldset><legend>Picture</legend><div className="choice">{(['auto', 'low', 'medium', 'high'] as const).map((q) => <label key={q}><input type="radio" name="quality" checked={quality === q} onChange={() => ui.set({ quality: q })} /><span>{{ auto: 'Automatic', low: 'Low', medium: 'Medium', high: 'High' }[q]}</span></label>)}</div></fieldset>
@@ -221,6 +222,7 @@ function Settings() {
       {mapbox && <><label className="switch">Sharp ground<input type="checkbox" role="switch" aria-describedby="sharp-note" checked={sharp} onChange={(e) => ui.set({ sharp: e.target.checked })} /></label><p className="note" id="sharp-note">Live satellite pictures from Mapbox. Mapbox then sees which area you look at.</p></>}
       <label className="switch">Always by day<input type="checkbox" role="switch" checked={day} onChange={(e) => ui.set({ day: e.target.checked, dayHere: false })} /></label>
       <label className="switch">Things of others<input type="checkbox" role="switch" checked={others} onChange={(e) => ui.set({ others: e.target.checked })} /></label>
+      <label className="switch">Wild animals attack<input type="checkbox" role="switch" checked={attacks} onChange={(e) => ui.set({ attacks: e.target.checked })} /></label>
       <label className="switch">Less movement<input type="checkbox" role="switch" checked={calm} onChange={(e) => ui.set({ calm: e.target.checked })} /></label>
       <button type="button" className="forget" onBlur={() => setSure(false)} onClick={() => { if (!sure) return setSure(true); setSure(false); act.forgetAll() }}>{sure ? 'Tap again to forget it all' : 'Forget my places and settings'}</button>
     </>
@@ -232,10 +234,10 @@ function WeatherPanel() {
   // Open-Meteo wants its link beside its numbers.
   return <><dl>{w.zone !== undefined && <><dt>Time here</dt><dd>{clockAt(w.zone)}</dd></>}<dt>Temperature</dt><dd>{Math.round(w.temperature)} °C</dd><dt>Wind</dt><dd>{Math.round(w.wind)} km/h{w.gusts !== undefined && w.gusts >= w.wind + 8 && `, gusts ${Math.round(w.gusts)}`}</dd><dt>Rain</dt><dd>{w.rain < 0.05 ? 'none' : `${w.rain.toFixed(1)} mm an hour`}</dd><dt>Humidity</dt><dd>{Math.round(w.humidity)} %</dd>{w.sight !== undefined && <><dt>You can see</dt><dd>{w.sight < 1000 ? `${Math.round(w.sight / 10) * 10} m` : `${Math.round(w.sight / 1000)} km`} far</dd></>}<dt>Read</dt><dd>{w.age < 90 ? 'just now' : `${Math.round(w.age / 60)} minutes ago`}</dd></dl><p className="note links"><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a></p></>
 }
-const TITLES = { menu: '', places: 'Places', settings: 'Settings', credits: 'Credits', weather: 'Weather here', assets: 'My assets', friends: 'People near you', avatar: 'My avatar', shops: 'Shops near here' }
+const TITLES = { menu: '', places: 'Places', settings: 'Settings', credits: 'Credits', weather: 'Weather here', assets: 'My assets', friends: 'People near you', avatar: 'My avatar', shops: 'Shops near here', profile: 'My profile' }
 
 function Corner() {
-  const panel = useUI((s) => s.panel), mode = useUI((s) => s.mode), weather = useUI((s) => s.weather), credits = useUI((s) => s.credits), sharp = useUI((s) => (s.sharp ? s.mapbox?.credit ?? null : null)), kmh = useUI((s) => s.kmh === null ? null : 1), bike = useUI((s) => s.bike), friends = useUI((s) => (s.room ? s.room.friends.length : null)), shops = useShops(mode === 'ground' && panel === 'menu').length, box = useRef<HTMLElement>(null)
+  const panel = useUI((s) => s.panel), mode = useUI((s) => s.mode), weather = useUI((s) => s.weather), credits = useUI((s) => s.credits), sharp = useUI((s) => (s.sharp ? s.mapbox?.credit ?? null : null)), kmh = useUI((s) => s.kmh === null ? null : 1), bike = useUI((s) => s.bike), kills = useUI((s) => s.hunt.kills), friends = useUI((s) => (s.room ? s.room.friends.length : null)), shops = useShops(mode === 'ground' && panel === 'menu').length, box = useRef<HTMLElement>(null)
   useEffect(() => { if (panel) box.current?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true }) }, [panel])
   if (mode === 'flying' || mode === 'making') return null
   return (
@@ -254,6 +256,7 @@ function Corner() {
             {shops > 0 && <Row icon={<Shop />} note={String(shops)} onClick={() => open('shops')}>Shops near here</Row>}
             <Row icon={<Icon.Box />} onClick={() => open('assets')}>My assets</Row>
             <Row icon={<Icon.View />} onClick={() => open('avatar')}>My avatar</Row>
+            <Row icon={<Icon.Medal />} note={kills ? String(kills) : undefined} onClick={() => open('profile')}>My profile</Row>
             {mode === 'ground' && <Row icon={<Icon.Star />} onClick={() => { open(null); act.keep() }}>Save this place</Row>}
             {mode === 'ground' && <Row icon={<Icon.Globe />} onClick={() => { open(null); act.earth() }}>Back to the Earth</Row>}
             <Row icon={<Icon.Heart />} onClick={() => window.open('/better', '_blank', 'noopener')}>Make the game better</Row>
@@ -265,6 +268,7 @@ function Corner() {
           {panel === 'assets' && <Assets />}
           {panel === 'shops' && <Shops />}
           {panel === 'avatar' && <Avatars />}
+          {panel === 'profile' && <Profile />}
           {panel === 'friends' && <Friends />}
           {panel === 'settings' && <Settings />}
           {panel === 'weather' && <WeatherPanel />}
@@ -286,21 +290,21 @@ function Rolling({ value }: { value: number }) {
 }
 
 export function App() {
-  const calm = useUI((s) => s.calm), mode = useUI((s) => s.mode), panel = useUI((s) => s.panel !== null), big = useUI((s) => s.bigMap), asking = useUI((s) => s.asking !== null || s.who !== null), upright = useUI((s) => s.upright), [quiet, setQuiet] = useState(false)
+  const calm = useUI((s) => s.calm), mode = useUI((s) => s.mode), panel = useUI((s) => s.panel !== null), big = useUI((s) => s.bigMap), asking = useUI((s) => s.asking !== null || s.who !== null), upright = useUI((s) => s.upright), film = useUI((s) => s.film !== null), faint = useUI((s) => s.faint), [quiet, setQuiet] = useState(false)
   // After four seconds without touching anything, all of it fades to a third.
   useEffect(() => {
     let id = 0; const down = new Set<number>(), wake = () => { setQuiet(false); clearTimeout(id); id = window.setTimeout(() => { if (down.size) wake(); else if (!ui.get().panel && !ui.get().hint?.action) setQuiet(true) }, 4000) }
     // A thumb that rests on the joystick touches it too.
     const finger = (e: PointerEvent) => { if (e.pointerType === 'mouse') return; if (e.type === 'pointerdown') down.add(e.pointerId); else down.delete(e.pointerId) }, fingers = ['pointerdown', 'pointerup', 'pointercancel'] as const; for (const e of fingers) addEventListener(e, finger, { passive: true, capture: true })
     const on = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focusin'] as const; for (const e of on) addEventListener(e, wake, { passive: true }); wake()
-    const key = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; const s = ui.get(); if (s.asking) act.notNamed(); else if (s.who) ui.set({ who: null }); else if (s.mode === 'flying' || s.mode === 'making') act.skip(); else if (s.bigMap) ui.set({ bigMap: false }); else ui.set({ panel: s.panel === 'menu' || s.panel === 'weather' ? null : 'menu' }) }
+    const key = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; const s = ui.get(); /* The slow motion ends with it, see visit/hunting.ts. */ if (s.film || s.faint) return; if (s.asking) act.notNamed(); else if (s.who) ui.set({ who: null }); else if (s.mode === 'flying' || s.mode === 'making') act.skip(); else if (s.bigMap) ui.set({ bigMap: false }); else ui.set({ panel: s.panel === 'menu' || s.panel === 'weather' ? null : 'menu' }) }
     addEventListener('keydown', key); return () => { clearTimeout(id); for (const e of on) removeEventListener(e, wake); for (const e of fingers) removeEventListener(e, finger, { capture: true }); removeEventListener('keydown', key) }
   }, [])
-  const all = `all ${mode}${quiet ? ' quiet' : ''}${calm ? ' calm' : ''}${panel ? ' panels' : ''}${big ? ' wide' : ''}${asking ? ' asking' : ''}`
+  const all = `all ${mode}${quiet ? ' quiet' : ''}${calm ? ' calm' : ''}${panel ? ' panels' : ''}${big ? ' wide' : ''}${asking ? ' asking' : ''}${film || faint ? ' filming' : ''}`
   return (
     <>
-      <div className={all} inert={asking || upright}><Scope />{!(HANDHELD && panel) && <HintLine />}<NameLine /><MakingLine /><Stick /><Reads /><Corner /><Speed /><RoundMap /><Sight /><Join /><Controls /></div>
-      <div className={calm ? 'calm' : undefined}><AskName /><AskWho /><TurnPage /></div>
+      <div className={all} inert={asking || upright || film || faint}><Scope /><Hunting />{!(HANDHELD && panel) && <HintLine />}<NameLine /><MakingLine /><Stick /><Reads /><Corner /><Speed /><RoundMap /><Sight /><Join /><Controls /></div>
+      <div className={calm ? 'calm' : undefined}><Film /><AskName /><AskWho /><TurnPage /></div>
     </>
   )
 }

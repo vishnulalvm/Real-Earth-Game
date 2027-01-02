@@ -230,6 +230,9 @@ LIFE
     What falls is "dead" in the rows until it is back. It lies for 20 seconds and fades. A made one is at its home again after 120 seconds, one of the map after 180. Nothing is deleted: the thing and its spot stay as they are.
     A hunter takes animals within 60 m that are at most 2.4 times as high as itself. Never people, pets, other hunters, or what is flying.
     A gun reaches 120 m, through its scope 400 m, one shot every 0.33 s. Only animals can be hit: never people, pets, houses or vehicles.
+    Where a shot hits counts (src/animals/hunt.ts): head or heart, and it falls. Body 1 point, leg half a point. Animals of the map have 1 to 8 points, PREY; what an AI made has 1 to 8 by its height, lifeFor. After 180 seconds without a new wound it is well again. The page that shot decides when it falls, and says so with "hit".
+    A shot is heard 230 m far by animals of the map, a made one hears it 160 m far: all of them run. Dangerous ones of the map attack who wounded them, some also who comes nearer than 7 m. Only the visitor of that page is bitten, and nobody else hears of it: "Wild animals attack" in the settings, on. What an AI made never attacks people.
+    What one has hunted is kept in this browser only ('more' / 'hunt', src/saving/trophies.ts), and no server hears of it.
     The scope makes everything 2 to 10 times as large, 4 at first. One gun can be in the bag: then nobody sees it, and one cannot shoot. Who lays it down leaves it there for others to take; a gun of somebody else goes back to where its owner put it.
     Keys: left button or F shoots, right button or Z is the scope, the wheel makes it stronger, B puts the gun into the bag or takes it out, E lays it down. On a phone there are buttons for all of these.
   FLYING
@@ -330,6 +333,7 @@ TOGETHER
     {"beasts":[ROW,...]}           the living things that this page moves, at most 12, pets first, at most 4 times a second; what did not change once a second. Only while somebody is near and the page is looked at. More than 5 a second for long are left out
                                    ROW: [key, thing, rev, x, y, high, heading, speed, does, pet], see LIFE and src/assets/life.ts
     {"hit":KEY or null,"from":[x,y,high] or null,"to":[x,y,high] or null}   a shot (with both places), or a bite (the key alone). More than 5 a second for long are left out
+                                   KEY: this one falls. With a shot and "hit":null there can be "hurt":[KEY, points above 0, at most 9]: one that was hit and lives. An older page leaves it out
     CARD is {"name": at most 20 letters or "", "parked": null or [x, y, high, heading] of the jeep that one left, "look": the CODE of the avatar or null, see AVATARS, "drives" and "holds": null or HAS}. What is not of this kind is left out by the server.
     HAS is {"thing","rev","spot","kind","seats","bag"}: what one drives, and what one has in the hand ("kind":"gun"). "thing" and "spot": null when it is private or the server does not keep it. "spot": where it stood in the world, or null when it is one's own. Nothing stands at that spot for the others as long as the card says so, and 3 seconds longer. "seats": free seats beside the driver, 0 to 7. "bag":true, only for a gun: it is in the bag, so the others see nothing in the hand and nothing at its spot.
     TEXT: the server takes out what cannot be seen and what turns a line around, and keeps the last 140 letters (letters as one sees them, so an emoji or a Malayalam syllable is one).
@@ -338,7 +342,7 @@ TOGETHER
     {"room":true/false}            the answer to "room". false: it is full
     {"came":PERSON}  {"is":PERSON}  {"gone":ID}
     {"said":ID,"text":TEXT,"end":true/false}   only to those who have the speaker in their list
-    {"beasts":ID,"list":[ROW,...]}   {"by":ID,"hit":KEY or null,"from","to"}   only to those who have the sender in their list and can keep up
+    {"beasts":ID,"list":[ROW,...]}   {"by":ID,"hit":KEY or null,"from","to","hurt" when there is one}   only to those who have the sender in their list and can keep up
     {"ride":{"with":ID,"seat":N}}  the answer to "ride": one sits there. {"ride":null}: there was no free seat, or the ride is over because the driver got out or left. Who got out by themselves gets no answer
     PERSON is {"id","name","parked","look","drives","holds","colour","friend"}, and "ride":{"with":ID or "you" or null,"seat":N} while they ride along with somebody. null: with somebody who is not in the list of this page. ID is a number from 0 to 255 that only this page uses for them, and only until "gone". "colour", 0 to 7, belongs to the person: everybody sees the same one (src/together/bodies.ts). "friend": in the same room.
   Where one is: 28 bytes, little-endian, from the page at most 10 times a second, and once a second from somebody who stands.
@@ -351,7 +355,7 @@ TOGETHER
        The gesture: 0 none, 1 waves, 2 points, 3 claps, 4 dances, 5 sits (src/person/gestures.ts). A number that a page does not know is 0 for it. The server passes it on and does not look at it.
   To the page: 10 times a second one packet, for each one in the list who moved ID (u8) and the 28 bytes. The server reads only the kind, x and y: the page reads the other numbers with care.
   KEEPERS: each living thing is moved by one page. The first page that sends a key keeps it until it was silent for 3 seconds or has left. Rows of others with this key are left out. The owner of a pet goes before everybody else. One page keeps at most 24 keys.
-    Rows and shots farther than 1500 m from the sender are left out. A pet cannot be hit: the server sets its key to null. Nothing of it is written to a disk or a log.
+    Rows and shots farther than 1500 m from the sender are left out. A pet cannot be hit: the server sets its key to null, and leaves "hurt" out. Nothing of it is written to a disk or a log.
   Coming down where somebody stands already: the page takes the next free spot along the road (src/together/beside.ts). That is why one comes with "at", and why who is on the way down counts as being there. The page waits up to 3 seconds for the answer who is there.
   The server ends a connection with 4002 that made no sense, 4003 no join in time, 4004 too many connections (24 for one address, 2000 in all). After 4002 the page does not try again.
   Jumping through the map to look for people: each new place, farther than 2 km from the last one, uses up one of 40 for an address, and one comes back every 4 seconds. Without one left, only friends are in the list for a while. It slows somebody down who searches. It does not hide anybody.

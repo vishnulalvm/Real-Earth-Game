@@ -1,50 +1,13 @@
 /** The kinds of animals: their measures, in shares of the height at the shoulders, and their colours. To add one, write its measures here and say in where.ts where it lives. */
-import type { LegSpec, Paint, Spec, Spot } from './body'
+import type { Spec } from './body'
+import { CAT, CATTLE, common, DOG, EYE, HORSE, near, shade, SLIM } from './family'
 import { mix, soft } from './net'
+import { WILD, type WildName } from './wild'
 
-export const NAMES = ['zebu', 'buffalo', 'goat', 'dog', 'cat', 'elephant', 'camel', 'cow', 'sheep', 'ibex', 'deer', 'sika', 'springbok', 'zebra', 'horse', 'capybara', 'reindeer', 'llama'] as const
+export const NAMES = ['zebu', 'buffalo', 'goat', 'dog', 'cat', 'elephant', 'camel', 'cow', 'sheep', 'ibex', 'deer', 'sika', 'springbok', 'zebra', 'horse', 'capybara', 'reindeer', 'llama', 'tiger', 'lion', 'lioness', 'leopard', 'bear', 'wolf', 'boar'] as const
 export type Name = (typeof NAMES)[number]
 
-// ---- legs of a family ----
-type Legs = { front: LegSpec; hind: LegSpec }
-const CATTLE: Legs = {
-  front: { j: [[0.66, -0.46], [0.5, -0.36], [0.285, -0.385], [0.095, -0.375]], x: [0.12, 0.095], flesh: [[0.86, -0.34, 0.085, 0.04, 0.08], [0.77, -0.41, 0.105, 0.062, 0.12], [0.64, -0.44, 0.118, 0.066, 0.115], [0.52, -0.375, 0.118, 0.055, 0.085]], r: [0.066, 0.043, 0.029, 0.034] },
-  hind: { j: [[0.8, 0.4], [0.55, 0.3], [0.36, 0.475], [0.1, 0.425]], x: [0.125, 0.105], flesh: [[0.87, 0.36, 0.1, 0.07, 0.1], [0.75, 0.42, 0.122, 0.085, 0.155], [0.62, 0.4, 0.126, 0.08, 0.145], [0.52, 0.375, 0.122, 0.06, 0.1], [0.45, 0.41, 0.118, 0.045, 0.065]], r: [0.075, 0.043, 0.031, 0.036] },
-}
-const SLIM: Legs = {
-  front: { j: [[0.69, -0.42], [0.54, -0.33], [0.3, -0.35], [0.09, -0.345]], x: [0.095, 0.08], flesh: [[0.86, -0.32, 0.065, 0.032, 0.07], [0.79, -0.37, 0.082, 0.045, 0.1], [0.67, -0.4, 0.092, 0.048, 0.095], [0.55, -0.345, 0.093, 0.04, 0.066]], r: [0.048, 0.031, 0.021, 0.026] },
-  hind: { j: [[0.82, 0.36], [0.57, 0.26], [0.38, 0.44], [0.095, 0.39]], x: [0.1, 0.085], flesh: [[0.88, 0.32, 0.08, 0.05, 0.085], [0.76, 0.375, 0.1, 0.064, 0.13], [0.64, 0.35, 0.105, 0.06, 0.122], [0.54, 0.33, 0.102, 0.045, 0.082], [0.47, 0.37, 0.098, 0.033, 0.052]], r: [0.056, 0.031, 0.022, 0.027] },
-}
-const HORSE: Legs = {
-  front: { j: [[0.68, -0.44], [0.56, -0.34], [0.31, -0.355], [0.105, -0.35]], x: [0.105, 0.085], flesh: [[0.86, -0.32, 0.075, 0.04, 0.09], [0.78, -0.38, 0.095, 0.06, 0.12], [0.67, -0.42, 0.105, 0.062, 0.11], [0.56, -0.355, 0.106, 0.052, 0.08]], r: [0.06, 0.036, 0.024, 0.031] },
-  hind: { j: [[0.82, 0.38], [0.6, 0.28], [0.37, 0.45], [0.11, 0.4]], x: [0.11, 0.09], flesh: [[0.9, 0.34, 0.09, 0.07, 0.1], [0.78, 0.4, 0.112, 0.085, 0.15], [0.66, 0.385, 0.118, 0.08, 0.145], [0.55, 0.355, 0.116, 0.058, 0.098], [0.48, 0.39, 0.11, 0.042, 0.063]], r: [0.072, 0.039, 0.027, 0.033] },
-}
-const DOG: Legs = {
-  front: { j: [[0.7, -0.42], [0.53, -0.3], [0.23, -0.335], [0.1, -0.34]], x: [0.105, 0.1], flesh: [[0.85, -0.29, 0.08, 0.035, 0.07], [0.79, -0.345, 0.1, 0.05, 0.108], [0.67, -0.385, 0.108, 0.052, 0.098], [0.54, -0.32, 0.11, 0.044, 0.07]], r: [0.054, 0.036, 0.03, 0.03] },
-  hind: { j: [[0.8, 0.38], [0.54, 0.27], [0.28, 0.5], [0.09, 0.455]], x: [0.1, 0.1], flesh: [[0.84, 0.35, 0.082, 0.055, 0.09], [0.71, 0.375, 0.1, 0.064, 0.13], [0.59, 0.345, 0.106, 0.058, 0.12], [0.48, 0.34, 0.106, 0.044, 0.078], [0.4, 0.4, 0.104, 0.034, 0.05]], r: [0.062, 0.032, 0.027, 0.03] },
-}
-const CAT: Legs = {
-  front: { j: [[0.66, -0.5], [0.5, -0.36], [0.22, -0.4], [0.11, -0.405]], x: [0.12, 0.11], flesh: [[0.83, -0.35, 0.09, 0.045, 0.08], [0.76, -0.41, 0.11, 0.065, 0.12], [0.63, -0.45, 0.12, 0.065, 0.11], [0.5, -0.38, 0.122, 0.055, 0.085]], r: [0.07, 0.05, 0.045, 0.045] },
-  hind: { j: [[0.76, 0.46], [0.5, 0.33], [0.26, 0.6], [0.1, 0.55]], x: [0.115, 0.115], flesh: [[0.82, 0.42, 0.1, 0.07, 0.11], [0.68, 0.46, 0.12, 0.08, 0.17], [0.54, 0.43, 0.125, 0.075, 0.155], [0.43, 0.43, 0.125, 0.058, 0.1], [0.35, 0.5, 0.122, 0.046, 0.07]], r: [0.085, 0.048, 0.042, 0.044] },
-}
-
-// ---- colours ----
-const EYE: Paint = ['#0b0807', 0], shade = (p: Spot) => 1 + 0.12 * soft(0.2, -0.8, p.ny) - 0.05 * soft(0.5, 1, p.ny)
-const near = (v: number, at: number, wide: number) => soft(wide, wide * 0.45, Math.abs(v - at))
-interface Common { /** Where the mouth begins along the head, 0: it is not to be seen. */ mouth?: number; nose?: string; noseAt?: number; hoof?: string; horn?: string; inner?: string; tuft?: string; tuftAt?: number }
-/** What most of them share: dark eyes and hooves, a bare nose, horn, and ears that are pink inside. */
-const common = (p: Spot, o: Common): Paint | null => {
-  if (p.part === 'eye') return EYE
-  if (p.part === 'horn') return [o.horn ?? '#5b5046', 0.3]
-  if (p.part === 'body' && p.leg > 0.5 && p.y < 0.052 && o.hoof) return [o.hoof, 0.5]
-  if (p.part === 'head' && o.nose && p.u > (o.noseAt ?? 0.9) - 0.12 * p.v) return [o.nose, 0.5]
-  if (p.part === 'head' && o.mouth !== 0 && p.u > (o.mouth ?? 0.7) && Math.abs(p.v + 0.085 - (p.u - 0.62) * 0.04) < 0.016 && Math.abs(p.nx) > 0.3) return [0.42, 0.7]
-  if (p.part === 'ear' && p.v > 0.5 && o.inner) return [o.inner, 0.6]
-  if (p.part === 'tail' && o.tuft && p.u > (o.tuftAt ?? 0.72)) return [o.tuft, 0.9]
-  return null
-}
-
-const ALL: Record<Exclude<Name, 'sika'>, Spec> = {
+const ALL: Record<Exclude<Name, 'sika' | WildName>, Spec> = {
   // The thin cow of south India, with a hump, a fold of skin under the neck and long ears.
   zebu: {
     h: 1.2, ...CATTLE, foot: 'hoof', footSize: 0.05,
@@ -255,4 +218,4 @@ const ALL: Record<Exclude<Name, 'sika'>, Spec> = {
   },
 }
 /** The deer of Nara is a little smaller than the deer of Europe, and has white spots in summer. */
-export const SPECS: Record<Name, Spec> = { ...ALL, sika: { ...ALL.deer, h: 0.84 } }
+export const SPECS: Record<Name, Spec> = { ...ALL, ...WILD, sika: { ...ALL.deer, h: 0.84 } }

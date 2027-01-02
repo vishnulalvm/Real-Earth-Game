@@ -9,7 +9,7 @@ import { asking, newKey } from '../server/test/asking.mjs'
 interface State { mode: string; kmh: number | null; fly: boolean; high: number | null; beside: boolean; take: boolean; gun: boolean; bag: string | null; scope: number; guest: string | null; offer: { name: string } | null; room: { friends: { id: number }[] } | null }
 type Place = { lat: number; lon: number }
 interface Point { x: number; y: number; z: number }
-type Win = typeof window & { page: { fly: (p: Place) => void; ui: { get: () => State }; visit: () => { here: () => Place; heading: () => number; beside: (id: number) => boolean; numbers: () => Record<string, string>; camera: { position: Point & { clone: () => Point }; getWorldDirection: (to: unknown) => Point }; scene: { getObjectByName: (n: string) => { children: { type: string; visible: boolean; position: Point }[] } | undefined } } } }
+type Win = typeof window & { page: { fly: (p: Place) => void; ui: { get: () => State }; visit: () => { here: () => Place; heading: () => number; beside: (id: number) => boolean; numbers: () => Record<string, string>; camera: { position: Point & { clone: () => Point }; getWorldDirection: (to: unknown) => Point }; scene: { getObjectByName: (n: string) => { children: { type: string; visible: boolean; position: Point; rotation: { y: number } }[] } | undefined } } } }
 interface Said { said: string; bad: boolean; id: string }
 const AT = { lat: 10.77, lon: 76.74 }, metres = (a: Place, b: Place) => Math.hypot((a.lat - b.lat) * 111_320, (a.lon - b.lon) * 111_320 * Math.cos((a.lat * Math.PI) / 180))
 
@@ -33,7 +33,7 @@ async function player(browser: Browser, base: string, name: string) {
   }
 }
 /** The animals that live on this page, in metres from the visitor, and where they are on the map. */
-const living = (page: Page) => page.evaluate(() => { const v = (window as Win).page.visit(), h = v.here(), [x, y, z] = v.numbers()['person at'].split(', ').map(Number); return (v.scene.getObjectByName('living things')?.children ?? []).filter((o) => o.visible).map((o) => ({ dx: o.position.x - x, dy: o.position.y - y, dz: o.position.z - z, lat: h.lat - (o.position.z - z) / 111_320, lon: h.lon + (o.position.x - x) / (111_320 * Math.cos((h.lat * Math.PI) / 180)) })) })
+const living = (page: Page) => page.evaluate(() => { const v = (window as Win).page.visit(), h = v.here(), [x, y, z] = v.numbers()['person at'].split(', ').map(Number); return (v.scene.getObjectByName('living things')?.children ?? []).filter((o) => o.visible).map((o) => ({ dx: o.position.x - x, dy: o.position.y - y, dz: o.position.z - z, /* where it looks */ fx: -Math.sin(o.rotation.y), fz: -Math.cos(o.rotation.y), lat: h.lat - (o.position.z - z) / 111_320, lon: h.lon + (o.position.x - x) / (111_320 * Math.cos((h.lat * Math.PI) / 180)) })) })
 const fallen = (page: Page) => page.evaluate(() => (window as Win).page.visit().numbers()['living things'])
 /** Turns the eyes there by dragging, as one does with a mouse. */
 async function aim(page: Page, dx: number, dz: number, up: number): Promise<void> {
@@ -50,8 +50,8 @@ test('what an AI makes is shot, lives, comes along and is driven, for two people
   await a.put('gun', 1.6); const cow = await a.put('animal', 13, -1, 90); await expect.poll(async () => (await a.ui()).take, { timeout: 30_000 }).toBe(true); await a.press('KeyE'); await expect.poll(async () => (await a.ui()).gun).toBe(true); for (const p of [a, b]) await expect.poll(async () => (await p.living()).length, { timeout: 30_000 }).toBe(1)
   // One page moves it and the other one follows. Which one that is, is open: the one that had it first.
   await expect.poll(async () => (await Promise.all([a, b].map((p) => fallen(p.page)))).map((s) => s.split(' moved')[0]).sort().join(' | '), { timeout: 15_000 }).toBe('1, 0 | 1, 1'); const [far] = await a.living(), [same] = await b.living(); expect(metres(far, same)).toBeLessThan(3)
-  // It walks, so one may miss it. What lies stays where it is.
-  let lies = false; for (let i = 0; i < 6 && !lies; i++) { const [c] = await a.living(); await aim(a.page, c.dx, c.dz, c.dy + 1); await a.press('KeyF'); await a.page.waitForTimeout(1500); const [was] = await a.living(); await a.page.waitForTimeout(1500); const [is] = await a.living(); lies = Math.hypot(was.dx - is.dx, was.dz - is.dz) < 0.01 && Math.abs(is.dy - was.dy) < 0.01 }
+  // It walks, so one may miss it: one aims at the heart. What lies stays where it is.
+  let lies = false; for (let i = 0; i < 9 && !lies; i++) { const [c] = await a.living(); await aim(a.page, c.dx + c.fx * 0.4, c.dz + c.fz * 0.4, c.dy + 0.86); await a.press('KeyF'); await a.page.waitForTimeout(1500); const [was] = await a.living(); await a.page.waitForTimeout(1500); const [is] = await a.living(); lies = Math.hypot(was.dx - is.dx, was.dz - is.dz) < 0.01 && Math.abs(is.dy - was.dy) < 0.01 }
   await a.page.screenshot({ path: 'shots/living-gun.png' }); await b.page.screenshot({ path: 'shots/living-gun-other.png' }); expect(lies).toBe(true); const [down] = await a.living(), [there] = await b.living(); expect(metres(down, there)).toBeLessThan(1.6)
   // After 20 seconds it fades on both.
   for (const p of [a, b]) await expect.poll(async () => (await p.living()).length, { timeout: 40_000 }).toBe(0)

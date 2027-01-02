@@ -76,7 +76,7 @@ export function talk({ url, room, card, at, hear, open = (u) => new WebSocket(u)
     where(b) { if (inside && way?.readyState === OPEN && way.bufferedAmount < 2000) way.send(b) }, say(text, end) { if (!inside) return; words = { say: text, end }; speak() },
     ride(id) { if (!inside || way?.readyState !== OPEN) return false; send({ ride: id }); return true },
     // As with the places: on a slow line the next ones are better than old ones.
-    beasts(rows) { if (inside && way && way.bufferedAmount < 2000) send({ beasts: rows }) }, hit({ key, from, to }) { if (inside) send({ hit: key, from, to }) },
+    beasts(rows) { if (inside && way && way.bufferedAmount < 2000) send({ beasts: rows }) }, hit({ key, from, to, hurt }) { if (inside) send({ hit: key, from, to, ...(hurt && { hurt }) }) },
     end() { over = true; inside = false; stop(); still(); const w = way; way = null; w?.close() },
   }
 }

@@ -52,6 +52,8 @@ export interface Person {
   wear: (b: Body) => Promise<void>
   /** False while menus or the jeep have the controls. The person then only breathes. */
   enabled: boolean
+  /** One can do nothing for a moment: one watches something, or lies there and sleeps. The mouse stays where it is. */
+  still: boolean
   /** False: the figure is not there, does not move, and leaves the camera to somebody else. When it comes back, the camera flies to it from where it is. */
   visible: boolean
   /** Puts the person on the road or the ground there, or right beside it when there is a wall or deep water. `near`: a height, to say if it is over or under a bridge. False when there is no land yet. */
@@ -72,11 +74,11 @@ export interface Person {
 
 export function createPerson({ scene, camera, ground, look, dom, calm, physics, body }: { scene: Scene; camera: PerspectiveCamera; ground: Ground; look: Look; dom: HTMLElement; calm: boolean; physics: Physics; /** What one wears at first. Without it one looks plain. */ body?: Body }): Person {
   const walker = createWalker(ground, physics), own = body ? null : createBody({ look: PLAIN, worn: null }, AMOUNTS.net), figure = createFigure(body ?? own!), traces = createTraces(scene, look), eye = createCamera(camera, ground, physics, calm), place = new Vector3(), where = new Vector3()
-  let heading = 0, enabled = true, visible = true, landing = false, speed = 0, last = 0, does: Gesture | null = null, doing = 0, holds = false, aiming = 0, beside = 0
+  let heading = 0, enabled = true, still = false, visible = true, landing = false, speed = 0, last = 0, does: Gesture | null = null, doing = 0, holds = false, aiming = 0, beside = 0
   scene.add(figure.group)
   // From high above a person is smaller than a point of the screen: a blue ring says "you are here", always equally large on the screen.
   const here = new Mesh(new RingGeometry(0.62, 1, 40).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#4c9bf5', transparent: true, depthTest: false, depthWrite: false, fog: false })); here.renderOrder = 9; here.visible = false; scene.add(here)
-  const active = () => enabled && visible && !landing
+  const active = () => enabled && visible && !landing && !still
   /** Metres of water in which nobody lies down. */
   const SENSE = 0.0024, WET = 0.25
   const controls = createControls(dom, { active, look: (dx, dy) => eye.turn(dx * SENSE * eye.share, dy * SENSE * eye.share), zoom: (by) => eye.zoom(by), view: () => person.nextView(), skip: () => { if (landing) eye.skip() }, gesture: (g) => { person.does = person.does === g ? null : g } })
@@ -104,6 +106,7 @@ export function createPerson({ scene, camera, ground, look, dom, calm, physics, 
   const person: Person = {
     place, get heading() { return heading }, get look() { return eye.yaw }, get speed() { return speed }, get view() { return eye.view }, input: controls.input, walker, feet: figure.feet,
     get enabled() { return enabled }, set enabled(on) { enabled = on; if (!on) controls.free() },
+    get still() { return still }, set still(on) { still = on; if (on) { does = null; Object.assign(controls.input, { x: 0, y: 0, run: false, jump: false }) } },
     get lies() { return walker.lies }, set lies(on) { walker.lies = on && active() && walker.grounded && walker.deep < WET },
     get does() { return does }, set does(g) { does = g && active() && walker.grounded && !walker.lies && walker.deep < (g === 'sit' ? 0.12 : 0.8) ? g : null; doing = 0 }, wear: (b) => figure.wear(b),
     scope(dir) { if (!dir || (holds && active())) eye.scope(dir) }, get power() { return eye.power }, get share() { return eye.share }, eyes: (out) => { out.copy(place); out.y += figure.eyes(); return out },

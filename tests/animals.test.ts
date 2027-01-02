@@ -4,13 +4,9 @@ import { PerspectiveCamera, Scene } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AWAY, createAnimals, type Animals, type Vehicle } from '../src/animals/animals'
-import { Beast, WAYS, type Around } from '../src/animals/beast'
-import { FAR_SIZE, NEAR_SIZE } from '../src/animals/bodies'
-import { B, bodyOf, type Body } from '../src/animals/body'
+import { bodyOf, type Body } from '../src/animals/body'
 import { NAMES, SPECS, type Name } from '../src/animals/kinds'
-import { LOOKS } from '../src/animals/looks'
-import { frameOf } from '../src/animals/pose'
-import { animalsAt, CROP, Floor, REGIONS } from '../src/animals/where'
+import { animalsAt, CROP, FIERCE, Floor, REGIONS } from '../src/animals/where'
 import { COVER, heightIn, readPack, SURFACE, type Pack } from '../src/data/pack'
 import { createPhysics, STEP } from '../src/person/physics'
 import { cornerOf, frameAt, squareAt, tileOf, toMetres, type Place } from '../src/world/geo'
@@ -35,45 +31,13 @@ describe('which animals live where', () => {
     for (const [lat, lon] of [[48.86, 2.35], [51.5, -0.12], [40.7, -74], [-33.9, 18.4], [35.68, 139.7], [52.5, 13.4]]) for (const k of inTown(lat, lon)) expect(['cat', 'dog'], `${k} in the town at ${lat},${lon}`).toContain(k)
     // Snow in the mountains: only those that stay outside.
     for (const high of [800, 1500, 2300]) for (const k of kindsAt(46.6, 8, high, true)) expect(['ibex', 'deer']).toContain(k)
-    for (let lat = -85; lat < 85; lat += 5) for (let lon = -180; lon < 180; lon += 5) for (const k of kindsAt(lat, lon, 300, true)) expect(['ibex', 'deer', 'reindeer', 'sika', 'sheep', 'horse', 'llama']).toContain(k)
+    for (let lat = -85; lat < 85; lat += 5) for (let lon = -180; lon < 180; lon += 5) for (const k of kindsAt(lat, lon, 300, true)) expect(['ibex', 'deer', 'reindeer', 'sika', 'sheep', 'horse', 'llama', 'wolf']).toContain(k)
     expect(kindsAt(-75, 0)).toEqual([])
   })
-  it('has at most six kinds in a region, and a home for every kind', () => { for (const r of REGIONS) expect(r.rules.length, r.name).toBeLessThanOrEqual(6); const all = new Set(REGIONS.flatMap((r) => [...r.rules, ...(r.snow ?? [])].map((q) => q.kind))); for (const n of NAMES) expect(all.has(n), n).toBe(true) })
+  it('has at most ten kinds in a region, and a home for every kind', () => { for (const r of REGIONS) expect(r.rules.length, r.name).toBeLessThanOrEqual(10); const all = new Set(REGIONS.flatMap((r) => [...r.rules, ...(r.snow ?? [])].map((q) => q.kind))); for (const n of NAMES) expect(all.has(n), n).toBe(true) })
 })
 
 const made = new Map<string, Body>(), body = (n: Name, size: number) => { const k = n + size; let b = made.get(k); if (!b) made.set(k, (b = bodyOf(SPECS[n], size))); return b }
-describe('their bodies', () => {
-  it.each(NAMES)('%s stands on the ground, in its true size, with joints for every point', (n) => {
-    const b = body(n, NEAR_SIZE), far = body(n, FAR_SIZE), h = SPECS[n].h; let low = 9, back = 0
-    for (let i = 0; i < b.position.length; i += 3) { low = Math.min(low, b.position[i + 1]); if (Math.abs(b.position[i + 2] - SPECS[n].front.j[0][1] * h) < 0.06 * h && Math.abs(b.position[i]) < 0.05 * h) back = Math.max(back, b.position[i + 1]); if (!Number.isFinite(b.position[i])) low = NaN }
-    expect(low).toBeGreaterThan(-0.02 * h); expect(low).toBeLessThan(0.02 * h); expect(back / h).toBeGreaterThan(0.85); expect(back / h).toBeLessThan(1.45)
-    let odd = 0; for (let i = 0; i < b.weights.length; i += 4) if (b.weights[i] + b.weights[i + 1] + b.weights[i + 2] + b.weights[i + 3] !== 255) odd++; expect(odd).toBe(0)
-    expect(b.index.length / 3).toBeLessThan(9500); expect(far.index.length / 3).toBeLessThan(2900); expect(LOOKS[n].length).toBeGreaterThan(0); expect(B.head).toBe(5)
-  })
-})
-
-describe('how one moves', () => {
-  const plain = (up = 0): Around => ({ time: 0, calm: false, night: 0, x: 1e4, y: 1.6, z: 0, height: (x) => x * up, free: () => true })
-  it.each(NAMES)('the feet of a %s do not slide, on level ground and on a slope', (n) => {
-    for (const up of [0, 0.2]) {
-      const a = plain(up), b = new Beast(), was = new Float64Array(8); b.put(n, frameOf(SPECS[n]), 5, 0, 0, 0.7, 'stand', a); b.go(14, -9, 0); let way = 0, slid = 0, off = 0, steps = 0
-      for (let i = 0; i < 60 * 9; i++) {
-        const x = b.x, z = b.z, stood = [0, 1, 2, 3].map((k) => b.planted(k)); for (let k = 0; k < 4; k++) { was[k * 2] = b.feet[k * 6]; was[k * 2 + 1] = b.feet[k * 6 + 2] }
-        a.time += 1 / 60; b.update(1 / 60, a); way += Math.hypot(b.x - x, b.z - z)
-        for (let k = 0; k < 4; k++) if (b.planted(k)) { if (stood[k]) slid = Math.max(slid, Math.hypot(b.feet[k * 6] - was[k * 2], b.feet[k * 6 + 2] - was[k * 2 + 1])); else steps++; off = Math.max(off, Math.abs(b.feet[k * 6 + 1] - a.height(b.feet[k * 6], b.feet[k * 6 + 2])!)) }
-      }
-      expect(way).toBeGreaterThan(2); expect(steps).toBeGreaterThan(8); expect(slid).toBeLessThan(1e-9); expect(off).toBeLessThan(1e-6)
-      for (const v of b.pose.feet) expect(Number.isFinite(v)).toBe(true)
-    }
-  })
-  it('gets up and goes away when somebody comes close, and stops again', () => {
-    for (const n of ['zebu', 'goat', 'dog', 'cat', 'sheep', 'camel'] as Name[]) {
-      const a = plain(), b = new Beast(); b.put(n, frameOf(SPECS[n]), 9, 0, 0, 1, n === 'dog' ? 'side' : 'lie', a); a.x = WAYS[n].leave * 0.6; a.z = 0
-      for (let i = 0; i < 60 * 14; i++) { a.time += 1 / 60; b.update(1 / 60, a) } const d = Math.hypot(b.x - a.x, b.z); expect(d, n).toBeGreaterThan(WAYS[n].leave); expect(d, n).toBeLessThan(WAYS[n].leave + 16); expect(Math.max(b.pose.lie, b.pose.side), n).toBeLessThan(1)
-    }
-  })
-})
-
 /* ---------- on land ---------- */
 
 const store = fileURLToPath(new URL('../store/squares/15/', import.meta.url))
@@ -134,6 +98,11 @@ describe('animals on the land', () => {
     for (let i = 0; i < 12; i++) { a.me.x += 30; a.run(2); expect(wrong(g, a.animals)).toEqual([]); const n = a.animals.numbers(); expect(n.animals).toBeLessThanOrEqual(12); expect(n.triangles).toBeLessThan(60_000) }
     a.animals.amount(0); a.run(4); expect(a.animals.numbers().animals).toBe(0); expect(a.animals.near()).toEqual([])
   })
+  it('a tiger lives in the forest of middle India, and never where one comes down', () => {
+    // The same made-up land, put there. It is looked at on several days, for not every piece of land has one.
+    const t = tileOf({ lat: 22.33, lon: 80.61 }), n = 2 ** 15, y = Math.PI * (1 - (2 * (t.y + 0.5)) / n), kanha: Place = { lat: (Math.atan(Math.sinh(y)) * 180) / Math.PI, lon: ((t.x + 0.45) / n) * 360 - 180 }, g = landAt(kanha, false)!; expect(kindsAt(kanha.lat, kanha.lon)).toContain('tiger'); let met = 0
+    for (let d = 1; d <= 8; d++) { const a = visit(g, kanha, new Date(`2027-01-0${d}T10:00:00Z`)), from = { x: a.me.x, z: a.me.z }; for (let i = 0; i < 4; i++) { a.run(1.6); for (const b of a.animals.beasts) if (b.on && FIERCE.has(b.name)) { met++; expect(Math.hypot(b.homeX - from.x, b.homeZ - from.z), b.name).toBeGreaterThanOrEqual(69) } a.me.x += 60 } a.animals.dispose() } expect(met).toBeGreaterThan(2)
+  })
   it('stay out of what people built', () => {
     const g = landAt(FIELDS, false)!, look = makeLook(), p = toMetres(g.frame, FIELDS); setBare(look.bare.value, [{ x: p.x, z: p.z, c: 1, s: 0, a: 90, b: 60 }]); const a = visit(g, FIELDS, day, look); a.run(20); expect(a.animals.numbers().animals).toBeGreaterThan(0)
     for (const b of a.animals.beasts) if (b.on) expect(Math.abs(b.x - p.x) > 90 || Math.abs(b.z - p.z) > 60).toBe(true)
@@ -167,6 +136,17 @@ describe('animals on the land', () => {
   it('fall when they are hit, lie still, fade, and come back only after some minutes', () => {
     const g = landAt(FIELDS, false)!, a = visit(g, FIELDS); a.run(4); const t = { ...a.animals.targets()[0] }, b = a.animals.beasts.find((q) => q.on && Math.hypot(q.x - t.x, q.z - t.z) < 0.01)!; expect(a.animals.fall('nobody')).toBe(false); expect(a.animals.fall('w1/2/3/4#0:1')).toBe(false); expect(a.animals.fall(t.key)).toBe(true); a.run(2); const x = b.x, z = b.z; expect(b.pose.side).toBe(1); expect(a.animals.targets().find((q) => q.key === t.key)!.down).toBe(true); expect(a.animals.near().some((n) => Math.hypot(n.x - b.x, n.z - b.z) < 0.01)).toBe(false)
     a.me.x = b.x + 1; a.me.z = b.z; a.animals.horn(b.x + 3, b.z); a.run(10); expect(Math.hypot(b.x - x, b.z - z)).toBe(0); expect(b.shown).toBe(1); a.run(12); const there = () => a.animals.targets().some((q) => q.key === t.key); expect(there()).toBe(false); a.run(AWAY - 30); expect(there()).toBe(false); a.run(20); a.me.x += 40; a.run(25); expect(there()).toBe(true)
+  })
+  it('run when a shot sounds, and the one that was hit limps away with what it has left', () => {
+    const g = landAt(FIELDS, false)!, a = visit(g, FIELDS); a.run(4); const all = () => new Map(a.animals.targets().map((t) => [t.key, { x: t.x, z: t.z, left: t.left, down: t.down }])), before = all(), [key] = before.keys(), shot = { x: a.me.x, z: a.me.z }
+    a.animals.bang(shot.x, shot.z, key); expect(a.animals.wound('w1/2/3/4#0:1', 1, shot)).toBe(null); const w = a.animals.wound(key, 0.5, shot, true, true)!; expect(w.left).toBeGreaterThan(0); expect(w.left).toBeLessThan(1); expect(w.fights).toBe(false); a.run(9)
+    let ran = 0; for (const [k, t] of all()) { const o = before.get(k); if (!o) continue; if (Math.hypot(t.x - shot.x, t.z - shot.z) > Math.hypot(o.x - shot.x, o.z - shot.z) + 6) ran++; expect(t.down).toBe(false) } expect(ran).toBeGreaterThanOrEqual(Math.ceil(before.size * 0.6))
+    const now = a.animals.targets().find((t) => t.key === key); if (now) { expect(now.left).toBeCloseTo(w.left); expect(a.animals.wound(key, 99, shot)).toMatchObject({ left: 0, fights: false }) }
+  })
+  it('a bear that was hit comes and bites, and one that nobody may be bitten by goes away', () => {
+    const play = (prey: boolean) => { const g = landAt(FIELDS, false)!, bites: string[] = [], scene = new Scene(), look = makeLook(), p = toMetres(g.frame, FIELDS), me = { x: p.x, y: g.height(p.x, p.z) ?? 0, z: p.z }, animals = createAnimals({ scene, look, ground: g, place: FIELDS, day, make: (n, s, done) => done(body(n, s)), bites: (t) => bites.push(t.kind) }), run = (seconds: number) => { for (let t = 0; t < seconds; t += 1 / 60) { camera.position.set(me.x, me.y + 1.7, me.z); camera.lookAt(me.x + 1, me.y + 1.7, me.z); animals.update(camera, me, 1 / 60, { night: 0, prey }) } }; run(3); animals.show('bear', 24); run(0.5); const bear = () => animals.targets().find((t) => t.kind === 'bear')!; return { animals, me, run, bear, bites } }
+    const a = play(true); expect(a.bear().angry).toBe(false); expect(a.animals.wound(a.bear().key, 1, a.me, true)).toMatchObject({ kind: 'bear', fights: true }); expect(a.bear().angry).toBe(true); a.run(9); expect(a.bites.length).toBeGreaterThan(1); a.animals.calm(); expect(a.bear().angry).toBe(false); const n = a.bites.length; a.run(5); expect(a.bites.length).toBe(n)
+    const b = play(false); expect(b.animals.wound(b.bear().key, 1, b.me, true)).toMatchObject({ fights: false }); b.run(9); expect(b.bites).toEqual([]); expect(Math.hypot(b.bear().x - b.me.x, b.bear().z - b.me.z)).toBeGreaterThan(40)
   })
   it('open the mouth while they are heard, and stop eating for it', () => {
     const g = landAt(FIELDS, false)!, a = visit(g, FIELDS); a.run(4); const t = a.animals.targets()[0], key = t.key, b = a.animals.beasts.find((q) => q.on && Math.hypot(q.x - t.x, q.z - t.z) < 0.01)!; expect(t.tall).toBeCloseTo(b.f.h * b.scale); expect(t.runs).toBe(false)

@@ -5,12 +5,13 @@ import { OWN, PATTERN, ROW, spots } from '../src/animals/coat'
 import { NAMES, SPECS, type Name } from '../src/animals/kinds'
 import { frameOf, hold, newPose, type Pose } from '../src/animals/pose'
 import { LOOKS } from '../src/animals/looks'
+import { PREY } from '../src/animals/hunt'
 import { makeLook } from '../src/world/look'
 import { Beast, type Around, type Doing } from '../src/animals/beast'
 
 if (location.hash.includes('at=')) await import('./animals.land'); else plainly()
 function plainly() {
-const look = makeLook(), renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setSize(innerWidth, innerHeight); document.body.style.margin = '0'; document.body.append(renderer.domElement)
+const look = makeLook(), renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setSize(innerWidth, innerHeight); document.body.style.margin = '0'; document.body.append(renderer.domElement)
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 2000); scene.background = new THREE.Color('#c3d3e2'); look.haze.value.set('#c3d3e2')
 const sun = new THREE.DirectionalLight('#fff2dc', 2.9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 10, far: 900 }); sun.shadow.normalBias = 0.05; sun.shadow.bias = -0.0002; sun.shadow.radius = 1.6
 sun.position.set(0.45, 0.75, 0.5).multiplyScalar(400); scene.add(new THREE.HemisphereLight('#dfeaf5', '#7d8a5e', 1.5), sun)
@@ -39,6 +40,12 @@ function sheet(kinds: Name[], views: [how: string, degrees: number, far: number,
   }
   document.body.append(c)
 }
+/** One picture of each, without anything around it: for the collection of the hunter, see tools/animal-pictures.mjs. */
+async function portraits(wide: number, high: number, columns: number, quality = 0.86): Promise<string> {
+  paused = true; const kinds = Object.keys(PREY) as Name[], c = document.createElement('canvas'); c.width = wide * columns; c.height = high * Math.ceil(kinds.length / columns); const g = c.getContext('2d')!; renderer.setPixelRatio(2); renderer.setSize(wide * 2, high * 2); scene.background = null; plain.visible = dark.mesh.visible = false; camera.aspect = wide / high; g.imageSmoothingQuality = 'high'
+  for (const [n, k] of kinds.entries()) { const i = NAMES.indexOf(k), s = frames[i].h, a = 1.08, far = s * 7; NAMES.forEach((_, j) => bodies.set(j, null)); put(i, 'stand'); camera.fov = 17.2; camera.updateProjectionMatrix(); camera.position.set(Math.sin(a) * far, s * 1.5, -Math.cos(a) * far); const tall = ['camel', 'llama', 'deer', 'reindeer', 'ibex', 'sika', 'springbok', 'horse', 'zebra'].includes(k); camera.lookAt(0, s * (tall ? 0.86 : 0.68), -s * 0.16); if (tall) { camera.fov = 18.5; camera.updateProjectionMatrix() } renderer.render(scene, camera); g.drawImage(renderer.domElement, (n % columns) * wide, Math.floor(n / columns) * high, wide, high) }
+  return c.toDataURL('image/webp', quality)
+}
 // ---- one that lives ----
 const beast = new Beast(), hill = { a: 0, b: 0 }, around: Around = { time: 0, calm: false, night: 0, x: 500, y: 1.6, z: 0, height: (x, z) => x * hill.a + z * hill.b, free: () => true }
 function born(name: Name, doing: Doing = 'stand', pick = 0) {
@@ -64,6 +71,6 @@ function film(count: number, gap: number, degrees = 90, far = 7, up = 1.5, colum
   }
   document.body.append(c); return out
 }
-Object.assign(window, { beast, around, hill, born, advance, film, sheet, NAMES, trial: { scene, camera, renderer, bodies }, numbers: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }) })
+Object.assign(window, { beast, around, hill, born, advance, film, sheet, portraits, NAMES, trial: { scene, camera, renderer, bodies }, numbers: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }) })
 renderer.setAnimationLoop(() => { if (paused) return; if (ready() && !document.documentElement.dataset.ready) document.documentElement.dataset.ready = '1'; camera.position.set(0, 3, 12); camera.lookAt(0, 1, 0); renderer.render(scene, camera) })
 }

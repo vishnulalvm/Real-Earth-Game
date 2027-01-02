@@ -56,11 +56,15 @@ Do the steps in this order. Each one needs the one before it.
 - [x] **Step 8.** For those who want a goal: the farm. Built, and taken out again on 31 December 2026 by the wish of the owner. It is still in git, in commit 284421a
 - [x] **Step 9.** Places, settings, sound, saving, and giving data
 - [ ] **Step 10.** Phones, speed and getting ready to publish
+- [x] **Step 11.** What an AI makes comes alive: it can be driven, flown, held, or walks around by itself
+- [x] **Step 12.** Real hunting: where the shot hits counts, animals run and fight back, slow motion, and a collection in "My profile"
 - [x] **Step 13.** Make the game better, together: everybody improves the plants and houses of the game with their own AI, and adds those of their region. Part 1 of 5 is built: plants and house styles
 
 Steps 1 to 9 were built on 31 December 2026. Of step 10, parts 1 and 2 (phones and speed) were built on 1 January 2027 and tried on one real Android phone, a moto g85: only sideways, a joystick, a name before the first flight, 30 steady pictures a second. An iPhone, a phone with little memory and a real voice were not tried. Part 3, getting ready to publish, is open, and nothing is published.
 
 Besides the steps, built on 1 January 2027 by the wish of the owner: a better body with clothes, signs and a natural walk; avatars; things, shops with an inside and billboards that stand at a real place for good and that everybody sees; and 15 tools with which one's own AI makes all of that and improves the land. The forms are in `contract.txt` under AI, THINGS IN THE WORLD, SHOPS AND BILLBOARDS and AVATARS. Ordering and paying in the game is only an idea so far: `../FUTURE-SHOPS-AND-ORDERS.md`.
+
+Built on 2 January 2027 by the wish of the owner: steps 11 and 12. Hunting was tried in the browser of a computer and in a window as small as a phone, not yet on a real phone. Two people see the same wound and the same fall, but an animal of the map can stand at another spot for each of them. Part 1 of step 13 was built on the same day. It was tried with a test program in place of an AI, not yet with a real one.
 
 To open the page, double-click `Start Real Earth.command` in the project folder. Your own check lists at the end of each step are still open: only you can tick them.
 

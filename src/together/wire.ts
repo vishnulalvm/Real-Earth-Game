@@ -9,8 +9,8 @@ export type What = 'nowhere' | 'walks' | 'jeep' | 'bicycle' | 'motorbike' | 'rid
 export interface Has { thing: string | null; rev: number; spot: string | null; kind: DriveKind | 'bicycle' | 'motorbike' | 'gun'; seats: number; /** A gun that is in the bag: nobody sees it in the hand. */ bag?: boolean }
 /** On the map tiles, like `x` and `y` below, and metres over the sea. */
 export type Point = [x: number, y: number, high: number]
-/** A shot, `from` the weapon `to` where it ended, or a bite, without the two. `key`: the animal that was hit. */
-export interface Hit { key: string | null; from: Point | null; to: Point | null }
+/** A shot, `from` the weapon `to` where it ended, or a bite, without the two. `key`: the animal that falls. `hurt`: one that was hit and lives, and the points that it lost. */
+export interface Hit { key: string | null; from: Point | null; to: Point | null; hurt?: [string, number] }
 export interface Where {
   /** 'nowhere': on the way down to this place. */
   what: What
@@ -77,7 +77,7 @@ export const isKey = (v: unknown): v is string => typeof v === 'string' && (ID.t
 const cut = (v: number, n: number) => Math.round(v * 10 ** n) / 10 ** n
 const point = (v: unknown): Point | null => (Array.isArray(v) && v.length === 3 && num(v[0], 0, 32768) && num(v[1], 0, 32768) && num(v[2], -12000, 20000) ? [cut(v[0], 7), cut(v[1], 7), cut(v[2], 2)] : null)
 /** null: there is nothing in it that anybody could see. */
-export function readHit(m: { hit?: unknown; from?: unknown; to?: unknown }): Hit | null { const key = isKey(m.hit) ? m.hit : null, from = point(m.from), to = point(m.to), whole = !!from && !!to; return key || whole ? { key, from: whole ? from : null, to: whole ? to : null } : null }
+export function readHit(m: { hit?: unknown; from?: unknown; to?: unknown; hurt?: unknown }): Hit | null { const key = isKey(m.hit) ? m.hit : null, from = point(m.from), to = point(m.to), whole = !!from && !!to, h = m.hurt, hurt = !key && whole && Array.isArray(h) && h.length === 2 && isKey(h[0]) && typeof h[1] === 'number' && h[1] > 0 && h[1] <= 9 ? ([h[0], h[1]] as [string, number]) : null; return key || whole ? { key, from: whole ? from : null, to: whole ? to : null, ...(hurt && { hurt }) } : null }
 
 const LETTERS = '0123456789abcdefghjkmnpqrstvwxyz'
 /** The name of a new room. It is also its key, so it comes from true chance: nobody can guess it. */

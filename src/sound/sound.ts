@@ -34,6 +34,8 @@ export interface Sound {
   ear: (at: Spot, yaw: number) => void
   /** The animals near by, in every frame: it looks at them five times in a second. Who begins to call now, and for how many seconds: then its mouth can open. */
   animals: (list: readonly Animal[], hard?: boolean) => { key: string; seconds: number } | null
+  /** One animal calls at once, because it was hit or attacks. For so many seconds: 0, one does not hear it. */
+  cry: (voice: Voice | null, at: Spot, pitch?: number) => number
   /** What others drive near by, in every frame. */
   traffic: (list: readonly Passing[]) => void
   /** What the visitor does. `strength` 0..1. */
@@ -170,6 +172,7 @@ export function createSound({ context, random = Math.random }: SoundOptions = {}
         if (gaits.size > 24) gaits.clear(); for (const a of [one, two]) if (a) feet(e.kit, a, dt, hard)
       }); return said
     },
+    cry(voice, at, pitch = 1) { let long = 0; if (voice && scene === 'ground') safely((e) => { long = playCry(e.kit, voice, voice.say(random), pitch * (0.95 + 0.1 * random()), hear(ear, at.x, at.y, at.z, voice.reach * 1.5, heard), 1.25); quiet = Math.max(quiet, e.kit.ctx.currentTime + long + 0.3) }); return long },
     traffic(list) {
       if (!e || (!list.length && !passing.length) || scene !== 'ground') return; const t = e.kit.ctx.currentTime; if (t < nextPass) return; const dt = Math.min(0.5, Math.max(0.02, t - (nextPass - 0.1))); nextPass = t + 0.1
       safely((e) => {

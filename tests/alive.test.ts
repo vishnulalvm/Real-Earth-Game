@@ -63,12 +63,12 @@ describe('a thing that does something, standing in the world', () => {
 describe('what the others tell', () => {
   async function set() {
     const ground = land(), physics = await createPhysics(ground), scene = new Scene(), camera = new PerspectiveCamera(); camera.position.set(AT.x, 7, AT.z + 12); camera.lookAt(AT.x, 5, AT.z); camera.updateMatrixWorld()
-    const ears = new Set<Heard>(), hits: (string | null)[] = [], shots: number[] = []; let told: Row[] = [], now = 0
+    const ears = new Set<Heard>(), hits: (string | null)[] = [], shots: number[] = [], heard: number[] = []; let told: Row[] = [], now = 0
     const together: Pick<Together, 'beasts' | 'hit' | 'listen'> = { beasts(rows) { told = typeof rows === 'function' ? rows() : rows }, hit: (key) => { hits.push(key) }, listen(h) { ears.add(h); return () => { ears.delete(h) } } }
-    const alive = createAlive({ scene, camera, look: makeLook(), ground, animals: { targets: () => [], fall: () => false, fear: () => {} }, physics: () => physics, calm: false, file: () => Promise.resolve(made.pet.file.slice(0)), prepare: () => Promise.resolve(), together, here: () => AT, known: () => false, shots: (who, from) => { shots.push(who, Math.round(from.x)) } })
+    const alive = createAlive({ scene, camera, look: makeLook(), ground, animals: { targets: () => [], fall: () => false, fear: () => {}, bang: (x) => { heard.push(Math.round(x)) }, wound: () => null }, physics: () => physics, calm: false, file: () => Promise.resolve(made.pet.file.slice(0)), prepare: () => Promise.resolve(), together, here: () => AT, known: () => false, shots: (who, from) => { shots.push(who, Math.round(from.x)) } })
     const f = { id: 3 } as Friend, hear = (rows: Row[]) => { for (const e of ears) e.beasts?.(f, rows) }, shot = (h: Hit) => { for (const e of ears) e.hit?.(f, h) }
     const run = async (seconds: number, each: () => void = () => {}) => { physics.around([AT]); for (let t = 0; t < seconds; t += 0.05) { now++; if (now % 5 === 0) each(); alive.update(0.05, { focus: { ...AT, y: 5 }, night: 0, owner: { ...AT, y: 5, speed: 0, heading: 0, drives: false }, vehicle: null }, true); await new Promise((r) => setTimeout(r, 0)) } }
-    return { alive, ears, hear, shot, run, hits, shots, rows: () => told, ground, end() { alive.dispose(); physics.dispose() } }
+    return { alive, ears, hear, shot, run, hits, shots, heard, rows: () => told, ground, end() { alive.dispose(); physics.dispose() } }
   }
   test('the pet of somebody else is fetched, seen where they say, and never hit', async () => {
     const s = await set(), { zero } = s.ground.frame, row = (): Row => ({ key: FAR_SPOT, thing: THING, rev: 1, x: zero.x + (AT.x + 3) / SIDE, y: zero.y + AT.z / SIDE, high: 5, heading: 0, speed: 0, does: 'stands', pet: true }); await s.run(3, () => s.hear([row()]))
@@ -79,6 +79,6 @@ describe('what the others tell', () => {
   })
   test('a shot of somebody else fells the animal here too, and one sees where it went', async () => {
     const s = await set(), life = made.animal.facts.life; if (life.is !== 'animal') throw Error('no animal'); const { readModel } = await import('../src/assets/model'), m = await readModel(made.animal.file.slice(0), { wide: null }); s.alive.living.add(SPOT, { model: m.thing ?? new Group(), life, thing: THING, rev: 1, x: AT.x, z: AT.z - 5, turn: 0, low: false, pet: false }); await s.run(2); expect(s.rows()).toMatchObject([{ key: SPOT, pet: false }])
-    const { zero } = s.ground.frame; s.shot({ key: SPOT, from: [zero.x + AT.x / SIDE, zero.y + AT.z / SIDE, 6], to: [zero.x + AT.x / SIDE, zero.y + (AT.z - 5) / SIDE, 6] }); await s.run(0.5); expect(s.shots).toEqual([3, AT.x]); expect(s.rows()).toMatchObject([{ key: SPOT, does: 'dead' }]); expect(s.alive.spots()).toEqual([]); s.end()
+    const { zero } = s.ground.frame; s.shot({ key: SPOT, from: [zero.x + AT.x / SIDE, zero.y + AT.z / SIDE, 6], to: [zero.x + AT.x / SIDE, zero.y + (AT.z - 5) / SIDE, 6] }); await s.run(0.5); expect(s.shots).toEqual([3, AT.x]); expect(s.heard).toEqual([AT.x]); expect(s.rows()).toMatchObject([{ key: SPOT, does: 'dead' }]); expect(s.alive.spots()).toEqual([]); s.end()
   })
 })
