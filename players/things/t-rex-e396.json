@@ -1,0 +1,2269 @@
+{
+ "id": "ZEf1UyLE1RDY0yMD",
+ "owner": "d17a5dc59cd41a9a0bfa0dc76f538ba4befe9d753f94483c89ada449cd170adf",
+ "short": "t-rex-e396",
+ "kind": "thing",
+ "name": "T-Rex",
+ "what": "animal",
+ "rev": 1,
+ "made": 1798885108988,
+ "changed": 1798885108988,
+ "file": "6a9d671fdd33bee639826e03.glb",
+ "facts": {
+  "wide": 8,
+  "high": 4.112,
+  "size": [
+   1.65,
+   4.11,
+   8
+  ],
+  "triangles": 33964,
+  "parts": 122,
+  "rider": null,
+  "life": {
+   "is": "animal",
+   "way": "walks",
+   "hunts": true,
+   "pet": false,
+   "high": 2.476,
+   "long": 8,
+   "wide": 0.825,
+   "legs": 2
+  },
+  "notes": [
+   "\"length\" made it 1.47 times as large as its parts."
+  ]
+ },
+ "raw": {
+  "name": "T-Rex",
+  "what": "animal",
+  "parts": [
+   {
+    "name": "body",
+    "shape": "tube",
+    "color": "#647040",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      1.84,
+      -0.85
+     ],
+     [
+      0,
+      1.74,
+      -0.5
+     ],
+     [
+      0,
+      1.62,
+      0
+     ],
+     [
+      0,
+      1.63,
+      0.5
+     ],
+     [
+      0,
+      1.67,
+      0.9
+     ]
+    ],
+    "radii": [
+     0.27,
+     0.39,
+     0.46,
+     0.39,
+     0.28
+    ],
+    "scale": [
+     0.8,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "back",
+    "shape": "tube",
+    "color": "#4a5430",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      2,
+      -0.8
+     ],
+     [
+      0,
+      1.97,
+      -0.45
+     ],
+     [
+      0,
+      1.9,
+      0
+     ],
+     [
+      0,
+      1.86,
+      0.45
+     ],
+     [
+      0,
+      1.82,
+      0.9
+     ]
+    ],
+    "radii": [
+     0.13,
+     0.19,
+     0.22,
+     0.19,
+     0.14
+    ],
+    "scale": [
+     1.1,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "belly",
+    "shape": "tube",
+    "color": "#b5a676",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      1.64,
+      -0.82
+     ],
+     [
+      0,
+      1.43,
+      -0.38
+     ],
+     [
+      0,
+      1.32,
+      0.1
+     ],
+     [
+      0,
+      1.42,
+      0.58
+     ]
+    ],
+    "radii": [
+     0.19,
+     0.275,
+     0.28,
+     0.18
+    ],
+    "scale": [
+     0.86,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "neck",
+    "shape": "tube",
+    "color": "#647040",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      1.78,
+      -0.62
+     ],
+     [
+      0,
+      2.05,
+      -0.98
+     ],
+     [
+      0,
+      2.33,
+      -1.16
+     ]
+    ],
+    "radii": [
+     0.35,
+     0.245,
+     0.21
+    ],
+    "scale": [
+     0.8,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "neck back",
+    "shape": "tube",
+    "color": "#4a5430",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      2.02,
+      -0.62
+     ],
+     [
+      0,
+      2.26,
+      -0.86
+     ],
+     [
+      0,
+      2.5,
+      -1.05
+     ]
+    ],
+    "radii": [
+     0.16,
+     0.13,
+     0.1
+    ],
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "neck throat",
+    "shape": "tube",
+    "color": "#b5a676",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      1.62,
+      -0.88
+     ],
+     [
+      0,
+      1.86,
+      -1.1
+     ],
+     [
+      0,
+      2.1,
+      -1.24
+     ]
+    ],
+    "radii": [
+     0.2,
+     0.15,
+     0.1
+    ],
+    "scale": [
+     0.85,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "head",
+    "shape": "tube",
+    "color": "#647040",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      2.42,
+      -1.02
+     ],
+     [
+      0,
+      2.47,
+      -1.32
+     ],
+     [
+      0,
+      2.42,
+      -1.68
+     ],
+     [
+      0,
+      2.365,
+      -2
+     ]
+    ],
+    "radii": [
+     0.21,
+     0.25,
+     0.19,
+     0.13
+    ],
+    "scale": [
+     0.82,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "head top",
+    "shape": "tube",
+    "color": "#4a5430",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      2.6,
+      -1.05
+     ],
+     [
+      0,
+      2.66,
+      -1.3
+     ],
+     [
+      0,
+      2.57,
+      -1.62
+     ],
+     [
+      0,
+      2.45,
+      -1.98
+     ]
+    ],
+    "radii": [
+     0.08,
+     0.1,
+     0.085,
+     0.055
+    ],
+    "scale": [
+     1.25,
+     0.8,
+     1
+    ]
+   },
+   {
+    "name": "head cheek",
+    "shape": "sphere",
+    "color": "#586338",
+    "finish": "matte",
+    "size": [
+     0.16,
+     0.33,
+     0.3
+    ],
+    "at": [
+     0.125,
+     2.34,
+     -1.17
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "head lip",
+    "shape": "tube",
+    "color": "#586338",
+    "finish": "matte",
+    "points": [
+     [
+      0.135,
+      2.29,
+      -1.3
+     ],
+     [
+      0.128,
+      2.27,
+      -1.6
+     ],
+     [
+      0.09,
+      2.25,
+      -1.9
+     ],
+     [
+      0.03,
+      2.25,
+      -2.07
+     ]
+    ],
+    "radii": [
+     0.05,
+     0.045,
+     0.038,
+     0.03
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "head mouth",
+    "shape": "tube",
+    "color": "#5b2023",
+    "finish": "satin",
+    "points": [
+     [
+      0,
+      2.27,
+      -1.15
+     ],
+     [
+      0,
+      2.27,
+      -1.5
+     ],
+     [
+      0,
+      2.265,
+      -1.95
+     ]
+    ],
+    "radii": [
+     0.1,
+     0.105,
+     0.065
+    ]
+   },
+   {
+    "name": "brow",
+    "shape": "tube",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "points": [
+     [
+      0.12,
+      2.66,
+      -1.2
+     ],
+     [
+      0.165,
+      2.655,
+      -1.38
+     ],
+     [
+      0.125,
+      2.58,
+      -1.58
+     ]
+    ],
+    "radii": [
+     0.03,
+     0.05,
+     0.02
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "brow horn",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.038,
+    "from": [
+     0.14,
+     2.67,
+     -1.34
+    ],
+    "to": [
+     0.17,
+     2.79,
+     -1.29
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "eye",
+    "shape": "sphere",
+    "color": "#eab01f",
+    "finish": "shiny",
+    "radius": 0.044,
+    "at": [
+     0.178,
+     2.555,
+     -1.425
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "eye pupil",
+    "shape": "sphere",
+    "color": "#0e0b08",
+    "finish": "shiny",
+    "size": [
+     0.02,
+     0.06,
+     0.024
+    ],
+    "at": [
+     0.214,
+     2.557,
+     -1.437
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "eye lid",
+    "shape": "tube",
+    "color": "#4a5430",
+    "finish": "matte",
+    "points": [
+     [
+      0.185,
+      2.6,
+      -1.36
+     ],
+     [
+      0.205,
+      2.608,
+      -1.43
+     ],
+     [
+      0.18,
+      2.59,
+      -1.5
+     ]
+    ],
+    "radii": [
+     0.012,
+     0.017,
+     0.012
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "nostril",
+    "shape": "sphere",
+    "color": "#1b1a14",
+    "finish": "satin",
+    "size": [
+     0.03,
+     0.04,
+     0.055
+    ],
+    "at": [
+     0.062,
+     2.43,
+     -2.07
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "head bump",
+    "shape": "sphere",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "size": [
+     0.05,
+     0.045,
+     0.09
+    ],
+    "at": [
+     0,
+     2.665,
+     -1.5
+    ]
+   },
+   {
+    "name": "head bump",
+    "shape": "sphere",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "size": [
+     0.05,
+     0.045,
+     0.09
+    ],
+    "at": [
+     0,
+     2.608,
+     -1.66
+    ]
+   },
+   {
+    "name": "head bump",
+    "shape": "sphere",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "size": [
+     0.05,
+     0.045,
+     0.09
+    ],
+    "at": [
+     0,
+     2.527,
+     -1.82
+    ]
+   },
+   {
+    "name": "teeth",
+    "shape": "cone",
+    "color": "#eee6cf",
+    "finish": "satin",
+    "radius": 0.022,
+    "from": [
+     0.135,
+     2.262,
+     -1.34
+    ],
+    "to": [
+     0.131,
+     2.182,
+     -1.32
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "teeth",
+    "shape": "cone",
+    "color": "#eee6cf",
+    "finish": "satin",
+    "radius": 0.022,
+    "from": [
+     0.135,
+     2.262,
+     -1.45
+    ],
+    "to": [
+     0.131,
+     2.152,
+     -1.43
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "teeth",
+    "shape": "cone",
+    "color": "#eee6cf",
+    "finish": "satin",
+    "radius": 0.022,
+    "from": [
+     0.13,
+     2.262,
+     -1.56
+    ],
+    "to": [
+     0.1261,
+     2.122,
+     -1.54
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "teeth",
+    "shape": "cone",
+    "color": "#eee6cf",
+    "finish": "satin",
+    "radius": 0.022,
+    "from": [
+     0.122,
+     2.262,
+     -1.67
+    ],
+    "to": [
+     0.1183,
+     2.112,
+     -1.65
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "teeth",
+    "shape": "cone",
+    "color": "#eee6cf",
+    "finish": "satin",
+    "radius": 0.022,
+    "from": [
+     0.108,
+     2.262,
+     -1.78
+    ],
+    "to": [
+     0.1048,
+     2.132,
+     -1.76
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "teeth",
+    "shape": "cone",
+    "color": "#eee6cf",
+    "finish": "satin",
+    "radius": 0.022,
+    "from": [
+     0.088,
+     2.262,
+     -1.88
+    ],
+    "to": [
+     0.0854,
+     2.152,
+     -1.86
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "teeth",
+    "shape": "cone",
+    "color": "#eee6cf",
+    "finish": "satin",
+    "radius": 0.022,
+    "from": [
+     0.06,
+     2.262,
+     -1.97
+    ],
+    "to": [
+     0.0582,
+     2.162,
+     -1.95
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "teeth",
+    "shape": "cone",
+    "color": "#eee6cf",
+    "finish": "satin",
+    "radius": 0.022,
+    "from": [
+     0.022,
+     2.262,
+     -2.04
+    ],
+    "to": [
+     0.0213,
+     2.182,
+     -2.02
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "jaw",
+    "shape": "tube",
+    "color": "#586338",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      2.22,
+      -1.1
+     ],
+     [
+      0,
+      2.06,
+      -1.45
+     ],
+     [
+      0,
+      1.985,
+      -1.88
+     ]
+    ],
+    "radii": [
+     0.15,
+     0.115,
+     0.078
+    ],
+    "scale": [
+     1.08,
+     0.72,
+     1
+    ],
+    "moves": "jaw"
+   },
+   {
+    "name": "jaw under",
+    "shape": "tube",
+    "color": "#b5a676",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      2.13,
+      -1.15
+     ],
+     [
+      0,
+      2,
+      -1.48
+     ],
+     [
+      0,
+      1.95,
+      -1.84
+     ]
+    ],
+    "radii": [
+     0.11,
+     0.085,
+     0.055
+    ],
+    "scale": [
+     1,
+     0.7,
+     1
+    ],
+    "moves": "jaw"
+   },
+   {
+    "name": "jaw mouth",
+    "shape": "tube",
+    "color": "#6d282b",
+    "finish": "satin",
+    "points": [
+     [
+      0,
+      2.22,
+      -1.2
+     ],
+     [
+      0,
+      2.1,
+      -1.5
+     ],
+     [
+      0,
+      2.03,
+      -1.84
+     ]
+    ],
+    "radii": [
+     0.08,
+     0.07,
+     0.045
+    ],
+    "scale": [
+     1.15,
+     0.5,
+     1
+    ],
+    "moves": "jaw"
+   },
+   {
+    "name": "jaw tongue",
+    "shape": "tube",
+    "color": "#b3585c",
+    "finish": "satin",
+    "points": [
+     [
+      0,
+      2.22,
+      -1.2
+     ],
+     [
+      0,
+      2.145,
+      -1.5
+     ],
+     [
+      0,
+      2.1,
+      -1.76
+     ]
+    ],
+    "radii": [
+     0.05,
+     0.055,
+     0.03
+    ],
+    "scale": [
+     1.1,
+     0.5,
+     1
+    ],
+    "moves": "jaw"
+   },
+   {
+    "name": "jaw teeth",
+    "shape": "cone",
+    "color": "#eee6cf",
+    "finish": "satin",
+    "radius": 0.018,
+    "from": [
+     0.108,
+     2.11,
+     -1.42
+    ],
+    "to": [
+     0.1048,
+     2.18,
+     -1.408
+    ],
+    "mirror": "x",
+    "moves": "jaw"
+   },
+   {
+    "name": "jaw teeth",
+    "shape": "cone",
+    "color": "#eee6cf",
+    "finish": "satin",
+    "radius": 0.018,
+    "from": [
+     0.104,
+     2.085,
+     -1.52
+    ],
+    "to": [
+     0.1009,
+     2.175,
+     -1.508
+    ],
+    "mirror": "x",
+    "moves": "jaw"
+   },
+   {
+    "name": "jaw teeth",
+    "shape": "cone",
+    "color": "#eee6cf",
+    "finish": "satin",
+    "radius": 0.018,
+    "from": [
+     0.098,
+     2.062,
+     -1.62
+    ],
+    "to": [
+     0.0951,
+     2.162,
+     -1.608
+    ],
+    "mirror": "x",
+    "moves": "jaw"
+   },
+   {
+    "name": "jaw teeth",
+    "shape": "cone",
+    "color": "#eee6cf",
+    "finish": "satin",
+    "radius": 0.018,
+    "from": [
+     0.088,
+     2.042,
+     -1.72
+    ],
+    "to": [
+     0.0854,
+     2.142,
+     -1.708
+    ],
+    "mirror": "x",
+    "moves": "jaw"
+   },
+   {
+    "name": "jaw teeth",
+    "shape": "cone",
+    "color": "#eee6cf",
+    "finish": "satin",
+    "radius": 0.018,
+    "from": [
+     0.07,
+     2.025,
+     -1.81
+    ],
+    "to": [
+     0.0679,
+     2.115,
+     -1.798
+    ],
+    "mirror": "x",
+    "moves": "jaw"
+   },
+   {
+    "name": "jaw teeth",
+    "shape": "cone",
+    "color": "#eee6cf",
+    "finish": "satin",
+    "radius": 0.018,
+    "from": [
+     0.04,
+     2.015,
+     -1.88
+    ],
+    "to": [
+     0.0388,
+     2.085,
+     -1.868
+    ],
+    "mirror": "x",
+    "moves": "jaw"
+   },
+   {
+    "name": "arm",
+    "shape": "tube",
+    "color": "#647040",
+    "finish": "matte",
+    "points": [
+     [
+      0.22,
+      1.68,
+      -0.76
+     ],
+     [
+      0.31,
+      1.47,
+      -0.84
+     ],
+     [
+      0.3,
+      1.4,
+      -1.06
+     ]
+    ],
+    "radii": [
+     0.11,
+     0.065,
+     0.042
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "arm hand",
+    "shape": "sphere",
+    "color": "#586338",
+    "finish": "matte",
+    "size": [
+     0.09,
+     0.07,
+     0.1
+    ],
+    "at": [
+     0.295,
+     1.39,
+     -1.09
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "arm claw",
+    "shape": "cone",
+    "color": "#1b1a14",
+    "finish": "satin",
+    "radius": 0.02,
+    "from": [
+     0.27,
+     1.385,
+     -1.12
+    ],
+    "to": [
+     0.2625,
+     1.3,
+     -1.2
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "arm claw",
+    "shape": "cone",
+    "color": "#1b1a14",
+    "finish": "satin",
+    "radius": 0.02,
+    "from": [
+     0.325,
+     1.385,
+     -1.12
+    ],
+    "to": [
+     0.334,
+     1.3,
+     -1.2
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "thigh",
+    "shape": "tube",
+    "color": "#647040",
+    "finish": "matte",
+    "points": [
+     [
+      0.24,
+      1.58,
+      0.14
+     ],
+     [
+      0.34,
+      1.22,
+      0.02
+     ],
+     [
+      0.35,
+      0.88,
+      -0.13
+     ]
+    ],
+    "radii": [
+     0.34,
+     0.265,
+     0.14
+    ],
+    "scale": [
+     0.8,
+     1,
+     1
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "thigh stripe",
+    "shape": "tube",
+    "color": "#2c331d",
+    "finish": "matte",
+    "points": [
+     [
+      0.475,
+      1.56,
+      0.25
+     ],
+     [
+      0.525,
+      1.36,
+      0.06
+     ],
+     [
+      0.5,
+      1.22,
+      -0.17
+     ]
+    ],
+    "radii": [
+     0.01,
+     0.034,
+     0.008
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "thigh stripe",
+    "shape": "tube",
+    "color": "#2c331d",
+    "finish": "matte",
+    "points": [
+     [
+      0.49,
+      1.36,
+      0.27
+     ],
+     [
+      0.53,
+      1.16,
+      0.08
+     ],
+     [
+      0.475,
+      1,
+      -0.14
+     ]
+    ],
+    "radii": [
+     0.008,
+     0.032,
+     0.008
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "shin",
+    "shape": "tube",
+    "color": "#586338",
+    "finish": "matte",
+    "points": [
+     [
+      0.35,
+      0.92,
+      -0.13
+     ],
+     [
+      0.35,
+      0.63,
+      0.1
+     ],
+     [
+      0.35,
+      0.34,
+      0.27
+     ],
+     [
+      0.35,
+      0.1,
+      0.12
+     ]
+    ],
+    "radii": [
+     0.15,
+     0.125,
+     0.072,
+     0.075
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "foot",
+    "shape": "tube",
+    "color": "#586338",
+    "finish": "matte",
+    "points": [
+     [
+      0.35,
+      0.11,
+      0.15
+     ],
+     [
+      0.35,
+      0.08,
+      -0.02
+     ],
+     [
+      0.35,
+      0.065,
+      -0.16
+     ]
+    ],
+    "radii": [
+     0.085,
+     0.09,
+     0.075
+    ],
+    "scale": [
+     1.35,
+     1,
+     1
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "toe",
+    "shape": "tube",
+    "color": "#586338",
+    "finish": "matte",
+    "points": [
+     [
+      0.29,
+      0.072,
+      -0.1
+     ],
+     [
+      0.215,
+      0.047,
+      -0.36
+     ]
+    ],
+    "radii": [
+     0.062,
+     0.043
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "toe claw",
+    "shape": "cone",
+    "color": "#1b1a14",
+    "finish": "satin",
+    "radius": 0.034,
+    "from": [
+     0.215,
+     0.055,
+     -0.375
+    ],
+    "to": [
+     0.1745,
+     0.012,
+     -0.53
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "toe",
+    "shape": "tube",
+    "color": "#586338",
+    "finish": "matte",
+    "points": [
+     [
+      0.35,
+      0.072,
+      -0.1
+     ],
+     [
+      0.35,
+      0.047,
+      -0.44
+     ]
+    ],
+    "radii": [
+     0.062,
+     0.043
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "toe claw",
+    "shape": "cone",
+    "color": "#1b1a14",
+    "finish": "satin",
+    "radius": 0.034,
+    "from": [
+     0.35,
+     0.055,
+     -0.455
+    ],
+    "to": [
+     0.35,
+     0.012,
+     -0.61
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "toe",
+    "shape": "tube",
+    "color": "#586338",
+    "finish": "matte",
+    "points": [
+     [
+      0.41,
+      0.072,
+      -0.1
+     ],
+     [
+      0.485,
+      0.047,
+      -0.36
+     ]
+    ],
+    "radii": [
+     0.062,
+     0.043
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "toe claw",
+    "shape": "cone",
+    "color": "#1b1a14",
+    "finish": "satin",
+    "radius": 0.034,
+    "from": [
+     0.485,
+     0.055,
+     -0.375
+    ],
+    "to": [
+     0.5255,
+     0.012,
+     -0.53
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "foot back toe",
+    "shape": "tube",
+    "color": "#586338",
+    "finish": "matte",
+    "points": [
+     [
+      0.33,
+      0.12,
+      0.14
+     ],
+     [
+      0.3,
+      0.06,
+      0.24
+     ]
+    ],
+    "radii": [
+     0.04,
+     0.025
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "foot back claw",
+    "shape": "cone",
+    "color": "#1b1a14",
+    "finish": "satin",
+    "radius": 0.022,
+    "from": [
+     0.3,
+     0.06,
+     0.235
+    ],
+    "to": [
+     0.285,
+     0.015,
+     0.31
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "tail",
+    "shape": "tube",
+    "color": "#647040",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      1.67,
+      0.7
+     ],
+     [
+      0,
+      1.63,
+      1.3
+     ],
+     [
+      0,
+      1.54,
+      2
+     ],
+     [
+      0,
+      1.53,
+      2.7
+     ],
+     [
+      0,
+      1.64,
+      3.3
+     ]
+    ],
+    "radii": [
+     0.34,
+     0.25,
+     0.16,
+     0.085,
+     0.02
+    ],
+    "scale": [
+     0.8,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "tail back",
+    "shape": "tube",
+    "color": "#4a5430",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      1.87,
+      0.75
+     ],
+     [
+      0,
+      1.765,
+      1.3
+     ],
+     [
+      0,
+      1.625,
+      2
+     ],
+     [
+      0,
+      1.57,
+      2.7
+     ]
+    ],
+    "radii": [
+     0.13,
+     0.11,
+     0.075,
+     0.04
+    ],
+    "scale": [
+     1.1,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "tail under",
+    "shape": "tube",
+    "color": "#b5a676",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      1.46,
+      0.72
+     ],
+     [
+      0,
+      1.47,
+      1.25
+     ],
+     [
+      0,
+      1.44,
+      1.9
+     ]
+    ],
+    "radii": [
+     0.16,
+     0.12,
+     0.07
+    ],
+    "scale": [
+     0.85,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "back stripe",
+    "shape": "tube",
+    "color": "#2c331d",
+    "finish": "matte",
+    "points": [
+     [
+      -0.278,
+      1.8349,
+      -0.52
+     ],
+     [
+      -0.1961,
+      2.0349,
+      -0.565
+     ],
+     [
+      0,
+      2.1531,
+      -0.62
+     ],
+     [
+      0.1961,
+      2.0349,
+      -0.565
+     ],
+     [
+      0.278,
+      1.8349,
+      -0.52
+     ]
+    ],
+    "radii": [
+     0.006,
+     0.030600000000000002,
+     0.034,
+     0.030600000000000002,
+     0.006
+    ]
+   },
+   {
+    "name": "back stripe",
+    "shape": "tube",
+    "color": "#2c331d",
+    "finish": "matte",
+    "points": [
+     [
+      -0.3277,
+      1.6494,
+      -0.26
+     ],
+     [
+      -0.2673,
+      1.9557,
+      -0.305
+     ],
+     [
+      0,
+      2.146,
+      -0.36
+     ],
+     [
+      0.2673,
+      1.9557,
+      -0.305
+     ],
+     [
+      0.3277,
+      1.6494,
+      -0.26
+     ]
+    ],
+    "radii": [
+     0.006,
+     0.030600000000000002,
+     0.034,
+     0.030600000000000002,
+     0.006
+    ]
+   },
+   {
+    "name": "back stripe",
+    "shape": "tube",
+    "color": "#2c331d",
+    "finish": "matte",
+    "points": [
+     [
+      -0.3598,
+      1.6284,
+      0
+     ],
+     [
+      -0.2782,
+      1.9357,
+      -0.045
+     ],
+     [
+      0,
+      2.12,
+      -0.1
+     ],
+     [
+      0.2782,
+      1.9357,
+      -0.045
+     ],
+     [
+      0.3598,
+      1.6284,
+      0
+     ]
+    ],
+    "radii": [
+     0.006,
+     0.030600000000000002,
+     0.034,
+     0.030600000000000002,
+     0.006
+    ]
+   },
+   {
+    "name": "back stripe",
+    "shape": "tube",
+    "color": "#2c331d",
+    "finish": "matte",
+    "points": [
+     [
+      -0.3479,
+      1.5472,
+      0.26
+     ],
+     [
+      -0.2894,
+      1.8819,
+      0.215
+     ],
+     [
+      0,
+      2.0908,
+      0.16
+     ],
+     [
+      0.2894,
+      1.8819,
+      0.215
+     ],
+     [
+      0.3479,
+      1.5472,
+      0.26
+     ]
+    ],
+    "radii": [
+     0.006,
+     0.030600000000000002,
+     0.034,
+     0.030600000000000002,
+     0.006
+    ]
+   },
+   {
+    "name": "back stripe",
+    "shape": "tube",
+    "color": "#2c331d",
+    "finish": "matte",
+    "points": [
+     [
+      -0.3242,
+      1.6284,
+      0.52
+     ],
+     [
+      -0.2465,
+      1.8977,
+      0.475
+     ],
+     [
+      0,
+      2.0596,
+      0.42
+     ],
+     [
+      0.2465,
+      1.8977,
+      0.475
+     ],
+     [
+      0.3242,
+      1.6284,
+      0.52
+     ]
+    ],
+    "radii": [
+     0.006,
+     0.030600000000000002,
+     0.034,
+     0.030600000000000002,
+     0.006
+    ]
+   },
+   {
+    "name": "tail stripe",
+    "shape": "tube",
+    "color": "#2c331d",
+    "finish": "matte",
+    "points": [
+     [
+      -0.2415,
+      1.6008,
+      1.05
+     ],
+     [
+      -0.2009,
+      1.8346,
+      1.005
+     ],
+     [
+      0,
+      1.9858,
+      0.95
+     ],
+     [
+      0.2009,
+      1.8346,
+      1.005
+     ],
+     [
+      0.2415,
+      1.6008,
+      1.05
+     ]
+    ],
+    "radii": [
+     0.006,
+     0.028368,
+     0.03152,
+     0.028368,
+     0.006
+    ]
+   },
+   {
+    "name": "tail stripe",
+    "shape": "tube",
+    "color": "#2c331d",
+    "finish": "matte",
+    "points": [
+     [
+      -0.2144,
+      1.6136,
+      1.3
+     ],
+     [
+      -0.1702,
+      1.8072,
+      1.255
+     ],
+     [
+      0,
+      1.9317,
+      1.2
+     ],
+     [
+      0.1702,
+      1.8072,
+      1.255
+     ],
+     [
+      0.2144,
+      1.6136,
+      1.3
+     ]
+    ],
+    "radii": [
+     0.006,
+     0.026208000000000002,
+     0.02912,
+     0.026208000000000002,
+     0.006
+    ]
+   },
+   {
+    "name": "tail stripe",
+    "shape": "tube",
+    "color": "#2c331d",
+    "finish": "matte",
+    "points": [
+     [
+      -0.1849,
+      1.5707,
+      1.55
+     ],
+     [
+      -0.1538,
+      1.7508,
+      1.505
+     ],
+     [
+      0,
+      1.8714,
+      1.45
+     ],
+     [
+      0.1538,
+      1.7508,
+      1.505
+     ],
+     [
+      0.1849,
+      1.5707,
+      1.55
+     ]
+    ],
+    "radii": [
+     0.006,
+     0.024048,
+     0.02672,
+     0.024048,
+     0.006
+    ]
+   },
+   {
+    "name": "tail stripe",
+    "shape": "tube",
+    "color": "#2c331d",
+    "finish": "matte",
+    "points": [
+     [
+      -0.1594,
+      1.5589,
+      1.82
+     ],
+     [
+      -0.1265,
+      1.7043,
+      1.775
+     ],
+     [
+      0,
+      1.802,
+      1.72
+     ],
+     [
+      0.1265,
+      1.7043,
+      1.775
+     ],
+     [
+      0.1594,
+      1.5589,
+      1.82
+     ]
+    ],
+    "radii": [
+     0.006,
+     0.0217152,
+     0.024128,
+     0.0217152,
+     0.006
+    ]
+   },
+   {
+    "name": "tail stripe",
+    "shape": "tube",
+    "color": "#2c331d",
+    "finish": "matte",
+    "points": [
+     [
+      -0.1267,
+      1.4986,
+      2.1
+     ],
+     [
+      -0.111,
+      1.6326,
+      2.055
+     ],
+     [
+      0,
+      1.73,
+      2
+     ],
+     [
+      0.111,
+      1.6326,
+      2.055
+     ],
+     [
+      0.1267,
+      1.4986,
+      2.1
+     ]
+    ],
+    "radii": [
+     0.006,
+     0.019295999999999997,
+     0.021439999999999997,
+     0.019295999999999997,
+     0.006
+    ]
+   },
+   {
+    "name": "tail stripe",
+    "shape": "tube",
+    "color": "#2c331d",
+    "finish": "matte",
+    "points": [
+     [
+      -0.1019,
+      1.5026,
+      2.4
+     ],
+     [
+      -0.0892,
+      1.6111,
+      2.355
+     ],
+     [
+      0,
+      1.6936,
+      2.3
+     ],
+     [
+      0.0892,
+      1.6111,
+      2.355
+     ],
+     [
+      0.1019,
+      1.5026,
+      2.4
+     ]
+    ],
+    "radii": [
+     0.006,
+     0.016704000000000004,
+     0.018560000000000004,
+     0.016704000000000004,
+     0.006
+    ]
+   },
+   {
+    "name": "neck spike",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.055,
+    "from": [
+     0,
+     2.38,
+     -0.98
+    ],
+    "to": [
+     0,
+     2.56,
+     -0.91
+    ],
+    "scale": [
+     0.5,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "neck spike",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.055,
+    "from": [
+     0,
+     2.23,
+     -0.8
+    ],
+    "to": [
+     0,
+     2.43,
+     -0.73
+    ],
+    "scale": [
+     0.5,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "back spike",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.055,
+    "from": [
+     0,
+     2.12,
+     -0.62
+    ],
+    "to": [
+     0,
+     2.33,
+     -0.55
+    ],
+    "scale": [
+     0.5,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "back spike",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.055,
+    "from": [
+     0,
+     2.08,
+     -0.42
+    ],
+    "to": [
+     0,
+     2.31,
+     -0.35
+    ],
+    "scale": [
+     0.5,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "back spike",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.055,
+    "from": [
+     0,
+     2.05,
+     -0.2
+    ],
+    "to": [
+     0,
+     2.29,
+     -0.13
+    ],
+    "scale": [
+     0.5,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "back spike",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.055,
+    "from": [
+     0,
+     2.04,
+     0.04
+    ],
+    "to": [
+     0,
+     2.28,
+     0.11
+    ],
+    "scale": [
+     0.5,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "back spike",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.055,
+    "from": [
+     0,
+     2.01,
+     0.28
+    ],
+    "to": [
+     0,
+     2.24,
+     0.35
+    ],
+    "scale": [
+     0.5,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "back spike",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.055,
+    "from": [
+     0,
+     1.97,
+     0.52
+    ],
+    "to": [
+     0,
+     2.19,
+     0.59
+    ],
+    "scale": [
+     0.5,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "tail spike",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.055,
+    "from": [
+     0,
+     1.935,
+     0.8
+    ],
+    "to": [
+     0,
+     2.135,
+     0.87
+    ],
+    "scale": [
+     0.5,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "tail spike",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.055,
+    "from": [
+     0,
+     1.87,
+     1.05
+    ],
+    "to": [
+     0,
+     2.06,
+     1.12
+    ],
+    "scale": [
+     0.5,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "tail spike",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.055,
+    "from": [
+     0,
+     1.805,
+     1.32
+    ],
+    "to": [
+     0,
+     1.985,
+     1.39
+    ],
+    "scale": [
+     0.5,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "tail spike",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.055,
+    "from": [
+     0,
+     1.74,
+     1.6
+    ],
+    "to": [
+     0,
+     1.9,
+     1.67
+    ],
+    "scale": [
+     0.5,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "tail spike",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.055,
+    "from": [
+     0,
+     1.67,
+     1.88
+    ],
+    "to": [
+     0,
+     1.82,
+     1.95
+    ],
+    "scale": [
+     0.5,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "tail spike",
+    "shape": "cone",
+    "color": "#8a4b2b",
+    "finish": "matte",
+    "radius": 0.055,
+    "from": [
+     0,
+     1.62,
+     2.16
+    ],
+    "to": [
+     0,
+     1.75,
+     2.23
+    ],
+    "scale": [
+     0.5,
+     1,
+     1
+    ]
+   }
+  ],
+  "length": 8,
+  "hunts": true
+ },
+ "small": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAPCElEQVR4nO1cWVdTWRau137oql7lUCKoKEKAkARCQgYSbsgAAcIQxgBJGGQGtVTAqbpvTWqVVWppaU3dVd2r+6F79XOtHlY/3J+2e3/75kacQEutoJ5vrbMyJ+d+e+9v77PPgbfeUlBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUHgEC2fbjcnFoF7qebxxWDkf1+fej1BHf4NR0ol81l3/RlkfxC9txCi/HKKhnEcr9XzeutXnMD5nI3w94NSTgy69e7hRbhdeI8OcOK1pS+tRY2UzTvNnIpQ54ae+TFNpyb/R26DdHXDSV30Oyqed1JtxU/9EM/WPN9PH/Pz0oIu6hlzUM9Jo5JZaX9hk8btPeu12v2Pb32FHeeLr13vs2vH69/SG5kPiOJXV72qp0SZ9dMZnLG/GaPFclKbXwjSc91LX4Pa/86uAPd74mMlfmfZRfiUsExyY9NAZJh5G+bijlubZU7KLQZo52Ubjc/5nmvSXKXvx/ettVcX7/L0PRNZm3GY4W47Icx8lbIbdXaE3+irl8WasxnB4Dhn8WLubdmlTrUfJ6T0smn2zt0G3OcoMF3929pSmsZSKs7TGa6ilrYqGp1poYj7IHt8u85+YD1BqxEWJPnvpyV/1H9Gustf3jDTRBo901sve0UYXOCndS7voWlcdzY420tRqiI0TounVMML2mZLVVqLZO4v3P+2speJ7Mm5jpa+BwgkbiKWNWA35I8epOXiU6hrLaS7rEeLamdwsjxWeQ8+wi+xNFbTO0TnF8+oda5LX4UBc0RQlBu/D3PH59GQzRbtrydN6pPTkA+dZ43vH3OLxW8mH52/01FOqtVJI5/KMPT9AkwsBGmGPetx3bbRVCblbpYXv65ej1fL8erTamAkdJYfnMCX9lbTU20CcY+R7QZoQd66dfyNI9UxsJFknRKbYAVhOOAJbaZ4fa2w49nBiPaexWR/VOg8KuahkODqprcNGM3wdIB3zdgeOCPHs8RSMVu2efMZJVoPepye9Qn4f3z/DF6nHbTQ346Ofbzjp5nmHXMQYP4Zmjkx5OTc0kZasFZLZUHLLCVxbbDks99dZLtiLdc4b+iqTOMRR5I9UU4a9e3LQyYTi83XEkkEdA+ZjEIqKZKv3wgD3iQ2IUUD6LMsIImV0uoWmmGTR8iGn3EdF0znQIIbA6wMTbjZYDYXixw134PDu8HoA5INwEA/v5wRFrJ80zd6HC4ZW3rvcgAqBX2sRD8LoHWukeG89h3odzSRs+pVknc4yoH3SUWu0ddbqsZSdTjOpIDjQXk2dSOocYRid/LyfnwPhGIl+BzlYbhIsPUjyIBsejt8X7+Y5gXTcImn6I1XUze8DyYMsSR1MND4Dsj0cqRmOBsx1KO8RI3CCZUNVs4wd3j1eD/DFFsnvn/DQHHsbvA9JavZUIXTZEAjvobxXjICkBc9HGIfi1RRhr46yRA2yVrMx6X2Wkgjrr0V6X6ZZBiQG3g8DWKRD2/EZkI7v4OQqvwPiMRfMAYQj7yTTDv4OJ2WXWqUI4MWSRAPITnHUwPthDBCOefbwPDv67eQNV5I3VFnahdXjwMlW6+PyEuSnmBR42uJ6VG6RyIrE5zxCeDeHdixVL6GM+4iAbk5qbZ02SXjxXjt7okMMibIV5HMl84DnIxp82n3SreoECRK/2RqrJq54JOpAPojPLZuEw8Or6vbze30SCTCYSXqzaH1q1CWeDseIJG3sAFVIsIbbf2j3yI0FvmANiQwGQGm2zIsR6C0unOt7uchBJr6Xkx48Ksoyg1s8Ng1Rx97oEAOBeM4DQghkB8bA94JweLmzIC0W6d7QMfLwAOGINHwWUWjJTThRIzqOecDbQTwMBEmB3GFekMCt84GnR7psFDRJ52R7WHe1VOw+4oH9+97RcEFrFzto7UKi6PWQG4Q0vArenWB9t8IZyRcXLprfVctE1EroY1gESWLmZAdJ8oaPCeGQnWC0WioXfLdZPQXFy3ELo/NqlAn1yBxQsaCySnLUbCUe3w3SYRxIIAyEucER2jpqyNd2lLQIv9bl2l0a/zhwJaDD0yd5QTJ+IiClJYhBwgLx8CZcHC4cJOHCUf4tLKWLIY5EDe/HwGdhPEiG5cWo13OcIFFKIplCImAYqWp49KL64RJy9XxcHGGFb1H1wADwfCRZfLclMZBA1PBCek+dVDPwdtZ2eDsvynaptz8OTLAGclFBQFtxkQhj6Cb0Ha/B++D5a6kg3fhiU+RCnkMuGHZKWSdjxieVB3QayRJGwIBGQ1ogMVaNLosoJNei1Njo1OUOOnmpg1Y5EpfWY/IaZAeyhnmBeHg8EjCID8WOU0tYSKdEot5o3K0ysxNYRmT1COIRziATngfyUV3c2VigK8Md9P13Ov375x9ECkACJAhShGixJCdTaE3I6piNYFYtYVnyi6xwtGEE24+LF1uPYVCQDxlEQwwRgPdjHvj+/nG3GXH8m/D4FpaZaKyWYrE6Y2os9GoSbwGSMia1so+rFrfIyq31Ofr20in6oStFP165SPPTQfrnP27R9HwnZbNBOrOUFCmCVyJSIA0wAr4Hq2IQly8sgPIcERb5WBQ9sEhi4+AxtB8SJE0xvi9rjrVwUfaQa4rVTPAIDfV5jNzIi2sAlhxMiFzM3/96W1uzO40buQyt25303ZVz9L///CSeffPGJsUTdXTrkyz95c4S3bs+bZagYgi3lKiImnF+L4yASMAAiYgEGMR6LltI5LlCHQ/SrdWuteAzKzC/5CJIjteUm1ff47fDfMxlnKlz0PdX18V7//uvn2hyKkGZMR/lx1qND84O0L3PpunPdxbpb/eW6c5neZEGkDQ85RXPRiSBOOQDa4BMGGLrc5AdDETA1nwg/Zpls0kGWcMiyqcdpZ6kc/dXNc8DEAhJgKeCQFQZp1c6aT4fMWbHw2Y/Z6Xb+PLDCfrui1n68at5+un2At26kiuWoCDMygdmYjbzgpSRkLktzyM5Y8A4IF76OVjt8hzwHIxU6M3vni7ly0Q4UW1YpeXURIh+f3bgEY9byEW0y2f6CUa4e21KDAEjoF4fKtTnyAkgEUkV0mKRDolCrkCLYEiSt1cSrFm2ajKsPAFZguHw/jivuEvBR8mQHQ5u620z2TDBCNf/kKGv2Qh/vDlHt6/laWU5JtURDICu5VJhUYdOKQyDUrZvrElureSN3IH8YFVDMBzkBzkEUYLvS/S9Plufzw1IQX4uRGuzcfpwY5BufDRJ31yfoT/dmpe8ADkCwSDVbOJp4sVYL4BMRBgSN0pQaLsVLdD9mULJmiu0HGA4lMEcmcoAFniBJBvXc5Maba710NXLo/TVpzn65vMZ+v7LE/TDjTmamDSrICuhokqKchWDHhKqGawfsMLuYKmDzDwcAab+B4R8rBdKfc27BvNn23W0CiAv4zm/sZhvp0un++jqpVGJhDtX8/TphWH6aHNIkueJgqaDSH/kmNTwrbx6Rb8GA0bAqtnsdpobKjAGDADJQvcU73cV9oPfaKxeSGhoEYAglg/pp09nwsbyVJQunuolfT1N55a7aHk6SudPpmhqNlTMAZtneugul67IF7ev5OnkYoJGh81dKej9AwbgCED7IdxhI3ewkkLxGrSdX/8KaDtwtaKBKKxyWccfIGNyKKDlRoI6J249OxTg1WmQuFKi1bMJqYJgsGsfjMmAXF25OCJR8gkPVEZW465YAa2GZF/B13ZMcgna1aW67l2DY9X7jfKDe59q7xRGWDjdTmsXE7KwymR9tLHaw6ObeA0hUXJ2KUnLs1GRKXg7vN7qGaGcRRmM1yBdda6Db7YBDpbtEdL37nn7qWSAiTewjYkkmhpwESIiP9pKU8URkjGWNveTUe1A85ELrD4/FnH97P0+rYqq7QeU/j8tsMDC6hW1PjwZrYfRbAsNDjVTOu2m8bRfnxj06+Npn54Z8Glo5mWkbxQstikgSzAC9gfqm8p3397tbgVHil524F0DG+UgEoTCu00psaPqecSTsRZAXpnA7tiJ++RDerAhX4rreKVxvHa/bq2Erb3a7sJ2IY9HvBmLMmtb0trGxOcb3OWcfN+A3s/LAPZjcSIBrQZrv9hceDUgEh4g1dpfNnfjWqUtgd0vv3ZMSc8vhb2pTLMWWVj94gAUDBE3N/UfIBaEZ+b8xf0BRAHywsOlrsIzor7xgOZoPsgr2Ao5oQAjoAWBE2tbowBGglxZ+wiIms60yJXS/+cFjFDfVEZN/kM4+CpRgPqeI6EYBTiNDM2HIfAaekVb5EqVn88LliO9gSOhJXxUej/SkONhvR5or9JgHEQKTjeYRxvv54xSzv21ARvBsKRIGnFyIrm6KENOb7nW4C4jvi0aAYm7cB5JRcGLAMuRAZJxTBAEP7wmELlqPEAuNgK6plrSJlGQYCOUas6vHdgABjxcStOu2kc8G9WTfYuRIFU4ahhJ2lRF9CKQGnHpqHhQ+3Oyfay0QK6cnnKRq1DclCut06Zk6EVAzpbiLFDWA5l5oldDrhAJOG6IBP24FobCM2JgolmXc0FsALQfdno/qieXt8KKArUqfl6MFDZezL8f2PmEA7wehsJBXM4DygC/FEy4jkYbyMdmy/h8AP2eHZMqr4zlczhhlxx0KAl6VrDHaxPzAcMiXg5asQQhErqHnTt6tHXEHQe3OBpUFfS0YNI0Jt2Q856rhTM+OOO5EChsstiMI1Xv6u/t/90TSR3Oe3WQj3yhekJPCSZdB9HwcJAnf96ErcbCc+j34A/kdvoe9nzDOtYOCeKyVcnPTjhUsc+IJGvFy3NbTjRbe7wsIQYWWdt9x1DOo6MdPVWQLOvfBySfomJ6Y1FRvk9jKTHe/u1v9GpbGcV67HJEHcdJfOHjlM42o/ezrQezt+vYA4Cx7ktWq3X8BSWo0v+dUFG+V8NecI19v24+3qfv2/uOvrXhthVI0NOrYd36Jx9IzrnCQBThL3TQC0KT7te9ktcEhw89+RQbXuvoM/eBs4WjKCg1QTwkB0mXc4XS/ZcBRAmio6GpwoBE4Q8z0O0Mx21CPppvDo/y+peOg2V7jL173tZbwpX6vn3vsHztUe2GXwsPn67bTq4UFBQUFBQUFBQUFBQUFBQUFBReFfwfUaM1FQ+YTw4AAAAASUVORK5CYII="
+}

@@ -19,7 +19,7 @@ const HOUR = 3600e3
 const RATE = { person: [40, HOUR], all: [1500, HOUR], ask: [240, 60e3], page: [60, 60e3] }, MINE = 60, MOST = 3000
 /// Kilometres around the visitor from which added things are told. Farther than one sees, for one may fly.
 const ROUND = 100
-const TABLES = `pragma journal_mode = wal; pragma foreign_keys = on; pragma secure_delete = on;
+export const TABLES = `pragma journal_mode = wal; pragma foreign_keys = on; pragma secure_delete = on;
   create table if not exists assets (id text primary key, kind text not null, name text not null, region text not null, place text, owner text, made integer not null, rev integer not null) without rowid;
   create table if not exists versions (asset text not null references assets on delete cascade, rev integer not null, recipe text not null, mesh text, facts text not null, note text, owner text, who text, at integer not null, state text not null default 'live', primary key (asset, rev)) without rowid;
   create table if not exists gone (id text primary key) without rowid;

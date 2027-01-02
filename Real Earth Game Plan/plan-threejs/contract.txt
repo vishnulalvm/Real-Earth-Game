@@ -314,6 +314,10 @@ SOURCES
   They are laid over the near ground while it is drawn (src/ground/sharp.ts). Nothing reads them: no plant, house, height or map is made from them.
   While Google's look is on the screen, our own land and map are not, not even small in a corner: Google forbids its content next to another map. Own things (jeep, people, rain) may stand in it.
 
+WHAT PLAYERS MADE, IN GIT
+  The folder players/ is a copy of what players made, because store/ is not in git. "node tools/players.mjs save" writes it anew, "node tools/players.mjs back" brings into store/ what is missing there and changes nothing else. Start the game again after "back".
+  Git is open to everybody, so these never go in: where a thing stands, things that are only for their owner or stand nowhere, cards (they can have a phone number), links of AIs, keys. After "back" a thing is in "My assets" of the same browser, and its owner has to put it down again.
+
 WEATHER STATIONS OF USERS
   openGiving may give back stations(lat, lon) -> [{lat, lon, time, temperature?, humidity?, rain?, wind?, from?, quality}], checked readings of the last 90 minutes up to 25 km away.
   Units as in /api/weather, time as text or milliseconds, quality 1..100. The server blends them over the public weather: all of it under 3 km, nothing beyond 25 km.

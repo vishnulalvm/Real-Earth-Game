@@ -1,0 +1,798 @@
+{
+ "id": "7On4ck8xxc6-bxsw",
+ "owner": "d17a5dc59cd41a9a0bfa0dc76f538ba4befe9d753f94483c89ada449cd170adf",
+ "short": "my-pet-dog-1f8c",
+ "kind": "thing",
+ "name": "My pet dog",
+ "what": "dog",
+ "rev": 1,
+ "made": 1798882221668,
+ "changed": 1798882221668,
+ "file": "1e7d1c23dc83d0532fe7b3c8.glb",
+ "facts": {
+  "wide": 0.975,
+  "high": 0.809,
+  "size": [
+   0.28,
+   0.81,
+   0.98
+  ],
+  "triangles": 14328,
+  "parts": 54,
+  "rider": null,
+  "life": {
+   "is": "animal",
+   "way": "walks",
+   "hunts": false,
+   "pet": true,
+   "high": 0.433,
+   "long": 0.975,
+   "wide": 0.14,
+   "legs": 4
+  },
+  "notes": []
+ },
+ "raw": {
+  "name": "My pet dog",
+  "what": "dog",
+  "parts": [
+   {
+    "name": "body",
+    "shape": "tube",
+    "color": "#b0773f",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      0.44,
+      -0.275
+     ],
+     [
+      0,
+      0.42,
+      -0.16
+     ],
+     [
+      0,
+      0.435,
+      0
+     ],
+     [
+      0,
+      0.458,
+      0.13
+     ],
+     [
+      0,
+      0.462,
+      0.25
+     ]
+    ],
+    "radii": [
+     0.086,
+     0.12,
+     0.104,
+     0.086,
+     0.084
+    ],
+    "scale": [
+     0.84,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "back",
+    "shape": "tube",
+    "color": "#835227",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      0.49,
+      -0.24
+     ],
+     [
+      0,
+      0.492,
+      -0.12
+     ],
+     [
+      0,
+      0.49,
+      0.02
+     ],
+     [
+      0,
+      0.5,
+      0.16
+     ],
+     [
+      0,
+      0.5,
+      0.27
+     ]
+    ],
+    "radii": [
+     0.04,
+     0.052,
+     0.053,
+     0.048,
+     0.036
+    ],
+    "scale": [
+     1.15,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "chest",
+    "shape": "sphere",
+    "color": "#efe5d2",
+    "finish": "matte",
+    "size": [
+     0.128,
+     0.21,
+     0.15
+    ],
+    "at": [
+     0,
+     0.415,
+     -0.283
+    ]
+   },
+   {
+    "name": "belly",
+    "shape": "sphere",
+    "color": "#e0c397",
+    "finish": "matte",
+    "size": [
+     0.135,
+     0.09,
+     0.34
+    ],
+    "at": [
+     0,
+     0.37,
+     -0.03
+    ]
+   },
+   {
+    "name": "neck",
+    "shape": "tube",
+    "color": "#b0773f",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      0.45,
+      -0.19
+     ],
+     [
+      0,
+      0.525,
+      -0.295
+     ],
+     [
+      0,
+      0.6,
+      -0.36
+     ]
+    ],
+    "radii": [
+     0.1,
+     0.08,
+     0.062
+    ]
+   },
+   {
+    "name": "neck back",
+    "shape": "tube",
+    "color": "#835227",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      0.52,
+      -0.18
+     ],
+     [
+      0,
+      0.585,
+      -0.265
+     ],
+     [
+      0,
+      0.645,
+      -0.325
+     ]
+    ],
+    "radii": [
+     0.045,
+     0.04,
+     0.03
+    ]
+   },
+   {
+    "name": "neck throat",
+    "shape": "tube",
+    "color": "#efe5d2",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      0.42,
+      -0.3
+     ],
+     [
+      0,
+      0.49,
+      -0.343
+     ],
+     [
+      0,
+      0.565,
+      -0.39
+     ]
+    ],
+    "radii": [
+     0.058,
+     0.048,
+     0.036
+    ]
+   },
+   {
+    "name": "collar",
+    "shape": "torus",
+    "color": "#b3261e",
+    "finish": "satin",
+    "axis": "y",
+    "radius": 0.079,
+    "tube_radius": 0.011,
+    "at": [
+     0,
+     0.552,
+     -0.331
+    ],
+    "turn": [
+     -40,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "collar tag",
+    "shape": "cylinder",
+    "color": "#d9a62e",
+    "finish": "metal",
+    "radius": 0.019,
+    "height": 0.008,
+    "axis": "z",
+    "at": [
+     0,
+     0.478,
+     -0.402
+    ],
+    "turn": [
+     -12,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "head",
+    "shape": "sphere",
+    "color": "#b0773f",
+    "finish": "matte",
+    "size": [
+     0.165,
+     0.15,
+     0.185
+    ],
+    "at": [
+     0,
+     0.642,
+     -0.395
+    ]
+   },
+   {
+    "name": "head top",
+    "shape": "sphere",
+    "color": "#835227",
+    "finish": "matte",
+    "size": [
+     0.115,
+     0.05,
+     0.15
+    ],
+    "at": [
+     0,
+     0.697,
+     -0.375
+    ]
+   },
+   {
+    "name": "head cheek",
+    "shape": "sphere",
+    "color": "#e0c397",
+    "finish": "matte",
+    "size": [
+     0.07,
+     0.085,
+     0.11
+    ],
+    "at": [
+     0.045,
+     0.617,
+     -0.425
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "muzzle",
+    "shape": "capsule",
+    "color": "#e0c397",
+    "finish": "matte",
+    "radius": 0.055,
+    "radius2": 0.04,
+    "from": [
+     0,
+     0.628,
+     -0.43
+    ],
+    "to": [
+     0,
+     0.62,
+     -0.545
+    ]
+   },
+   {
+    "name": "muzzle bridge",
+    "shape": "capsule",
+    "color": "#b0773f",
+    "finish": "matte",
+    "radius": 0.036,
+    "radius2": 0.024,
+    "from": [
+     0,
+     0.662,
+     -0.44
+    ],
+    "to": [
+     0,
+     0.645,
+     -0.545
+    ]
+   },
+   {
+    "name": "nose",
+    "shape": "sphere",
+    "color": "#15100f",
+    "finish": "shiny",
+    "size": [
+     0.048,
+     0.036,
+     0.032
+    ],
+    "at": [
+     0,
+     0.643,
+     -0.543
+    ]
+   },
+   {
+    "name": "jaw",
+    "shape": "capsule",
+    "color": "#efe5d2",
+    "finish": "matte",
+    "radius": 0.036,
+    "radius2": 0.027,
+    "from": [
+     0,
+     0.592,
+     -0.425
+    ],
+    "to": [
+     0,
+     0.578,
+     -0.53
+    ]
+   },
+   {
+    "name": "jaw tongue",
+    "shape": "sphere",
+    "color": "#d9737c",
+    "finish": "satin",
+    "size": [
+     0.036,
+     0.014,
+     0.075
+    ],
+    "at": [
+     0,
+     0.588,
+     -0.515
+    ],
+    "turn": [
+     -10,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "eye",
+    "shape": "sphere",
+    "color": "#15100f",
+    "finish": "shiny",
+    "radius": 0.015,
+    "at": [
+     0.05,
+     0.664,
+     -0.466
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "eye light",
+    "shape": "sphere",
+    "color": "#ffffff",
+    "finish": "glow",
+    "radius": 0.004,
+    "at": [
+     0.0535,
+     0.671,
+     -0.4785
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "head eyebrow",
+    "shape": "sphere",
+    "color": "#e0c397",
+    "finish": "matte",
+    "size": [
+     0.028,
+     0.013,
+     0.018
+    ],
+    "at": [
+     0.04,
+     0.69,
+     -0.455
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "ear",
+    "shape": "tube",
+    "color": "#835227",
+    "finish": "matte",
+    "points": [
+     [
+      0.045,
+      0.69,
+      -0.365
+     ],
+     [
+      0.068,
+      0.745,
+      -0.36
+     ],
+     [
+      0.08,
+      0.8,
+      -0.378
+     ]
+    ],
+    "radii": [
+     0.044,
+     0.036,
+     0.009
+    ],
+    "scale": [
+     1,
+     1,
+     0.5
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "ear inside",
+    "shape": "tube",
+    "color": "#d8a08c",
+    "finish": "matte",
+    "points": [
+     [
+      0.05,
+      0.703,
+      -0.387
+     ],
+     [
+      0.068,
+      0.743,
+      -0.381
+     ],
+     [
+      0.077,
+      0.782,
+      -0.389
+     ]
+    ],
+    "radii": [
+     0.027,
+     0.023,
+     0.006
+    ],
+    "scale": [
+     1,
+     1,
+     0.35
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "front leg",
+    "shape": "tube",
+    "color": "#b0773f",
+    "finish": "matte",
+    "points": [
+     [
+      0.052,
+      0.42,
+      -0.2
+     ],
+     [
+      0.064,
+      0.3,
+      -0.19
+     ],
+     [
+      0.069,
+      0.2,
+      -0.195
+     ],
+     [
+      0.07,
+      0.045,
+      -0.2
+     ]
+    ],
+    "radii": [
+     0.06,
+     0.035,
+     0.027,
+     0.022
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "front leg sock",
+    "shape": "tube",
+    "color": "#efe5d2",
+    "finish": "matte",
+    "points": [
+     [
+      0.07,
+      0.15,
+      -0.197
+     ],
+     [
+      0.07,
+      0.09,
+      -0.199
+     ],
+     [
+      0.07,
+      0.03,
+      -0.203
+     ]
+    ],
+    "radii": [
+     0.023,
+     0.0255,
+     0.026
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "front paw",
+    "shape": "sphere",
+    "color": "#efe5d2",
+    "finish": "matte",
+    "size": [
+     0.058,
+     0.042,
+     0.085
+    ],
+    "at": [
+     0.07,
+     0.021,
+     -0.218
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "front toe",
+    "shape": "sphere",
+    "color": "#efe5d2",
+    "finish": "matte",
+    "radius": 0.0125,
+    "at": [
+     0.054,
+     0.0135,
+     -0.255
+    ],
+    "repeat": {
+     "count": 3,
+     "step": [
+      0.016,
+      0,
+      0
+     ]
+    },
+    "mirror": "x"
+   },
+   {
+    "name": "hind leg",
+    "shape": "tube",
+    "color": "#b0773f",
+    "finish": "matte",
+    "points": [
+     [
+      0.054,
+      0.43,
+      0.215
+     ],
+     [
+      0.07,
+      0.3,
+      0.165
+     ],
+     [
+      0.07,
+      0.185,
+      0.275
+     ],
+     [
+      0.07,
+      0.05,
+      0.262
+     ]
+    ],
+    "radii": [
+     0.088,
+     0.054,
+     0.027,
+     0.022
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "hind leg sock",
+    "shape": "tube",
+    "color": "#efe5d2",
+    "finish": "matte",
+    "points": [
+     [
+      0.07,
+      0.13,
+      0.27
+     ],
+     [
+      0.07,
+      0.08,
+      0.265
+     ],
+     [
+      0.07,
+      0.03,
+      0.258
+     ]
+    ],
+    "radii": [
+     0.0235,
+     0.025,
+     0.0255
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "hind paw",
+    "shape": "sphere",
+    "color": "#efe5d2",
+    "finish": "matte",
+    "size": [
+     0.056,
+     0.042,
+     0.085
+    ],
+    "at": [
+     0.07,
+     0.021,
+     0.243
+    ],
+    "mirror": "x"
+   },
+   {
+    "name": "hind toe",
+    "shape": "sphere",
+    "color": "#efe5d2",
+    "finish": "matte",
+    "radius": 0.012,
+    "at": [
+     0.054,
+     0.013,
+     0.207
+    ],
+    "repeat": {
+     "count": 3,
+     "step": [
+      0.016,
+      0,
+      0
+     ]
+    },
+    "mirror": "x"
+   },
+   {
+    "name": "tail",
+    "shape": "tube",
+    "color": "#b0773f",
+    "finish": "matte",
+    "points": [
+     [
+      0,
+      0.5,
+      0.29
+     ],
+     [
+      0,
+      0.59,
+      0.375
+     ],
+     [
+      0,
+      0.685,
+      0.375
+     ],
+     [
+      0,
+      0.725,
+      0.305
+     ],
+     [
+      0,
+      0.69,
+      0.245
+     ]
+    ],
+    "radii": [
+     0.034,
+     0.033,
+     0.031,
+     0.026,
+     0.014
+    ]
+   },
+   {
+    "name": "tail tip",
+    "shape": "sphere",
+    "color": "#efe5d2",
+    "finish": "matte",
+    "size": [
+     0.045,
+     0.06,
+     0.055
+    ],
+    "at": [
+     0,
+     0.697,
+     0.252
+    ]
+   }
+  ],
+  "pet": true
+ },
+ "small": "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"
+}

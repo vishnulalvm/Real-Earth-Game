@@ -1,0 +1,4580 @@
+{
+ "id": "aK53x_kvCFjq08U5",
+ "owner": "d17a5dc59cd41a9a0bfa0dc76f538ba4befe9d753f94483c89ada449cd170adf",
+ "short": "kerala-house-2-bedrooms-9fd7",
+ "kind": "thing",
+ "name": "Kerala house, 2 bedrooms",
+ "what": "house",
+ "rev": 1,
+ "made": 1798882925031,
+ "changed": 1798882925030,
+ "file": "8ae800de154a57360b3e716c.glb",
+ "facts": {
+  "wide": 11.75,
+  "high": 5.74,
+  "size": [
+   11.5,
+   5.74,
+   11.75
+  ],
+  "triangles": 24806,
+  "parts": 292,
+  "rider": null,
+  "life": null,
+  "notes": [
+   "parts[58] (\"name board\"): letters that are not Latin are grey blocks in this picture. In the game they are written properly."
+  ],
+  "rooms": [
+   [
+    0.45,
+    3.45
+   ]
+  ]
+ },
+ "raw": {
+  "name": "Kerala house, 2 bedrooms",
+  "what": "house",
+  "parts": [
+   {
+    "name": "base",
+    "shape": "box",
+    "color": "#8a7c6c",
+    "finish": "matte",
+    "size": [
+     10.6,
+     0.45,
+     10.5
+    ],
+    "at": [
+     0,
+     0.225,
+     -0.95
+    ],
+    "round": 0
+   },
+   {
+    "name": "veranda floor",
+    "shape": "box",
+    "color": "#93402f",
+    "finish": "satin",
+    "size": [
+     10.5,
+     0.03,
+     2.15
+    ],
+    "at": [
+     0,
+     0.455,
+     -5.075
+    ],
+    "round": 0
+   },
+   {
+    "name": "step",
+    "shape": "box",
+    "color": "#9a8b79",
+    "finish": "matte",
+    "size": [
+     2.2,
+     0.16,
+     0.45
+    ],
+    "at": [
+     -0.9,
+     0.08,
+     -6.725
+    ],
+    "round": 0
+   },
+   {
+    "name": "step",
+    "shape": "box",
+    "color": "#9a8b79",
+    "finish": "matte",
+    "size": [
+     2.2,
+     0.31,
+     0.4
+    ],
+    "at": [
+     -0.9,
+     0.155,
+     -6.35
+    ],
+    "round": 0
+   },
+   {
+    "name": "side step",
+    "shape": "box",
+    "color": "#9a8b79",
+    "finish": "matte",
+    "size": [
+     0.5,
+     0.25,
+     1.1
+    ],
+    "at": [
+     -5.5,
+     0.125,
+     1.2
+    ],
+    "round": 0
+   },
+   {
+    "name": "room",
+    "shape": "room",
+    "size": [
+     10,
+     3,
+     8
+    ],
+    "wall": 0.2,
+    "at": [
+     0,
+     0.45,
+     0
+    ],
+    "color": "#eadcb4",
+    "inside_color": "#f1ebdc",
+    "floor_color": "#b98a68",
+    "frame_color": "#5a3a24",
+    "openings": [
+     {
+      "side": "front",
+      "at": -0.9,
+      "width": 1.1,
+      "height": 2.15,
+      "fill": "door"
+     },
+     {
+      "side": "front",
+      "at": -3.2,
+      "width": 1.5,
+      "height": 1.25,
+      "bottom": 0.95,
+      "fill": "glass"
+     },
+     {
+      "side": "front",
+      "at": 3,
+      "width": 1.5,
+      "height": 1.25,
+      "bottom": 0.95,
+      "fill": "glass"
+     },
+     {
+      "side": "right",
+      "at": -1.9,
+      "width": 1.4,
+      "height": 1.25,
+      "bottom": 0.95,
+      "fill": "glass"
+     },
+     {
+      "side": "right",
+      "at": 2.3,
+      "width": 1.3,
+      "height": 1.25,
+      "bottom": 0.95,
+      "fill": "glass"
+     },
+     {
+      "side": "back",
+      "at": 3,
+      "width": 1.4,
+      "height": 1.25,
+      "bottom": 0.95,
+      "fill": "glass"
+     },
+     {
+      "side": "back",
+      "at": -3.3,
+      "width": 1.2,
+      "height": 1,
+      "bottom": 1.15,
+      "fill": "glass"
+     },
+     {
+      "side": "back",
+      "at": -0.3,
+      "width": 0.6,
+      "height": 0.5,
+      "bottom": 1.95,
+      "fill": "glass"
+     },
+     {
+      "side": "left",
+      "at": -2.45,
+      "width": 1.5,
+      "height": 1.25,
+      "bottom": 0.95,
+      "fill": "glass"
+     },
+     {
+      "side": "left",
+      "at": 1.2,
+      "width": 0.95,
+      "height": 2.1,
+      "fill": "door"
+     }
+    ]
+   },
+   {
+    "name": "inner wall",
+    "shape": "box",
+    "color": "#f1ebdc",
+    "finish": "matte",
+    "size": [
+     0.1,
+     2.89,
+     2.57
+    ],
+    "at": [
+     1.05,
+     1.945,
+     -2.535
+    ],
+    "round": 0
+   },
+   {
+    "name": "inner wall",
+    "shape": "box",
+    "color": "#f1ebdc",
+    "finish": "matte",
+    "size": [
+     0.1,
+     2.89,
+     0.55
+    ],
+    "at": [
+     1.05,
+     1.945,
+     0.125
+    ],
+    "round": 0
+   },
+   {
+    "name": "inner wall",
+    "shape": "box",
+    "color": "#f1ebdc",
+    "finish": "matte",
+    "size": [
+     0.1,
+     2.89,
+     2.42
+    ],
+    "at": [
+     1.05,
+     1.945,
+     2.61
+    ],
+    "round": 0
+   },
+   {
+    "name": "inner wall",
+    "shape": "box",
+    "color": "#f1ebdc",
+    "finish": "matte",
+    "size": [
+     0.1,
+     0.78,
+     1.1
+    ],
+    "at": [
+     1.05,
+     3,
+     -0.7
+    ],
+    "round": 0
+   },
+   {
+    "name": "door frame",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.13,
+     2.1,
+     0.05
+    ],
+    "at": [
+     1.05,
+     1.56,
+     -1.225
+    ],
+    "round": 0
+   },
+   {
+    "name": "door frame",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.13,
+     2.1,
+     0.05
+    ],
+    "at": [
+     1.05,
+     1.56,
+     -0.175
+    ],
+    "round": 0
+   },
+   {
+    "name": "door frame",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.13,
+     0.05,
+     1.1
+    ],
+    "at": [
+     1.05,
+     2.585,
+     -0.7
+    ],
+    "round": 0
+   },
+   {
+    "name": "inner wall",
+    "shape": "box",
+    "color": "#f1ebdc",
+    "finish": "matte",
+    "size": [
+     0.1,
+     0.78,
+     1
+    ],
+    "at": [
+     1.05,
+     3,
+     0.9
+    ],
+    "round": 0
+   },
+   {
+    "name": "door frame",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.13,
+     2.1,
+     0.05
+    ],
+    "at": [
+     1.05,
+     1.56,
+     0.425
+    ],
+    "round": 0
+   },
+   {
+    "name": "door frame",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.13,
+     2.1,
+     0.05
+    ],
+    "at": [
+     1.05,
+     1.56,
+     1.375
+    ],
+    "round": 0
+   },
+   {
+    "name": "door frame",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.13,
+     0.05,
+     1
+    ],
+    "at": [
+     1.05,
+     2.585,
+     0.9
+    ],
+    "round": 0
+   },
+   {
+    "name": "inner wall",
+    "shape": "box",
+    "color": "#f1ebdc",
+    "finish": "matte",
+    "size": [
+     3.72,
+     2.89,
+     0.1
+    ],
+    "at": [
+     2.96,
+     1.945,
+     0.05
+    ],
+    "round": 0
+   },
+   {
+    "name": "inner wall",
+    "shape": "box",
+    "color": "#f1ebdc",
+    "finish": "matte",
+    "size": [
+     2.02,
+     2.89,
+     0.1
+    ],
+    "at": [
+     -3.81,
+     1.945,
+     0.35
+    ],
+    "round": 0
+   },
+   {
+    "name": "inner wall",
+    "shape": "box",
+    "color": "#f1ebdc",
+    "finish": "matte",
+    "size": [
+     0.15,
+     2.89,
+     0.1
+    ],
+    "at": [
+     -1.675,
+     1.945,
+     0.35
+    ],
+    "round": 0
+   },
+   {
+    "name": "inner wall",
+    "shape": "box",
+    "color": "#f1ebdc",
+    "finish": "matte",
+    "size": [
+     1.05,
+     0.78,
+     0.1
+    ],
+    "at": [
+     -2.275,
+     3,
+     0.35
+    ],
+    "round": 0
+   },
+   {
+    "name": "door frame",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.05,
+     2.15,
+     0.13
+    ],
+    "at": [
+     -2.775,
+     1.585,
+     0.35
+    ],
+    "round": 0
+   },
+   {
+    "name": "door frame",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.05,
+     2.15,
+     0.13
+    ],
+    "at": [
+     -1.775,
+     1.585,
+     0.35
+    ],
+    "round": 0
+   },
+   {
+    "name": "door frame",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     1.05,
+     0.05,
+     0.13
+    ],
+    "at": [
+     -2.275,
+     2.635,
+     0.35
+    ],
+    "round": 0
+   },
+   {
+    "name": "inner wall",
+    "shape": "box",
+    "color": "#f1ebdc",
+    "finish": "matte",
+    "size": [
+     0.1,
+     2.89,
+     3.42
+    ],
+    "at": [
+     -1.6,
+     1.945,
+     2.11
+    ],
+    "round": 0
+   },
+   {
+    "name": "inner wall",
+    "shape": "box",
+    "color": "#f1ebdc",
+    "finish": "matte",
+    "size": [
+     1.45,
+     2.89,
+     0.1
+    ],
+    "at": [
+     -0.825,
+     1.945,
+     1.45
+    ],
+    "round": 0
+   },
+   {
+    "name": "inner wall",
+    "shape": "box",
+    "color": "#f1ebdc",
+    "finish": "matte",
+    "size": [
+     0.08,
+     2.89,
+     0.1
+    ],
+    "at": [
+     0.96,
+     1.945,
+     1.45
+    ],
+    "round": 0
+   },
+   {
+    "name": "inner wall",
+    "shape": "box",
+    "color": "#f1ebdc",
+    "finish": "matte",
+    "size": [
+     1.02,
+     0.78,
+     0.1
+    ],
+    "at": [
+     0.41,
+     3,
+     1.45
+    ],
+    "round": 0
+   },
+   {
+    "name": "door frame",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.05,
+     2.15,
+     0.13
+    ],
+    "at": [
+     -0.075,
+     1.585,
+     1.45
+    ],
+    "round": 0
+   },
+   {
+    "name": "door frame",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.05,
+     2.15,
+     0.13
+    ],
+    "at": [
+     0.895,
+     1.585,
+     1.45
+    ],
+    "round": 0
+   },
+   {
+    "name": "door frame",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     1.02,
+     0.05,
+     0.13
+    ],
+    "at": [
+     0.41,
+     2.635,
+     1.45
+    ],
+    "round": 0
+   },
+   {
+    "name": "bedroom door",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     0.9,
+     2.03,
+     0.04
+    ],
+    "at": [
+     1.57,
+     1.535,
+     -0.18
+    ],
+    "round": 0
+   },
+   {
+    "name": "bedroom door",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     0.88,
+     2.03,
+     0.04
+    ],
+    "at": [
+     1.56,
+     1.535,
+     0.42
+    ],
+    "round": 0
+   },
+   {
+    "name": "bathroom door",
+    "shape": "box",
+    "color": "#dfe6e6",
+    "finish": "satin",
+    "size": [
+     0.04,
+     2.08,
+     0.86
+    ],
+    "at": [
+     0.9,
+     1.56,
+     1.95
+    ],
+    "round": 0
+   },
+   {
+    "name": "kitchen door",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     0.04,
+     2.08,
+     0.9
+    ],
+    "at": [
+     -1.77,
+     1.56,
+     0.87
+    ],
+    "round": 0
+   },
+   {
+    "name": "roof",
+    "shape": "extrude",
+    "color": "#8f3f2a",
+    "finish": "matte",
+    "axis": "x",
+    "depth": 11.4,
+    "outline": [
+     [
+      -6.75,
+      2.72
+     ],
+     [
+      -4.2,
+      3.5
+     ],
+     [
+      0,
+      5.6
+     ],
+     [
+      4.8,
+      3.2
+     ],
+     [
+      4.76,
+      3.1
+     ],
+     [
+      0,
+      5.48
+     ],
+     [
+      -4.2,
+      3.39
+     ],
+     [
+      -6.72,
+      2.62
+     ]
+    ]
+   },
+   {
+    "name": "tiles",
+    "shape": "extrude",
+    "color": "#9a4630",
+    "finish": "matte",
+    "axis": "x",
+    "depth": 0.13,
+    "at": [
+     -5.58,
+     0,
+     0
+    ],
+    "outline": [
+     [
+      -6.75,
+      2.775
+     ],
+     [
+      -4.2,
+      3.555
+     ],
+     [
+      0,
+      5.655
+     ],
+     [
+      4.8,
+      3.255
+     ],
+     [
+      4.8,
+      3.19
+     ],
+     [
+      0,
+      5.59
+     ],
+     [
+      -4.2,
+      3.49
+     ],
+     [
+      -6.75,
+      2.71
+     ]
+    ],
+    "repeat": {
+     "count": 44,
+     "step": [
+      0.2595,
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "name": "ridge",
+    "shape": "cylinder",
+    "color": "#7a3422",
+    "finish": "matte",
+    "radius": 0.11,
+    "height": 11.5,
+    "axis": "x",
+    "at": [
+     0,
+     5.63,
+     0
+    ]
+   },
+   {
+    "name": "roof edge",
+    "shape": "extrude",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "axis": "x",
+    "depth": 0.06,
+    "at": [
+     5.72,
+     0,
+     0
+    ],
+    "mirror": "x",
+    "outline": [
+     [
+      -6.75,
+      2.75
+     ],
+     [
+      -4.2,
+      3.53
+     ],
+     [
+      0,
+      5.63
+     ],
+     [
+      4.8,
+      3.23
+     ],
+     [
+      4.74,
+      2.98
+     ],
+     [
+      0,
+      5.34
+     ],
+     [
+      -4.2,
+      3.26
+     ],
+     [
+      -6.74,
+      2.5
+     ]
+    ]
+   },
+   {
+    "name": "eave board",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     11.4,
+     0.18,
+     0.04
+    ],
+    "at": [
+     0,
+     2.59,
+     -6.74
+    ],
+    "round": 0
+   },
+   {
+    "name": "eave board",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     11.4,
+     0.18,
+     0.04
+    ],
+    "at": [
+     0,
+     3.07,
+     4.76
+    ],
+    "round": 0
+   },
+   {
+    "name": "gable",
+    "shape": "extrude",
+    "color": "#eadcb4",
+    "finish": "matte",
+    "axis": "x",
+    "depth": 0.16,
+    "at": [
+     4.92,
+     0,
+     0
+    ],
+    "mirror": "x",
+    "outline": [
+     [
+      -4,
+      3.4
+     ],
+     [
+      -4,
+      3.48
+     ],
+     [
+      0,
+      5.47
+     ],
+     [
+      4,
+      3.47
+     ],
+     [
+      4,
+      3.4
+     ]
+    ]
+   },
+   {
+    "name": "gable wood",
+    "shape": "extrude",
+    "color": "#7a5233",
+    "finish": "matte",
+    "axis": "x",
+    "depth": 0.06,
+    "at": [
+     5.02,
+     0,
+     0
+    ],
+    "mirror": "x",
+    "outline": [
+     [
+      -1.9,
+      4.4
+     ],
+     [
+      0,
+      5.35
+     ],
+     [
+      1.9,
+      4.4
+     ]
+    ]
+   },
+   {
+    "name": "gable slat",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.05,
+     0.05,
+     3.3
+    ],
+    "at": [
+     5.06,
+     4.5,
+     0
+    ],
+    "mirror": "x",
+    "round": 0
+   },
+   {
+    "name": "gable slat",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.05,
+     0.05,
+     2.3
+    ],
+    "at": [
+     5.06,
+     4.75,
+     0
+    ],
+    "mirror": "x",
+    "round": 0
+   },
+   {
+    "name": "gable slat",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.05,
+     0.05,
+     1.3
+    ],
+    "at": [
+     5.06,
+     5,
+     0
+    ],
+    "mirror": "x",
+    "round": 0
+   },
+   {
+    "name": "pillar",
+    "shape": "lathe",
+    "color": "#eeebe2",
+    "finish": "satin",
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      0.17,
+      0
+     ],
+     [
+      0.17,
+      0.14
+     ],
+     [
+      0.11,
+      0.22
+     ],
+     [
+      0.1,
+      1.1
+     ],
+     [
+      0.12,
+      2
+     ],
+     [
+      0.17,
+      2.12
+     ],
+     [
+      0.17,
+      2.2
+     ],
+     [
+      0,
+      2.2
+     ]
+    ],
+    "at": [
+     -5,
+     0.45,
+     -5.95
+    ]
+   },
+   {
+    "name": "pillar",
+    "shape": "lathe",
+    "color": "#eeebe2",
+    "finish": "satin",
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      0.17,
+      0
+     ],
+     [
+      0.17,
+      0.14
+     ],
+     [
+      0.11,
+      0.22
+     ],
+     [
+      0.1,
+      1.1
+     ],
+     [
+      0.12,
+      2
+     ],
+     [
+      0.17,
+      2.12
+     ],
+     [
+      0.17,
+      2.2
+     ],
+     [
+      0,
+      2.2
+     ]
+    ],
+    "at": [
+     -2.35,
+     0.45,
+     -5.95
+    ]
+   },
+   {
+    "name": "pillar",
+    "shape": "lathe",
+    "color": "#eeebe2",
+    "finish": "satin",
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      0.17,
+      0
+     ],
+     [
+      0.17,
+      0.14
+     ],
+     [
+      0.11,
+      0.22
+     ],
+     [
+      0.1,
+      1.1
+     ],
+     [
+      0.12,
+      2
+     ],
+     [
+      0.17,
+      2.12
+     ],
+     [
+      0.17,
+      2.2
+     ],
+     [
+      0,
+      2.2
+     ]
+    ],
+    "at": [
+     0.55,
+     0.45,
+     -5.95
+    ]
+   },
+   {
+    "name": "pillar",
+    "shape": "lathe",
+    "color": "#eeebe2",
+    "finish": "satin",
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      0.17,
+      0
+     ],
+     [
+      0.17,
+      0.14
+     ],
+     [
+      0.11,
+      0.22
+     ],
+     [
+      0.1,
+      1.1
+     ],
+     [
+      0.12,
+      2
+     ],
+     [
+      0.17,
+      2.12
+     ],
+     [
+      0.17,
+      2.2
+     ],
+     [
+      0,
+      2.2
+     ]
+    ],
+    "at": [
+     2.8,
+     0.45,
+     -5.95
+    ]
+   },
+   {
+    "name": "pillar",
+    "shape": "lathe",
+    "color": "#eeebe2",
+    "finish": "satin",
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      0.17,
+      0
+     ],
+     [
+      0.17,
+      0.14
+     ],
+     [
+      0.11,
+      0.22
+     ],
+     [
+      0.1,
+      1.1
+     ],
+     [
+      0.12,
+      2
+     ],
+     [
+      0.17,
+      2.12
+     ],
+     [
+      0.17,
+      2.2
+     ],
+     [
+      0,
+      2.2
+     ]
+    ],
+    "at": [
+     5,
+     0.45,
+     -5.95
+    ]
+   },
+   {
+    "name": "beam",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     10.6,
+     0.18,
+     0.18
+    ],
+    "at": [
+     0,
+     2.72,
+     -5.95
+    ],
+    "round": 0
+   },
+   {
+    "name": "veranda bench",
+    "shape": "box",
+    "color": "#eadcb4",
+    "finish": "matte",
+    "size": [
+     2.35,
+     0.41,
+     0.14
+    ],
+    "at": [
+     -3.675,
+     0.655,
+     -5.95
+    ],
+    "round": 0
+   },
+   {
+    "name": "veranda bench top",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     2.39,
+     0.06,
+     0.36
+    ],
+    "at": [
+     -3.675,
+     0.88,
+     -5.95
+    ],
+    "round": 0
+   },
+   {
+    "name": "veranda bench",
+    "shape": "box",
+    "color": "#eadcb4",
+    "finish": "matte",
+    "size": [
+     1.95,
+     0.41,
+     0.14
+    ],
+    "at": [
+     1.675,
+     0.655,
+     -5.95
+    ],
+    "round": 0
+   },
+   {
+    "name": "veranda bench top",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     1.99,
+     0.06,
+     0.36
+    ],
+    "at": [
+     1.675,
+     0.88,
+     -5.95
+    ],
+    "round": 0
+   },
+   {
+    "name": "veranda bench",
+    "shape": "box",
+    "color": "#eadcb4",
+    "finish": "matte",
+    "size": [
+     1.9,
+     0.41,
+     0.14
+    ],
+    "at": [
+     3.9,
+     0.655,
+     -5.95
+    ],
+    "round": 0
+   },
+   {
+    "name": "veranda bench top",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     1.94,
+     0.06,
+     0.36
+    ],
+    "at": [
+     3.9,
+     0.88,
+     -5.95
+    ],
+    "round": 0
+   },
+   {
+    "name": "name board",
+    "shape": "sign",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     1.3,
+     0.34
+    ],
+    "at": [
+     0.75,
+     2.1,
+     -4.03
+    ],
+    "border": "#d9a62e",
+    "lines": [
+     {
+      "text": "സ്വാഗതം",
+      "size": 1.3,
+      "color": "#f4d27a"
+     },
+     {
+      "text": "WELCOME",
+      "size": 0.8,
+      "color": "#f6ecd2"
+     }
+    ]
+   },
+   {
+    "name": "pot",
+    "shape": "lathe",
+    "color": "#a5573a",
+    "finish": "matte",
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      0.13,
+      0
+     ],
+     [
+      0.19,
+      0.28
+     ],
+     [
+      0.21,
+      0.3
+     ],
+     [
+      0.17,
+      0.31
+     ],
+     [
+      0,
+      0.29
+     ]
+    ],
+    "at": [
+     -4.6,
+     0.47,
+     -4.4
+    ]
+   },
+   {
+    "name": "plant",
+    "shape": "sphere",
+    "color": "#3f7238",
+    "finish": "matte",
+    "size": [
+     0.5,
+     0.55,
+     0.5
+    ],
+    "at": [
+     -4.6,
+     0.98,
+     -4.4
+    ]
+   },
+   {
+    "name": "plant",
+    "shape": "sphere",
+    "color": "#5a8f45",
+    "finish": "matte",
+    "size": [
+     0.32,
+     0.36,
+     0.32
+    ],
+    "at": [
+     -4.52,
+     1.2,
+     -4.45
+    ]
+   },
+   {
+    "name": "pot",
+    "shape": "lathe",
+    "color": "#a5573a",
+    "finish": "matte",
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      0.13,
+      0
+     ],
+     [
+      0.19,
+      0.28
+     ],
+     [
+      0.21,
+      0.3
+     ],
+     [
+      0.17,
+      0.31
+     ],
+     [
+      0,
+      0.29
+     ]
+    ],
+    "at": [
+     4.6,
+     0.47,
+     -4.4
+    ]
+   },
+   {
+    "name": "plant",
+    "shape": "sphere",
+    "color": "#3f7238",
+    "finish": "matte",
+    "size": [
+     0.5,
+     0.55,
+     0.5
+    ],
+    "at": [
+     4.6,
+     0.98,
+     -4.4
+    ]
+   },
+   {
+    "name": "plant",
+    "shape": "sphere",
+    "color": "#5a8f45",
+    "finish": "matte",
+    "size": [
+     0.32,
+     0.36,
+     0.32
+    ],
+    "at": [
+     4.68,
+     1.2,
+     -4.45
+    ]
+   },
+   {
+    "name": "flower",
+    "shape": "sphere",
+    "color": "#d8432f",
+    "finish": "matte",
+    "radius": 0.045,
+    "at": [
+     4.45,
+     1.12,
+     -4.63
+    ],
+    "repeat": {
+     "count": 3,
+     "step": [
+      0.14,
+      0.06,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "flower",
+    "shape": "sphere",
+    "color": "#e8b83a",
+    "finish": "matte",
+    "radius": 0.045,
+    "at": [
+     -4.75,
+     1.12,
+     -4.63
+    ],
+    "repeat": {
+     "count": 3,
+     "step": [
+      0.14,
+      0.06,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "room lamp",
+    "shape": "sphere",
+    "color": "#ffe6b4",
+    "finish": "glow",
+    "radius": 0.09,
+    "at": [
+     -3.4,
+     2.95,
+     -2.45
+    ]
+   },
+   {
+    "name": "lamp wire",
+    "shape": "cylinder",
+    "color": "#26282d",
+    "finish": "matte",
+    "radius": 0.01,
+    "from": [
+     -3.4,
+     3.02,
+     -2.45
+    ],
+    "to": [
+     -3.4,
+     3.39,
+     -2.45
+    ]
+   },
+   {
+    "name": "fan",
+    "shape": "cylinder",
+    "color": "#eeebe2",
+    "finish": "satin",
+    "radius": 0.1,
+    "height": 0.12,
+    "at": [
+     -1.9,
+     3.02,
+     -1.7
+    ]
+   },
+   {
+    "name": "fan",
+    "shape": "cylinder",
+    "color": "#eeebe2",
+    "finish": "satin",
+    "radius": 0.015,
+    "from": [
+     -1.9,
+     3.05,
+     -1.7
+    ],
+    "to": [
+     -1.9,
+     3.39,
+     -1.7
+    ]
+   },
+   {
+    "name": "fan blade",
+    "shape": "box",
+    "color": "#c9b48d",
+    "finish": "satin",
+    "size": [
+     0.56,
+     0.012,
+     0.13
+    ],
+    "at": [
+     -1.54,
+     3.01,
+     -1.7
+    ],
+    "repeat": {
+     "count": 3,
+     "around": "y",
+     "center": [
+      -1.9,
+      0,
+      -1.7
+     ]
+    },
+    "round": 0
+   },
+   {
+    "name": "room lamp",
+    "shape": "sphere",
+    "color": "#ffe6b4",
+    "finish": "glow",
+    "radius": 0.09,
+    "at": [
+     3,
+     2.95,
+     -3
+    ]
+   },
+   {
+    "name": "lamp wire",
+    "shape": "cylinder",
+    "color": "#26282d",
+    "finish": "matte",
+    "radius": 0.01,
+    "from": [
+     3,
+     3.02,
+     -3
+    ],
+    "to": [
+     3,
+     3.39,
+     -3
+    ]
+   },
+   {
+    "name": "fan",
+    "shape": "cylinder",
+    "color": "#eeebe2",
+    "finish": "satin",
+    "radius": 0.1,
+    "height": 0.12,
+    "at": [
+     3.3,
+     3.02,
+     -1.5
+    ]
+   },
+   {
+    "name": "fan",
+    "shape": "cylinder",
+    "color": "#eeebe2",
+    "finish": "satin",
+    "radius": 0.015,
+    "from": [
+     3.3,
+     3.05,
+     -1.5
+    ],
+    "to": [
+     3.3,
+     3.39,
+     -1.5
+    ]
+   },
+   {
+    "name": "fan blade",
+    "shape": "box",
+    "color": "#c9b48d",
+    "finish": "satin",
+    "size": [
+     0.56,
+     0.012,
+     0.13
+    ],
+    "at": [
+     3.6599999999999997,
+     3.01,
+     -1.5
+    ],
+    "repeat": {
+     "count": 3,
+     "around": "y",
+     "center": [
+      3.3,
+      0,
+      -1.5
+     ]
+    },
+    "round": 0
+   },
+   {
+    "name": "room lamp",
+    "shape": "sphere",
+    "color": "#ffe6b4",
+    "finish": "glow",
+    "radius": 0.09,
+    "at": [
+     2.3,
+     2.95,
+     2.9
+    ]
+   },
+   {
+    "name": "lamp wire",
+    "shape": "cylinder",
+    "color": "#26282d",
+    "finish": "matte",
+    "radius": 0.01,
+    "from": [
+     2.3,
+     3.02,
+     2.9
+    ],
+    "to": [
+     2.3,
+     3.39,
+     2.9
+    ]
+   },
+   {
+    "name": "fan",
+    "shape": "cylinder",
+    "color": "#eeebe2",
+    "finish": "satin",
+    "radius": 0.1,
+    "height": 0.12,
+    "at": [
+     3.3,
+     3.02,
+     1.6
+    ]
+   },
+   {
+    "name": "fan",
+    "shape": "cylinder",
+    "color": "#eeebe2",
+    "finish": "satin",
+    "radius": 0.015,
+    "from": [
+     3.3,
+     3.05,
+     1.6
+    ],
+    "to": [
+     3.3,
+     3.39,
+     1.6
+    ]
+   },
+   {
+    "name": "fan blade",
+    "shape": "box",
+    "color": "#c9b48d",
+    "finish": "satin",
+    "size": [
+     0.56,
+     0.012,
+     0.13
+    ],
+    "at": [
+     3.6599999999999997,
+     3.01,
+     1.6
+    ],
+    "repeat": {
+     "count": 3,
+     "around": "y",
+     "center": [
+      3.3,
+      0,
+      1.6
+     ]
+    },
+    "round": 0
+   },
+   {
+    "name": "room lamp",
+    "shape": "sphere",
+    "color": "#ffe6b4",
+    "finish": "glow",
+    "radius": 0.09,
+    "at": [
+     -3.2,
+     2.95,
+     2.1
+    ]
+   },
+   {
+    "name": "lamp wire",
+    "shape": "cylinder",
+    "color": "#26282d",
+    "finish": "matte",
+    "radius": 0.01,
+    "from": [
+     -3.2,
+     3.02,
+     2.1
+    ],
+    "to": [
+     -3.2,
+     3.39,
+     2.1
+    ]
+   },
+   {
+    "name": "room lamp",
+    "shape": "sphere",
+    "color": "#ffe6b4",
+    "finish": "glow",
+    "radius": 0.09,
+    "at": [
+     -0.3,
+     2.95,
+     2.7
+    ]
+   },
+   {
+    "name": "lamp wire",
+    "shape": "cylinder",
+    "color": "#26282d",
+    "finish": "matte",
+    "radius": 0.01,
+    "from": [
+     -0.3,
+     3.02,
+     2.7
+    ],
+    "to": [
+     -0.3,
+     3.39,
+     2.7
+    ]
+   },
+   {
+    "name": "room lamp",
+    "shape": "sphere",
+    "color": "#ffe6b4",
+    "finish": "glow",
+    "radius": 0.09,
+    "at": [
+     -0.3,
+     2.95,
+     0.9
+    ]
+   },
+   {
+    "name": "lamp wire",
+    "shape": "cylinder",
+    "color": "#26282d",
+    "finish": "matte",
+    "radius": 0.01,
+    "from": [
+     -0.3,
+     3.02,
+     0.9
+    ],
+    "to": [
+     -0.3,
+     3.39,
+     0.9
+    ]
+   },
+   {
+    "name": "veranda lamp",
+    "shape": "sphere",
+    "color": "#ffe6b4",
+    "finish": "glow",
+    "radius": 0.08,
+    "at": [
+     -0.9,
+     2.75,
+     -5
+    ]
+   },
+   {
+    "name": "lamp wire",
+    "shape": "cylinder",
+    "color": "#26282d",
+    "finish": "matte",
+    "radius": 0.01,
+    "from": [
+     -0.9,
+     2.8,
+     -5
+    ],
+    "to": [
+     -0.9,
+     3.2,
+     -5
+    ]
+   },
+   {
+    "name": "curtain rod",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     2.1,
+     0.03,
+     0.03
+    ],
+    "at": [
+     -3.2,
+     2.795,
+     -3.73
+    ],
+    "round": 0
+   },
+   {
+    "name": "curtain",
+    "shape": "box",
+    "color": "#c98a4b",
+    "finish": "matte",
+    "size": [
+     0.34,
+     1.75,
+     0.07
+    ],
+    "round": 0,
+    "at": [
+     -4.05,
+     1.9,
+     -3.73
+    ]
+   },
+   {
+    "name": "curtain",
+    "shape": "box",
+    "color": "#c98a4b",
+    "finish": "matte",
+    "size": [
+     0.34,
+     1.75,
+     0.07
+    ],
+    "round": 0,
+    "at": [
+     -2.35,
+     1.9,
+     -3.73
+    ]
+   },
+   {
+    "name": "curtain rod",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.03,
+     0.03,
+     2.1
+    ],
+    "at": [
+     -4.73,
+     2.795,
+     -2.45
+    ],
+    "round": 0
+   },
+   {
+    "name": "curtain",
+    "shape": "box",
+    "color": "#c98a4b",
+    "finish": "matte",
+    "size": [
+     0.07,
+     1.75,
+     0.34
+    ],
+    "round": 0,
+    "at": [
+     -4.7299999999999995,
+     1.9,
+     -3.3000000000000003
+    ]
+   },
+   {
+    "name": "curtain",
+    "shape": "box",
+    "color": "#c98a4b",
+    "finish": "matte",
+    "size": [
+     0.07,
+     1.75,
+     0.34
+    ],
+    "round": 0,
+    "at": [
+     -4.7299999999999995,
+     1.9,
+     -1.6
+    ]
+   },
+   {
+    "name": "curtain rod",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     2.1,
+     0.03,
+     0.03
+    ],
+    "at": [
+     3,
+     2.795,
+     -3.73
+    ],
+    "round": 0
+   },
+   {
+    "name": "curtain",
+    "shape": "box",
+    "color": "#4f7f8c",
+    "finish": "matte",
+    "size": [
+     0.34,
+     1.75,
+     0.07
+    ],
+    "round": 0,
+    "at": [
+     2.15,
+     1.9,
+     -3.73
+    ]
+   },
+   {
+    "name": "curtain",
+    "shape": "box",
+    "color": "#4f7f8c",
+    "finish": "matte",
+    "size": [
+     0.34,
+     1.75,
+     0.07
+    ],
+    "round": 0,
+    "at": [
+     3.85,
+     1.9,
+     -3.73
+    ]
+   },
+   {
+    "name": "curtain rod",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.03,
+     0.03,
+     2
+    ],
+    "at": [
+     4.73,
+     2.795,
+     -1.9
+    ],
+    "round": 0
+   },
+   {
+    "name": "curtain",
+    "shape": "box",
+    "color": "#4f7f8c",
+    "finish": "matte",
+    "size": [
+     0.07,
+     1.75,
+     0.34
+    ],
+    "round": 0,
+    "at": [
+     4.7299999999999995,
+     1.9,
+     -2.6999999999999997
+    ]
+   },
+   {
+    "name": "curtain",
+    "shape": "box",
+    "color": "#4f7f8c",
+    "finish": "matte",
+    "size": [
+     0.07,
+     1.75,
+     0.34
+    ],
+    "round": 0,
+    "at": [
+     4.7299999999999995,
+     1.9,
+     -1.1
+    ]
+   },
+   {
+    "name": "curtain rod",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     2,
+     0.03,
+     0.03
+    ],
+    "at": [
+     3,
+     2.795,
+     3.73
+    ],
+    "round": 0
+   },
+   {
+    "name": "curtain",
+    "shape": "box",
+    "color": "#7f9a58",
+    "finish": "matte",
+    "size": [
+     0.34,
+     1.75,
+     0.07
+    ],
+    "round": 0,
+    "at": [
+     2.2,
+     1.9,
+     3.73
+    ]
+   },
+   {
+    "name": "curtain",
+    "shape": "box",
+    "color": "#7f9a58",
+    "finish": "matte",
+    "size": [
+     0.34,
+     1.75,
+     0.07
+    ],
+    "round": 0,
+    "at": [
+     3.8,
+     1.9,
+     3.73
+    ]
+   },
+   {
+    "name": "curtain rod",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.03,
+     0.03,
+     1.9
+    ],
+    "at": [
+     4.73,
+     2.795,
+     2.3
+    ],
+    "round": 0
+   },
+   {
+    "name": "curtain",
+    "shape": "box",
+    "color": "#7f9a58",
+    "finish": "matte",
+    "size": [
+     0.07,
+     1.75,
+     0.34
+    ],
+    "round": 0,
+    "at": [
+     4.7299999999999995,
+     1.9,
+     1.5499999999999998
+    ]
+   },
+   {
+    "name": "curtain",
+    "shape": "box",
+    "color": "#7f9a58",
+    "finish": "matte",
+    "size": [
+     0.07,
+     1.75,
+     0.34
+    ],
+    "round": 0,
+    "at": [
+     4.7299999999999995,
+     1.9,
+     3.05
+    ]
+   },
+   {
+    "name": "rug",
+    "shape": "box",
+    "color": "#8c3b34",
+    "finish": "matte",
+    "size": [
+     2.1,
+     0.012,
+     1.8
+    ],
+    "at": [
+     -2.95,
+     0.516,
+     -2.45
+    ],
+    "round": 0
+   },
+   {
+    "name": "rug",
+    "shape": "box",
+    "color": "#c9a06a",
+    "finish": "matte",
+    "size": [
+     1.8,
+     0.016,
+     1.5
+    ],
+    "at": [
+     -2.95,
+     0.518,
+     -2.45
+    ],
+    "round": 0
+   },
+   {
+    "name": "sofa",
+    "shape": "box",
+    "color": "#4d6473",
+    "finish": "matte",
+    "size": [
+     0.85,
+     0.28,
+     1.95
+    ],
+    "round": 0.06,
+    "at": [
+     -4.28,
+     0.77,
+     -2.45
+    ]
+   },
+   {
+    "name": "sofa back",
+    "shape": "box",
+    "color": "#4d6473",
+    "finish": "matte",
+    "size": [
+     0.22,
+     0.55,
+     1.95
+    ],
+    "round": 0.07,
+    "at": [
+     -4.62,
+     1.08,
+     -2.45
+    ]
+   },
+   {
+    "name": "sofa arm",
+    "shape": "box",
+    "color": "#4d6473",
+    "finish": "matte",
+    "size": [
+     0.85,
+     0.42,
+     0.18
+    ],
+    "round": 0.06,
+    "at": [
+     -4.28,
+     0.88,
+     -3.4
+    ]
+   },
+   {
+    "name": "sofa arm",
+    "shape": "box",
+    "color": "#4d6473",
+    "finish": "matte",
+    "size": [
+     0.85,
+     0.42,
+     0.18
+    ],
+    "round": 0.06,
+    "at": [
+     -4.28,
+     0.88,
+     -1.5
+    ]
+   },
+   {
+    "name": "cushion",
+    "shape": "box",
+    "color": "#d9a441",
+    "finish": "matte",
+    "size": [
+     0.14,
+     0.36,
+     0.36
+    ],
+    "round": 0.06,
+    "at": [
+     -4.44,
+     1.1,
+     -3
+    ],
+    "turn": [
+     0,
+     0,
+     12
+    ]
+   },
+   {
+    "name": "cushion",
+    "shape": "box",
+    "color": "#c65b3d",
+    "finish": "matte",
+    "size": [
+     0.14,
+     0.36,
+     0.36
+    ],
+    "round": 0.06,
+    "at": [
+     -4.44,
+     1.1,
+     -1.9
+    ],
+    "turn": [
+     0,
+     0,
+     12
+    ]
+   },
+   {
+    "name": "sofa foot",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.65,
+     0.14,
+     1.7
+    ],
+    "at": [
+     -4.275,
+     0.58,
+     -2.45
+    ],
+    "round": 0
+   },
+   {
+    "name": "low table",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     0.6,
+     0.05,
+     1
+    ],
+    "at": [
+     -3,
+     0.895,
+     -2.45
+    ],
+    "round": 0
+   },
+   {
+    "name": "low table leg",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.06,
+     0.37,
+     0.06
+    ],
+    "at": [
+     -3.24,
+     0.69,
+     -2.88
+    ],
+    "repeat": {
+     "count": 2,
+     "step": [
+      0.48,
+      0,
+      0
+     ]
+    },
+    "round": 0
+   },
+   {
+    "name": "low table leg",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.06,
+     0.37,
+     0.06
+    ],
+    "at": [
+     -3.24,
+     0.69,
+     -2.02
+    ],
+    "repeat": {
+     "count": 2,
+     "step": [
+      0.48,
+      0,
+      0
+     ]
+    },
+    "round": 0
+   },
+   {
+    "name": "vase",
+    "shape": "lathe",
+    "color": "#3f7f86",
+    "finish": "shiny",
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      0.05,
+      0
+     ],
+     [
+      0.08,
+      0.1
+     ],
+     [
+      0.035,
+      0.2
+     ],
+     [
+      0.045,
+      0.23
+     ],
+     [
+      0,
+      0.22
+     ]
+    ],
+    "at": [
+     -3,
+     0.92,
+     -2.3
+    ]
+   },
+   {
+    "name": "flower",
+    "shape": "sphere",
+    "color": "#e07b93",
+    "finish": "matte",
+    "radius": 0.05,
+    "at": [
+     -3,
+     1.19,
+     -2.3
+    ]
+   },
+   {
+    "name": "tv shelf",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     0.42,
+     0.47,
+     1.6
+    ],
+    "at": [
+     0.79,
+     0.745,
+     -2.5
+    ],
+    "round": 0
+   },
+   {
+    "name": "tv shelf door",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.025,
+     0.35,
+     0.71
+    ],
+    "at": [
+     0.5775,
+     0.755,
+     -2.885
+    ],
+    "round": 0
+   },
+   {
+    "name": "tv shelf door",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.025,
+     0.35,
+     0.71
+    ],
+    "at": [
+     0.5775,
+     0.755,
+     -2.115
+    ],
+    "round": 0
+   },
+   {
+    "name": "tv",
+    "shape": "box",
+    "color": "#101214",
+    "finish": "shiny",
+    "size": [
+     0.06,
+     0.74,
+     1.3
+    ],
+    "at": [
+     0.89,
+     1.49,
+     -2.5
+    ],
+    "round": 0
+   },
+   {
+    "name": "tv foot",
+    "shape": "box",
+    "color": "#26282d",
+    "finish": "matte",
+    "size": [
+     0.18,
+     0.16,
+     0.3
+    ],
+    "at": [
+     0.87,
+     1.05,
+     -2.5
+    ],
+    "round": 0
+   },
+   {
+    "name": "dining table",
+    "shape": "cylinder",
+    "color": "#7a5233",
+    "finish": "satin",
+    "radius": 0.5,
+    "height": 0.045,
+    "at": [
+     -4.15,
+     1.25,
+     -0.45
+    ]
+   },
+   {
+    "name": "dining table leg",
+    "shape": "cylinder",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "radius": 0.05,
+    "from": [
+     -4.15,
+     0.51,
+     -0.45
+    ],
+    "to": [
+     -4.15,
+     1.24,
+     -0.45
+    ]
+   },
+   {
+    "name": "dining table foot",
+    "shape": "cylinder",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "radius": 0.24,
+    "height": 0.03,
+    "at": [
+     -4.15,
+     0.525,
+     -0.45
+    ]
+   },
+   {
+    "name": "bowl",
+    "shape": "lathe",
+    "color": "#e8e2d2",
+    "finish": "shiny",
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      0.06,
+      0
+     ],
+     [
+      0.14,
+      0.08
+     ],
+     [
+      0.12,
+      0.08
+     ],
+     [
+      0,
+      0.02
+     ]
+    ],
+    "at": [
+     -4.15,
+     1.27,
+     -0.45
+    ]
+   },
+   {
+    "name": "fruit",
+    "shape": "sphere",
+    "color": "#e2a32c",
+    "finish": "matte",
+    "radius": 0.045,
+    "at": [
+     -4.19,
+     1.36,
+     -0.45
+    ]
+   },
+   {
+    "name": "fruit",
+    "shape": "sphere",
+    "color": "#c8402e",
+    "finish": "matte",
+    "radius": 0.045,
+    "at": [
+     -4.1,
+     1.36,
+     -0.42
+    ]
+   },
+   {
+    "name": "chair",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     0.42,
+     0.04,
+     0.42
+    ],
+    "at": [
+     -3.45,
+     0.96,
+     -0.45
+    ],
+    "turn": [
+     0,
+     90,
+     0
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair back",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     0.42,
+     0.46,
+     0.035
+    ],
+    "at": [
+     -3.25,
+     1.2,
+     -0.45
+    ],
+    "turn": [
+     0,
+     90,
+     0
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair leg",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.04,
+     0.44,
+     0.04
+    ],
+    "at": [
+     -3.62,
+     0.73,
+     -0.62
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair leg",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.04,
+     0.44,
+     0.04
+    ],
+    "at": [
+     -3.62,
+     0.73,
+     -0.28
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair leg",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.04,
+     0.44,
+     0.04
+    ],
+    "at": [
+     -3.28,
+     0.73,
+     -0.62
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair leg",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.04,
+     0.44,
+     0.04
+    ],
+    "at": [
+     -3.28,
+     0.73,
+     -0.28
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     0.42,
+     0.04,
+     0.42
+    ],
+    "at": [
+     -4.15,
+     0.96,
+     -1.08
+    ],
+    "turn": [
+     0,
+     180,
+     0
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair back",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     0.42,
+     0.46,
+     0.035
+    ],
+    "at": [
+     -4.15,
+     1.2,
+     -1.28
+    ],
+    "turn": [
+     0,
+     180,
+     0
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair leg",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.04,
+     0.44,
+     0.04
+    ],
+    "at": [
+     -4.32,
+     0.73,
+     -1.25
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair leg",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.04,
+     0.44,
+     0.04
+    ],
+    "at": [
+     -4.32,
+     0.73,
+     -0.91
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair leg",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.04,
+     0.44,
+     0.04
+    ],
+    "at": [
+     -3.98,
+     0.73,
+     -1.25
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair leg",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.04,
+     0.44,
+     0.04
+    ],
+    "at": [
+     -3.98,
+     0.73,
+     -0.91
+    ],
+    "round": 0
+   },
+   {
+    "name": "picture frame",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.8,
+     0.6,
+     0.035
+    ],
+    "at": [
+     -4.1,
+     2.15,
+     0.2825
+    ],
+    "round": 0
+   },
+   {
+    "name": "picture",
+    "shape": "box",
+    "color": "#7fb0c4",
+    "finish": "matte",
+    "size": [
+     0.7,
+     0.5,
+     0.015
+    ],
+    "at": [
+     -4.1,
+     2.15,
+     0.2625
+    ],
+    "round": 0
+   },
+   {
+    "name": "picture hill",
+    "shape": "box",
+    "color": "#4e7d46",
+    "finish": "matte",
+    "size": [
+     0.7,
+     0.18,
+     0.012
+    ],
+    "at": [
+     -4.1,
+     1.99,
+     0.256
+    ],
+    "round": 0
+   },
+   {
+    "name": "brass lamp",
+    "shape": "lathe",
+    "color": "#c9992e",
+    "finish": "metal",
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      0.13,
+      0
+     ],
+     [
+      0.12,
+      0.03
+     ],
+     [
+      0.03,
+      0.07
+     ],
+     [
+      0.025,
+      0.5
+     ],
+     [
+      0.05,
+      0.52
+     ],
+     [
+      0.025,
+      0.55
+     ],
+     [
+      0.025,
+      0.7
+     ],
+     [
+      0.1,
+      0.74
+     ],
+     [
+      0.02,
+      0.75
+     ],
+     [
+      0.012,
+      0.86
+     ],
+     [
+      0,
+      0.88
+     ]
+    ],
+    "at": [
+     0.72,
+     0.51,
+     0.12
+    ]
+   },
+   {
+    "name": "flame",
+    "shape": "sphere",
+    "color": "#ffc65a",
+    "finish": "glow",
+    "size": [
+     0.025,
+     0.05,
+     0.025
+    ],
+    "at": [
+     0.72,
+     1.29,
+     0.03
+    ]
+   },
+   {
+    "name": "bed",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     1.8,
+     0.3,
+     2.05
+    ],
+    "round": 0,
+    "at": [
+     3.35,
+     0.68,
+     -1.05
+    ]
+   },
+   {
+    "name": "mattress",
+    "shape": "box",
+    "color": "#eeebe2",
+    "finish": "matte",
+    "size": [
+     1.72,
+     0.22,
+     1.98
+    ],
+    "round": 0,
+    "at": [
+     3.35,
+     0.92,
+     -1.05
+    ]
+   },
+   {
+    "name": "blanket",
+    "shape": "box",
+    "color": "#3f7180",
+    "finish": "matte",
+    "size": [
+     1.78,
+     0.1,
+     1.25
+    ],
+    "round": 0,
+    "at": [
+     3.35,
+     1.01,
+     -1.45
+    ]
+   },
+   {
+    "name": "blanket fold",
+    "shape": "box",
+    "color": "#e3c98f",
+    "finish": "matte",
+    "size": [
+     1.79,
+     0.11,
+     0.22
+    ],
+    "round": 0,
+    "at": [
+     3.35,
+     1.015,
+     -0.83
+    ]
+   },
+   {
+    "name": "headboard",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     1.86,
+     1.05,
+     0.08
+    ],
+    "round": 0,
+    "at": [
+     3.35,
+     1.03,
+     -0.05
+    ]
+   },
+   {
+    "name": "pillow",
+    "shape": "box",
+    "color": "#f6f2e8",
+    "finish": "matte",
+    "size": [
+     0.66,
+     0.15,
+     0.4
+    ],
+    "round": 0.07,
+    "at": [
+     2.93,
+     1.09,
+     -0.37
+    ],
+    "turn": [
+     -12,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pillow",
+    "shape": "box",
+    "color": "#f6f2e8",
+    "finish": "matte",
+    "size": [
+     0.66,
+     0.15,
+     0.4
+    ],
+    "round": 0.07,
+    "at": [
+     3.77,
+     1.09,
+     -0.37
+    ],
+    "turn": [
+     -12,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "bedside table",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     0.42,
+     0.49,
+     0.44
+    ],
+    "at": [
+     4.55,
+     0.755,
+     -0.3
+    ],
+    "round": 0
+   },
+   {
+    "name": "bedside lamp",
+    "shape": "lathe",
+    "color": "#c9992e",
+    "finish": "metal",
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      0.07,
+      0
+     ],
+     [
+      0.02,
+      0.03
+     ],
+     [
+      0.02,
+      0.2
+     ],
+     [
+      0,
+      0.2
+     ]
+    ],
+    "at": [
+     4.55,
+     1,
+     -0.3
+    ]
+   },
+   {
+    "name": "bedside lamp shade",
+    "shape": "lathe",
+    "color": "#ffe0a0",
+    "finish": "glow",
+    "profile": [
+     [
+      0,
+      0.18
+     ],
+     [
+      0.12,
+      0.18
+     ],
+     [
+      0.08,
+      0.34
+     ],
+     [
+      0,
+      0.34
+     ]
+    ],
+    "at": [
+     4.55,
+     1,
+     -0.3
+    ]
+   },
+   {
+    "name": "wardrobe",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.56,
+     2.15,
+     1.7
+    ],
+    "at": [
+     1.4,
+     1.585,
+     -2.85
+    ],
+    "round": 0
+   },
+   {
+    "name": "wardrobe door",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     0.025,
+     2,
+     0.5267
+    ],
+    "at": [
+     1.6825,
+     1.6,
+     -3.3967
+    ],
+    "round": 0
+   },
+   {
+    "name": "wardrobe grip",
+    "shape": "box",
+    "color": "#b9bfc3",
+    "finish": "metal",
+    "size": [
+     0.03,
+     0.2,
+     0.025
+    ],
+    "at": [
+     1.705,
+     1.55,
+     -3.6075
+    ],
+    "round": 0
+   },
+   {
+    "name": "wardrobe door",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     0.025,
+     2,
+     0.5267
+    ],
+    "at": [
+     1.6825,
+     1.6,
+     -2.85
+    ],
+    "round": 0
+   },
+   {
+    "name": "wardrobe grip",
+    "shape": "box",
+    "color": "#b9bfc3",
+    "finish": "metal",
+    "size": [
+     0.03,
+     0.2,
+     0.025
+    ],
+    "at": [
+     1.705,
+     1.55,
+     -3.0608
+    ],
+    "round": 0
+   },
+   {
+    "name": "wardrobe door",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     0.025,
+     2,
+     0.5267
+    ],
+    "at": [
+     1.6825,
+     1.6,
+     -2.3033
+    ],
+    "round": 0
+   },
+   {
+    "name": "wardrobe grip",
+    "shape": "box",
+    "color": "#b9bfc3",
+    "finish": "metal",
+    "size": [
+     0.03,
+     0.2,
+     0.025
+    ],
+    "at": [
+     1.705,
+     1.55,
+     -2.5142
+    ],
+    "round": 0
+   },
+   {
+    "name": "wardrobe",
+    "shape": "box",
+    "color": "#d8d2c2",
+    "finish": "satin",
+    "size": [
+     0.56,
+     2.15,
+     1.3
+    ],
+    "at": [
+     1.4,
+     1.585,
+     2.95
+    ],
+    "round": 0
+   },
+   {
+    "name": "wardrobe door",
+    "shape": "box",
+    "color": "#efeadd",
+    "finish": "satin",
+    "size": [
+     0.025,
+     2,
+     0.6
+    ],
+    "at": [
+     1.6825,
+     1.6,
+     2.64
+    ],
+    "round": 0
+   },
+   {
+    "name": "wardrobe grip",
+    "shape": "box",
+    "color": "#b9bfc3",
+    "finish": "metal",
+    "size": [
+     0.03,
+     0.2,
+     0.025
+    ],
+    "at": [
+     1.705,
+     1.55,
+     2.3925
+    ],
+    "round": 0
+   },
+   {
+    "name": "wardrobe door",
+    "shape": "box",
+    "color": "#efeadd",
+    "finish": "satin",
+    "size": [
+     0.025,
+     2,
+     0.6
+    ],
+    "at": [
+     1.6825,
+     1.6,
+     3.26
+    ],
+    "round": 0
+   },
+   {
+    "name": "wardrobe grip",
+    "shape": "box",
+    "color": "#b9bfc3",
+    "finish": "metal",
+    "size": [
+     0.03,
+     0.2,
+     0.025
+    ],
+    "at": [
+     1.705,
+     1.55,
+     3.0125
+    ],
+    "round": 0
+   },
+   {
+    "name": "rug",
+    "shape": "box",
+    "color": "#b7a27c",
+    "finish": "matte",
+    "size": [
+     2.3,
+     0.012,
+     0.9
+    ],
+    "at": [
+     3.35,
+     0.516,
+     -2.65
+    ],
+    "round": 0
+   },
+   {
+    "name": "picture frame",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "satin",
+    "size": [
+     0.035,
+     0.5,
+     0.5
+    ],
+    "at": [
+     4.7825,
+     2.15,
+     -3.2
+    ],
+    "round": 0
+   },
+   {
+    "name": "bed",
+    "shape": "box",
+    "color": "#d8cfb8",
+    "finish": "satin",
+    "size": [
+     1.25,
+     0.3,
+     2
+    ],
+    "round": 0,
+    "at": [
+     4.13,
+     0.68,
+     1.14
+    ]
+   },
+   {
+    "name": "mattress",
+    "shape": "box",
+    "color": "#eeebe2",
+    "finish": "matte",
+    "size": [
+     1.18,
+     0.2,
+     1.93
+    ],
+    "round": 0,
+    "at": [
+     4.13,
+     0.91,
+     1.14
+    ]
+   },
+   {
+    "name": "blanket",
+    "shape": "box",
+    "color": "#7f9a58",
+    "finish": "matte",
+    "size": [
+     1.23,
+     0.1,
+     1.25
+    ],
+    "round": 0,
+    "at": [
+     4.13,
+     1,
+     1.49
+    ]
+   },
+   {
+    "name": "blanket fold",
+    "shape": "box",
+    "color": "#f0e6c4",
+    "finish": "matte",
+    "size": [
+     1.24,
+     0.11,
+     0.2
+    ],
+    "round": 0,
+    "at": [
+     4.13,
+     1.005,
+     0.9
+    ]
+   },
+   {
+    "name": "headboard",
+    "shape": "box",
+    "color": "#b79a6c",
+    "finish": "satin",
+    "size": [
+     1.27,
+     0.95,
+     0.07
+    ],
+    "round": 0,
+    "at": [
+     4.13,
+     0.98,
+     0.145
+    ]
+   },
+   {
+    "name": "pillow",
+    "shape": "box",
+    "color": "#f6f2e8",
+    "finish": "matte",
+    "size": [
+     0.68,
+     0.15,
+     0.4
+    ],
+    "round": 0.07,
+    "at": [
+     4.13,
+     1.08,
+     0.44
+    ],
+    "turn": [
+     12,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "desk",
+    "shape": "box",
+    "color": "#7a5233",
+    "finish": "satin",
+    "size": [
+     1.4,
+     0.05,
+     0.56
+    ],
+    "at": [
+     2.9,
+     1.245,
+     3.48
+    ],
+    "round": 0
+   },
+   {
+    "name": "desk side",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.05,
+     0.72,
+     0.52
+    ],
+    "at": [
+     2.245,
+     0.87,
+     3.48
+    ],
+    "round": 0
+   },
+   {
+    "name": "desk drawers",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.43,
+     0.61,
+     0.5
+    ],
+    "at": [
+     3.365,
+     0.925,
+     3.49
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair",
+    "shape": "box",
+    "color": "#b79a6c",
+    "finish": "satin",
+    "size": [
+     0.42,
+     0.04,
+     0.42
+    ],
+    "at": [
+     2.75,
+     0.96,
+     2.95
+    ],
+    "turn": [
+     0,
+     180,
+     0
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair back",
+    "shape": "box",
+    "color": "#b79a6c",
+    "finish": "satin",
+    "size": [
+     0.42,
+     0.46,
+     0.035
+    ],
+    "at": [
+     2.75,
+     1.2,
+     2.75
+    ],
+    "turn": [
+     0,
+     180,
+     0
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair leg",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.04,
+     0.44,
+     0.04
+    ],
+    "at": [
+     2.58,
+     0.73,
+     2.78
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair leg",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.04,
+     0.44,
+     0.04
+    ],
+    "at": [
+     2.58,
+     0.73,
+     3.12
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair leg",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.04,
+     0.44,
+     0.04
+    ],
+    "at": [
+     2.92,
+     0.73,
+     2.78
+    ],
+    "round": 0
+   },
+   {
+    "name": "chair leg",
+    "shape": "box",
+    "color": "#5a3a24",
+    "finish": "matte",
+    "size": [
+     0.04,
+     0.44,
+     0.04
+    ],
+    "at": [
+     2.92,
+     0.73,
+     3.12
+    ],
+    "round": 0
+   },
+   {
+    "name": "laptop",
+    "shape": "box",
+    "color": "#8d9398",
+    "finish": "metal",
+    "size": [
+     0.35,
+     0.015,
+     0.23
+    ],
+    "at": [
+     2.775,
+     1.2775,
+     3.465
+    ],
+    "round": 0
+   },
+   {
+    "name": "laptop screen",
+    "shape": "box",
+    "color": "#1b2b3a",
+    "finish": "shiny",
+    "size": [
+     0.35,
+     0.23,
+     0.012
+    ],
+    "at": [
+     2.775,
+     1.4,
+     3.62
+    ],
+    "turn": [
+     12,
+     0,
+     0
+    ],
+    "round": 0
+   },
+   {
+    "name": "book",
+    "shape": "box",
+    "color": "#b3402e",
+    "finish": "matte",
+    "size": [
+     0.045,
+     0.23,
+     0.18
+    ],
+    "at": [
+     3.2225,
+     1.385,
+     3.59
+    ],
+    "round": 0
+   },
+   {
+    "name": "book",
+    "shape": "box",
+    "color": "#2f5f86",
+    "finish": "matte",
+    "size": [
+     0.045,
+     0.21,
+     0.18
+    ],
+    "at": [
+     3.2725,
+     1.375,
+     3.59
+    ],
+    "round": 0
+   },
+   {
+    "name": "book",
+    "shape": "box",
+    "color": "#d9a441",
+    "finish": "matte",
+    "size": [
+     0.045,
+     0.23,
+     0.18
+    ],
+    "at": [
+     3.3225,
+     1.385,
+     3.59
+    ],
+    "round": 0
+   },
+   {
+    "name": "book",
+    "shape": "box",
+    "color": "#4e7d46",
+    "finish": "matte",
+    "size": [
+     0.045,
+     0.21,
+     0.18
+    ],
+    "at": [
+     3.3725,
+     1.375,
+     3.59
+    ],
+    "round": 0
+   },
+   {
+    "name": "counter",
+    "shape": "box",
+    "color": "#c7b08a",
+    "finish": "satin",
+    "size": [
+     3.12,
+     0.86,
+     0.57
+    ],
+    "at": [
+     -3.23,
+     0.94,
+     3.505
+    ],
+    "round": 0
+   },
+   {
+    "name": "counter top",
+    "shape": "box",
+    "color": "#33363a",
+    "finish": "shiny",
+    "size": [
+     3.12,
+     0.05,
+     0.61
+    ],
+    "at": [
+     -3.23,
+     1.395,
+     3.485
+    ],
+    "round": 0
+   },
+   {
+    "name": "counter door",
+    "shape": "box",
+    "color": "#a9895e",
+    "finish": "satin",
+    "size": [
+     0.56,
+     0.68,
+     0.025
+    ],
+    "at": [
+     -4.46,
+     0.96,
+     3.2125
+    ],
+    "round": 0
+   },
+   {
+    "name": "counter door",
+    "shape": "box",
+    "color": "#a9895e",
+    "finish": "satin",
+    "size": [
+     0.56,
+     0.68,
+     0.025
+    ],
+    "at": [
+     -3.85,
+     0.96,
+     3.2125
+    ],
+    "round": 0
+   },
+   {
+    "name": "counter door",
+    "shape": "box",
+    "color": "#a9895e",
+    "finish": "satin",
+    "size": [
+     0.56,
+     0.68,
+     0.025
+    ],
+    "at": [
+     -3.24,
+     0.96,
+     3.2125
+    ],
+    "round": 0
+   },
+   {
+    "name": "counter door",
+    "shape": "box",
+    "color": "#a9895e",
+    "finish": "satin",
+    "size": [
+     0.56,
+     0.68,
+     0.025
+    ],
+    "at": [
+     -2.63,
+     0.96,
+     3.2125
+    ],
+    "round": 0
+   },
+   {
+    "name": "counter door",
+    "shape": "box",
+    "color": "#a9895e",
+    "finish": "satin",
+    "size": [
+     0.56,
+     0.68,
+     0.025
+    ],
+    "at": [
+     -2.02,
+     0.96,
+     3.2125
+    ],
+    "round": 0
+   },
+   {
+    "name": "sink",
+    "shape": "box",
+    "color": "#8d9499",
+    "finish": "metal",
+    "size": [
+     0.6,
+     0.01,
+     0.34
+    ],
+    "at": [
+     -3.3,
+     1.42,
+     3.49
+    ],
+    "round": 0
+   },
+   {
+    "name": "sink hole",
+    "shape": "box",
+    "color": "#4b5156",
+    "finish": "metal",
+    "size": [
+     0.5,
+     0.01,
+     0.26
+    ],
+    "at": [
+     -3.3,
+     1.425,
+     3.49
+    ],
+    "round": 0
+   },
+   {
+    "name": "tap",
+    "shape": "tube",
+    "color": "#b9bfc3",
+    "finish": "metal",
+    "points": [
+     [
+      -3.3,
+      1.42,
+      3.7
+     ],
+     [
+      -3.3,
+      1.66,
+      3.7
+     ],
+     [
+      -3.3,
+      1.7,
+      3.62
+     ],
+     [
+      -3.3,
+      1.62,
+      3.55
+     ]
+    ],
+    "radius": 0.014
+   },
+   {
+    "name": "stove",
+    "shape": "box",
+    "color": "#2b2d30",
+    "finish": "shiny",
+    "size": [
+     0.65,
+     0.08,
+     0.38
+    ],
+    "at": [
+     -2.425,
+     1.46,
+     3.49
+    ],
+    "round": 0
+   },
+   {
+    "name": "burner",
+    "shape": "cylinder",
+    "color": "#6f7478",
+    "finish": "metal",
+    "radius": 0.09,
+    "height": 0.03,
+    "at": [
+     -2.59,
+     1.515,
+     3.49
+    ],
+    "repeat": {
+     "count": 2,
+     "step": [
+      0.33,
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "name": "pot",
+    "shape": "cylinder",
+    "color": "#b9bfc3",
+    "finish": "metal",
+    "radius": 0.12,
+    "height": 0.15,
+    "at": [
+     -2.59,
+     1.605,
+     3.49
+    ]
+   },
+   {
+    "name": "pot lid",
+    "shape": "sphere",
+    "color": "#b9bfc3",
+    "finish": "metal",
+    "size": [
+     0.23,
+     0.05,
+     0.23
+    ],
+    "at": [
+     -2.59,
+     1.68,
+     3.49
+    ]
+   },
+   {
+    "name": "wall cupboard",
+    "shape": "box",
+    "color": "#a9895e",
+    "finish": "satin",
+    "size": [
+     0.69,
+     0.65,
+     0.34
+    ],
+    "at": [
+     -4.445,
+     2.275,
+     3.62
+    ],
+    "round": 0
+   },
+   {
+    "name": "wall cupboard",
+    "shape": "box",
+    "color": "#a9895e",
+    "finish": "satin",
+    "size": [
+     0.83,
+     0.65,
+     0.34
+    ],
+    "at": [
+     -2.085,
+     2.275,
+     3.62
+    ],
+    "round": 0
+   },
+   {
+    "name": "fridge",
+    "shape": "box",
+    "color": "#c5cbce",
+    "finish": "shiny",
+    "size": [
+     0.63,
+     1.69,
+     0.65
+    ],
+    "at": [
+     -1.985,
+     1.355,
+     2.475
+    ],
+    "round": 0
+   },
+   {
+    "name": "fridge gap",
+    "shape": "box",
+    "color": "#26282d",
+    "finish": "matte",
+    "size": [
+     0.015,
+     0.015,
+     0.63
+    ],
+    "at": [
+     -2.2975,
+     1.6075,
+     2.475
+    ],
+    "round": 0
+   },
+   {
+    "name": "fridge grip",
+    "shape": "box",
+    "color": "#26282d",
+    "finish": "matte",
+    "size": [
+     0.04,
+     0.3,
+     0.03
+    ],
+    "at": [
+     -2.32,
+     1.85,
+     2.235
+    ],
+    "round": 0
+   },
+   {
+    "name": "gas bottle",
+    "shape": "cylinder",
+    "color": "#b3261e",
+    "finish": "satin",
+    "radius": 0.15,
+    "height": 0.5,
+    "at": [
+     -4.55,
+     0.77,
+     2.85
+    ]
+   },
+   {
+    "name": "gas bottle",
+    "shape": "sphere",
+    "color": "#b3261e",
+    "finish": "satin",
+    "size": [
+     0.3,
+     0.16,
+     0.3
+    ],
+    "at": [
+     -4.55,
+     1.02,
+     2.85
+    ]
+   },
+   {
+    "name": "bath tiles",
+    "shape": "box",
+    "color": "#9fb9bd",
+    "finish": "satin",
+    "size": [
+     2.53,
+     0.01,
+     2.28
+    ],
+    "at": [
+     -0.275,
+     0.515,
+     2.65
+    ],
+    "round": 0
+   },
+   {
+    "name": "wall tiles",
+    "shape": "box",
+    "color": "#cfe0e0",
+    "finish": "shiny",
+    "size": [
+     0.015,
+     1.99,
+     2.3
+    ],
+    "at": [
+     -1.5425,
+     1.505,
+     2.65
+    ],
+    "round": 0
+   },
+   {
+    "name": "wall tiles",
+    "shape": "box",
+    "color": "#cfe0e0",
+    "finish": "shiny",
+    "size": [
+     2.55,
+     1.84,
+     0.015
+    ],
+    "at": [
+     -0.275,
+     1.43,
+     3.7925
+    ],
+    "round": 0
+   },
+   {
+    "name": "wall tiles",
+    "shape": "box",
+    "color": "#cfe0e0",
+    "finish": "shiny",
+    "size": [
+     0.015,
+     1.99,
+     1.4
+    ],
+    "at": [
+     0.9925,
+     1.505,
+     3.1
+    ],
+    "round": 0
+   },
+   {
+    "name": "toilet",
+    "shape": "lathe",
+    "color": "#f4f4f0",
+    "finish": "shiny",
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      0.12,
+      0
+     ],
+     [
+      0.1,
+      0.15
+     ],
+     [
+      0.19,
+      0.36
+     ],
+     [
+      0.2,
+      0.4
+     ],
+     [
+      0,
+      0.4
+     ]
+    ],
+    "at": [
+     -0.95,
+     0.51,
+     3.3
+    ],
+    "scale": [
+     0.95,
+     1,
+     1.2
+    ]
+   },
+   {
+    "name": "toilet seat",
+    "shape": "torus",
+    "color": "#ffffff",
+    "finish": "shiny",
+    "axis": "y",
+    "radius": 0.15,
+    "tube_radius": 0.03,
+    "at": [
+     -0.95,
+     0.92,
+     3.3
+    ],
+    "scale": [
+     0.95,
+     0.7,
+     1.2
+    ]
+   },
+   {
+    "name": "toilet tank",
+    "shape": "box",
+    "color": "#f4f4f0",
+    "finish": "shiny",
+    "size": [
+     0.42,
+     0.38,
+     0.18
+    ],
+    "round": 0,
+    "at": [
+     -0.95,
+     1.13,
+     3.68
+    ]
+   },
+   {
+    "name": "basin",
+    "shape": "lathe",
+    "color": "#f4f4f0",
+    "finish": "shiny",
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      0.08,
+      0
+     ],
+     [
+      0.22,
+      0.13
+     ],
+     [
+      0.2,
+      0.13
+     ],
+     [
+      0.05,
+      0.03
+     ],
+     [
+      0,
+      0.03
+     ]
+    ],
+    "at": [
+     -1.3,
+     1.25,
+     2.1
+    ]
+   },
+   {
+    "name": "basin foot",
+    "shape": "cylinder",
+    "color": "#f4f4f0",
+    "finish": "shiny",
+    "radius": 0.06,
+    "from": [
+     -1.35,
+     0.51,
+     2.1
+    ],
+    "to": [
+     -1.35,
+     1.27,
+     2.1
+    ]
+   },
+   {
+    "name": "bath mirror",
+    "shape": "box",
+    "color": "#a9c3cb",
+    "finish": "shiny",
+    "size": [
+     0.015,
+     0.65,
+     0.5
+    ],
+    "at": [
+     -1.5275,
+     1.975,
+     2.1
+    ],
+    "round": 0
+   },
+   {
+    "name": "shower",
+    "shape": "cylinder",
+    "color": "#b9bfc3",
+    "finish": "metal",
+    "radius": 0.012,
+    "from": [
+     0.93,
+     1.4,
+     3.3
+    ],
+    "to": [
+     0.93,
+     2.55,
+     3.3
+    ]
+   },
+   {
+    "name": "shower",
+    "shape": "cylinder",
+    "color": "#b9bfc3",
+    "finish": "metal",
+    "radius": 0.012,
+    "from": [
+     0.93,
+     2.55,
+     3.3
+    ],
+    "to": [
+     0.66,
+     2.55,
+     3.3
+    ]
+   },
+   {
+    "name": "shower head",
+    "shape": "cylinder",
+    "color": "#b9bfc3",
+    "finish": "metal",
+    "radius": 0.09,
+    "radius2": 0.03,
+    "height": 0.06,
+    "at": [
+     0.66,
+     2.53,
+     3.3
+    ]
+   },
+   {
+    "name": "bucket",
+    "shape": "lathe",
+    "color": "#2f6fb0",
+    "finish": "satin",
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      0.12,
+      0
+     ],
+     [
+      0.155,
+      0.28
+     ],
+     [
+      0.14,
+      0.28
+     ],
+     [
+      0.11,
+      0.02
+     ],
+     [
+      0,
+      0.02
+     ]
+    ],
+    "at": [
+     0.6,
+     0.52,
+     3.5
+    ]
+   }
+  ]
+ },
+ "small": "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"
+}
