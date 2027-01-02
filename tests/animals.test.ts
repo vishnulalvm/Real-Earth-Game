@@ -168,6 +168,10 @@ describe('animals on the land', () => {
     const g = landAt(FIELDS, false)!, a = visit(g, FIELDS); a.run(4); const t = { ...a.animals.targets()[0] }, b = a.animals.beasts.find((q) => q.on && Math.hypot(q.x - t.x, q.z - t.z) < 0.01)!; expect(a.animals.fall('nobody')).toBe(false); expect(a.animals.fall('w1/2/3/4#0:1')).toBe(false); expect(a.animals.fall(t.key)).toBe(true); a.run(2); const x = b.x, z = b.z; expect(b.pose.side).toBe(1); expect(a.animals.targets().find((q) => q.key === t.key)!.down).toBe(true); expect(a.animals.near().some((n) => Math.hypot(n.x - b.x, n.z - b.z) < 0.01)).toBe(false)
     a.me.x = b.x + 1; a.me.z = b.z; a.animals.horn(b.x + 3, b.z); a.run(10); expect(Math.hypot(b.x - x, b.z - z)).toBe(0); expect(b.shown).toBe(1); a.run(12); const there = () => a.animals.targets().some((q) => q.key === t.key); expect(there()).toBe(false); a.run(AWAY - 30); expect(there()).toBe(false); a.run(20); a.me.x += 40; a.run(25); expect(there()).toBe(true)
   })
+  it('open the mouth while they are heard, and stop eating for it', () => {
+    const g = landAt(FIELDS, false)!, a = visit(g, FIELDS); a.run(4); const t = a.animals.targets()[0], key = t.key, b = a.animals.beasts.find((q) => q.on && Math.hypot(q.x - t.x, q.z - t.z) < 0.01)!; expect(t.tall).toBeCloseTo(b.f.h * b.scale); expect(t.runs).toBe(false)
+    a.animals.calls('nobody', 2); a.run(0.3); expect(b.pose.jaw).toBeLessThan(0.2); a.animals.calls(key, 1.5); a.run(0.7); expect(b.pose.jaw).toBeGreaterThan(0.27); a.run(2); expect(b.pose.jaw).toBeLessThan(0.2)
+  })
   it('run from a hunter that is near', () => {
     const g = landAt(FIELDS, false)!, a = visit(g, FIELDS); a.run(4); const t = a.animals.targets().filter((q) => !q.key.startsWith('wf')).at(-1) ?? a.animals.targets()[0], key = t.key, x = t.x + 7, z = t.z, far = () => { const q = a.animals.targets().find((o) => o.key === key)!; return Math.hypot(q.x - x, q.z - z) }; a.animals.fear([{ x, z, speed: 4 }]); a.run(4); expect(far()).toBeGreaterThan(10)
   })

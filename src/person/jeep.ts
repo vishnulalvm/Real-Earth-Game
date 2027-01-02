@@ -47,6 +47,7 @@ export interface Jeep {
   /** In every frame, after the steps of the physics (person.update runs them). */
   update: (dt: number) => void
   nextView: () => void
+  /** The phone was turned: radians to the right and down, in `dt` seconds. */ tilt: (x: number, y: number, dt: number) => void
   zoom: (by: number) => void
   /** Turns the view softly to a direction, in degrees, 0 = north. */
   face: (degrees: number) => void
@@ -122,7 +123,7 @@ export function createJeep({ scene, camera, ground, look, dom, calm, physics, sh
       const fast = Math.abs(rules.speed); shape.needle.value = Math.min(fast / 30, 1); const gear = Math.max(GEARS.findIndex((g) => fast < g), 1), low = GEARS[gear - 1], goal = driving ? 0.2 + 0.72 * Math.min(Math.max((fast - low * 0.55) / (GEARS[gear] - low * 0.55), 0), 1) * (0.72 + 0.28 * Math.abs(rules.gas)) + 0.08 * Math.abs(rules.gas) : 0.2; revs += (goal - revs) * ease(goal < revs ? 7 : 4)
       if (driving) { const seen = eye.update(place, q, rules.heading(), rules.speed, dt); shape.driver.visible = seen; if (seen) driver?.update(wheel) }
     },
-    nextView() { if (driving) eye.next() }, zoom(by) { eye.zoom(by) }, face(degrees) { eye.face((degrees * Math.PI) / 180, rules.heading()) },
+    nextView() { if (driving) eye.next() }, tilt(x, y, dt) { if (driving) eye.tilt(x, y, dt) }, zoom(by) { eye.zoom(by) }, face(degrees) { eye.face((degrees * Math.PI) / 180, rules.heading()) },
     onHorn(call) { horns.add(call); return () => { horns.delete(call) } },
     upright() { if (here) { rules.upright(); pose() } },
     remove() { if (driving) { driving = false; keys.free() } here = false; lights = false; shape.group.visible = false; shape.light.intensity = 0; rules.away() },

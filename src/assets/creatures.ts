@@ -50,11 +50,14 @@ export class Trail {
 export interface Made { model: Object3D; life: AnimalLife; thing: string; rev: number; x: number; z: number; /** Degrees. */ turn: number; low: boolean; /** It belongs to the visitor and follows them. */ pet: boolean }
 /** What they have to know of this moment. `owner`: the visitor. `people`: everybody else who is near. `cars`: what others drive. */
 export interface Ask { camera: PerspectiveCamera; focus: { x: number; y: number; z: number }; night: number; owner: Owner | null; vehicle: (Vehicle & { /** Half of it, metres. */ wide?: number; long?: number }) | null; /** 0 little .. 2 everything. */ amount?: number; people?: readonly Person[]; cars?: readonly Car[] }
+/** One that may call. Always the same list. */
+export interface Caller { key: string; thing: string; name: string; life: AnimalLife; x: number; y: number; z: number; speed: number; flies: boolean; runs: boolean }
 export interface Creatures {
   add: (key: string, c: Made) => void; remove: (key: string) => void
   /** It is drawn here, or it is somewhere else, or it has fallen: the still one is not drawn. */ moves: (key: string) => boolean
   update: (dt: number, now: Ask) => void; heard: (rows: readonly Row[]) => void; /** What the others have to know: 4 times a second. */ rows: () => Row[]
   moved: (x: number, z: number) => void; /** For the map. */ spots: () => { key: string; x: number; z: number; pet: boolean }[]
+  /** For the sound: who is there and lives, and who opens its mouth for so many seconds. */ callers: () => readonly Caller[]; calls: (key: string, seconds: number) => void
   /** The animal that a ray hits first, of the map too. `dir` has the length 1. Walls are not asked: give as `far` how far it is free. */ aim: (from: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }, far: number) => { key: string; far: number } | null
   /** It falls down. False: it is not here, or nobody may hurt it. */ hit: (key: string) => boolean
   /** A hunter that this page moves caught this one, which has fallen here already. */ onBite: (call: (key: string) => void) => () => void
@@ -67,13 +70,16 @@ interface One {
   far: number; rest: number; turn: number; near: boolean; wall: Collider | null; other: Other; jumps: number
 }
 
+/** What it was called when it was made. It stands in the file, so every page knows it. */
+const nameOf = (model: Object3D): string => (model.name || model.children[0]?.name || '').replaceAll('_', ' ')
+
 export function createCreatures({ scene, look, ground, animals = null, physics, calm = false, prepare, handheld = HANDHELD }: {
   scene: Scene; look: Look; ground: Ground; /** Those of the map: prey, and a shot can hit them. */ animals?: Pick<Animals, 'targets' | 'fall' | 'fear'> | null; physics: () => Physics | null; /** "Less movement" is set. */ calm?: boolean
   /** Gets something ready for the graphics card before it is seen. */ prepare?: (thing: Object3D) => Promise<unknown>; handheld?: boolean
 }): Creatures {
   const all = new Map<string, One>(), shapes = new Map<string, Shape>(), kept = new Map<string, { mind: Creature; trail: Trail; at: number; x: number; z: number }>(), felled = new Map<string, number>(), bites = new Set<(key: string) => void>(), order: One[] = []
   const root = new Group(), dark = darkSpots(MOST[2] + 2), where = createWhere(ground), frame_ = ground.frame, side = frame_.side; root.name = 'living things'; dark.mesh.name = 'living things on the ground'; scene.add(root, dark.mesh)
-  const people: Person[] = [], cars: Car[] = [], others: Other[] = [], pool: Other[] = [], hunters: Creature[] = [], own: Car = { x: 0, z: 0, heading: 0, speed: 0, wide: 1, long: 2.2 }, self: Person = { x: 0, y: 0, z: 0, speed: 0 }, q = new Quaternion(), flat = new Quaternion(Math.SQRT1_2, 0, 0, Math.SQRT1_2), UP = new Vector3(0, 1, 0), v = new Vector3(), ahead = new Vector3(), row: Row = { key: '', thing: '', rev: 1, x: 0, y: 0, high: 0, heading: 0, speed: 0, does: 'stands', pet: false }
+  const calling: Caller[] = [], rows_: Caller[] = [], people: Person[] = [], cars: Car[] = [], others: Other[] = [], pool: Other[] = [], hunters: Creature[] = [], own: Car = { x: 0, z: 0, heading: 0, speed: 0, wide: 1, long: 2.2 }, self: Person = { x: 0, y: 0, z: 0, speed: 0 }, q = new Quaternion(), flat = new Quaternion(Math.SQRT1_2, 0, 0, Math.SQRT1_2), UP = new Vector3(0, 1, 0), v = new Vector3(), ahead = new Vector3(), row: Row = { key: '', thing: '', rev: 1, x: 0, y: 0, high: 0, heading: 0, speed: 0, does: 'stands', pet: false }
   let time = 0, wait = 0, scare = 0, frame = 0, now: Ask | null = null, birds = false, gone = false
 
   // ---------- the world, as an animal sees it ----------
@@ -174,7 +180,7 @@ export function createCreatures({ scene, look, ground, animals = null, physics, 
         // Whom one hardly sees is not asked in each picture; in between it only goes on.
         o.far = Math.hypot(m.x - ask.focus.x, m.z - ask.focus.z); o.rest += dt; v.set(m.x - cam.position.x, m.y - cam.position.y, m.z - cam.position.z); const away = v.length(), behind = away > 14 + o.made.life.long && v.dot(ahead) < away * 0.35, each = behind ? 4 : away < 35 ? 1 : away < 70 ? 2 : 3, g = o.worn.group
         if ((frame + o.turn) % each === 0 || m.fell >= 0) {
-          const step = o.rest; o.rest = 0; if (heardLately(o)) follow(o, step); else { if (o.theirs) { o.theirs = o.guest = false; m.takeOver() } /* others may have it already, and say so in a moment */ if (o.made.pet || time - o.since > 0.7) m.update(step, world) }
+          const step = o.rest; o.rest = 0; m.calls = Math.max(0, m.calls - step); if (heardLately(o)) follow(o, step); else { if (o.theirs) { o.theirs = o.guest = false; m.takeOver() } /* others may have it already, and say so in a moment */ if (o.made.pet || time - o.since > 0.7) m.update(step, world) }
           if (m.jumps !== o.jumps) { o.jumps = m.jumps; o.gait!.put(m, floor) } o.seen = clamp(o.seen + (o.live ? step : -step) / 0.5, 0, 1); if (!o.live && o.seen <= 0) { bare(o); if (m.fell < 0 && !heardLately(o)) goHome(o); continue }
           o.worn.show(Math.min(m.shown, o.seen)); if (g.visible) { o.gait!.update(step, m, floor, time, calm); o.gait!.write(o.worn.table); o.worn.changed() }
         }
@@ -190,6 +196,10 @@ export function createCreatures({ scene, look, ground, animals = null, physics, 
     },
     moved(x, z) { for (const o of all.values()) { o.mind.moved(x, z); o.made = { ...o.made, x: o.made.x + x, z: o.made.z + z }; o.gait?.moved(x, z); if (o.worn) { o.worn.group.position.x += x; o.worn.group.position.z += z } } for (const k of kept.values()) { k.mind.moved(x, z); k.x += x; k.z += z } where.clear() },
     spots() { const out: { key: string; x: number; z: number; pet: boolean }[] = []; for (const o of all.values()) if (o.ready && o.mind.fell < 0) out.push({ key: o.key, x: onX(o), z: onZ(o), pet: o.made.pet }); return out },
+    callers() {
+      calling.length = 0; for (const o of all.values()) { const m = o.mind; if (!o.ready || m.fell >= 0 || m.shown < 0.5) continue; const c = (rows_[calling.length] ??= {} as Caller); c.key = o.key; c.thing = o.made.thing; c.name = nameOf(o.made.model); c.life = o.made.life; c.x = onX(o); c.y = m.y; c.z = onZ(o); c.speed = m.speed; c.flies = m.does === 'flies'; c.runs = m.does === 'runs' && !o.made.pet && !o.guest; calling.push(c) } return calling
+    },
+    calls(key, seconds) { const o = all.get(key); if (o) o.mind.calls = seconds },
     aim(from, dir, far) {
       let key: string | null = null, best = far; const box = (k: string, x: number, y: number, z: number, yaw: number, wide: number, long: number, high: number) => { const s = Math.sin(yaw), c = -Math.cos(yaw), ox = from.x - x, oz = from.z - z, d = slab(ox * s + oz * c, from.y - y - high / 2, oz * s - ox * c, dir.x * s + dir.z * c, dir.y, dir.z * s - dir.x * c, long, high / 2, wide); if (d < best) { best = d; key = k } }
       for (const o of all.values()) { const m = o.mind, l = o.made.life; if (!o.ready || m.fell >= 0 || o.made.pet || o.guest || l.pet || m.shown < 0.5) continue; const top = o.shape!.frame.top; box(o.key, m.x, m.y - 0.03, m.z, m.yaw, Math.max(l.wide * (m.does === 'flies' ? 1.8 : 1), 0.1) + 0.05, Math.max(l.long / 2, 0.12) + 0.05, Math.max(m.does === 'lies' ? top * 0.65 : top, 0.15) + 0.06) }

@@ -6,6 +6,8 @@ import type { State as Line } from '../together/talk'
 import type { Reading } from '../assets/world'
 import { isCode } from '../person/avatar'
 import type { Gesture } from '../person/gestures'
+import { HANDHELD } from '../visit/device'
+import type { Gyro } from '../visit/gyro'
 
 export type Mode = 'earth' | 'flying' | 'making' | 'ground'
 export type Panel = 'menu' | 'places' | 'settings' | 'credits' | 'weather' | 'assets' | 'friends' | 'avatar' | 'shops' | null
@@ -43,6 +45,8 @@ export interface State {
   mapbox: { token: string; credit: Credit } | null
   /** 0..1 */
   sound: number
+  /** On a phone: does turning it turn the view? That is what one wants; `gyro` is what the sensor says to it. */
+  tilts: boolean; gyro: Gyro
   /** The jeep: how fast it goes when somebody drives it, and whether one stands beside it. */
   kmh: number | null; beside: boolean
   /** It is a bike that one rides or stands beside, not the jeep or another car. */
@@ -99,10 +103,10 @@ const calmSystem = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let state: State = {
   mode: 'earth', panel: null, hint: null, making: null, view: 'behind', assets: [], reading: null, look: isCode(kept.look) ? kept.look : 'r-plain', others: kept.others !== false, who: null, finding: false, no: 0, name: null, bigMap: false, weather: null, credits: [],
-  quality: (['auto', 'low', 'medium', 'high'] as const).find((q) => q === kept.quality) ?? 'auto', calm: typeof kept.calm === 'boolean' ? kept.calm : calmSystem, /* Not the older name "day": the button for one place had written that too. */ day: kept.always === true, dayHere: false, sharp: kept.sharp === true, mapbox: null, sound: typeof kept.sound === 'number' ? Math.min(1, Math.max(0, kept.sound)) : 0.6, kmh: null, beside: false, offer: null, guest: null, bike: false, horn: false, lamps: false, tipped: false, lies: false, gun: false, bag: null, scope: 0, fly: false, high: null, take: false, upright: false, kept: [], room: null, home: false, asking: null, mic: 'off', heard: null, speaks: typeof kept.speaks === 'string' ? kept.speaks.slice(0, 20) : LANGUAGE, called: typeof kept.called === 'string' ? kept.called.slice(0, 20) : '', sees: typeof kept.sees === 'number' ? Math.min(1, Math.max(0, kept.sees)) : 0.7,
+  quality: (['auto', 'low', 'medium', 'high'] as const).find((q) => q === kept.quality) ?? 'auto', calm: typeof kept.calm === 'boolean' ? kept.calm : calmSystem, /* Not the older name "day": the button for one place had written that too. */ day: kept.always === true, dayHere: false, sharp: kept.sharp === true, mapbox: null, sound: typeof kept.sound === 'number' ? Math.min(1, Math.max(0, kept.sound)) : 0.6, tilts: typeof kept.tilts === 'boolean' ? kept.tilts : HANDHELD && !calmSystem, gyro: 'off', kmh: null, beside: false, offer: null, guest: null, bike: false, horn: false, lamps: false, tipped: false, lies: false, gun: false, bag: null, scope: 0, fly: false, high: null, take: false, upright: false, kept: [], room: null, home: false, asking: null, mic: 'off', heard: null, speaks: typeof kept.speaks === 'string' ? kept.speaks.slice(0, 20) : LANGUAGE, called: typeof kept.called === 'string' ? kept.called.slice(0, 20) : '', sees: typeof kept.sees === 'number' ? Math.min(1, Math.max(0, kept.sees)) : 0.7,
 }
 /** How the settings are for somebody who comes for the first time. */
-export const FRESH = { quality: 'auto', calm: calmSystem, sees: 0.7, day: false, dayHere: false, sharp: false, sound: 0.6, called: '', speaks: LANGUAGE, look: 'r-plain', others: true } as const
+export const FRESH = { quality: 'auto', calm: calmSystem, sees: 0.7, day: false, dayHere: false, sharp: false, sound: 0.6, tilts: HANDHELD && !calmSystem, called: '', speaks: LANGUAGE, look: 'r-plain', others: true } as const
 /** Is the place shown by day, whatever its clock says? */
 export const byDay = (s: State = state): boolean => s.day || s.dayHere
 const listeners = new Set<() => void>()
@@ -111,7 +115,7 @@ export const ui = {
   set(change: Partial<State>): void {
     if (Object.entries(change).every(([k, v]) => state[k as keyof State] === v)) return
     state = { ...state, ...change }
-    if ('quality' in change || 'calm' in change || 'sees' in change || 'day' in change || 'sharp' in change || 'sound' in change || 'called' in change || 'speaks' in change || 'look' in change || 'others' in change) try { localStorage.setItem('settings', JSON.stringify({ quality: state.quality, calm: state.calm, sees: state.sees, always: state.day, sharp: state.sharp, sound: state.sound, called: state.called, speaks: state.speaks, look: state.look, others: state.others })) } catch { /* a private window keeps nothing */ }
+    if ('quality' in change || 'calm' in change || 'sees' in change || 'day' in change || 'sharp' in change || 'sound' in change || 'tilts' in change || 'called' in change || 'speaks' in change || 'look' in change || 'others' in change) try { localStorage.setItem('settings', JSON.stringify({ quality: state.quality, calm: state.calm, sees: state.sees, always: state.day, sharp: state.sharp, sound: state.sound, tilts: state.tilts, called: state.called, speaks: state.speaks, look: state.look, others: state.others })) } catch { /* a private window keeps nothing */ }
     for (const l of listeners) l()
   },
   on: (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } },

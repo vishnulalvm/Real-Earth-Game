@@ -1,5 +1,7 @@
 /** The few tools all sounds are made with: noise that is made once, soft beginnings and ends, and layers that cost nothing while they are silent. */
-export type Noise = 'white' | 'pink' | 'brown' | 'drops' | 'bubbles' | 'insects' | 'engine'
+/** What a motor sounds like, as a round of its strokes. 'ticks' is the free wheel of a bicycle. */
+export type Turning = 'engine' | 'single' | 'buzz' | 'smooth' | 'heavy' | 'outboard' | 'rotor' | 'ticks'
+export type Noise = 'white' | 'pink' | 'brown' | 'drops' | 'bubbles' | 'insects' | Turning
 export interface Kit { ctx: BaseAudioContext; /** Where sound goes. */ out: AudioNode; /** The same, but heard from the open space around. */ far: AudioNode; random: () => number; noise: (name: Noise) => AudioBuffer; bird: PeriodicWave }
 type Fill = (n: number, rate: number, r: () => number) => [Float32Array, Float32Array]
 
@@ -16,6 +18,16 @@ function ring(to: Float32Array[], rate: number, at: number, seconds: number, lou
 const TAU = Math.PI * 2
 const rings = (fill: (to: Float32Array[], rate: number, seconds: number, r: () => number) => void): Fill => (n, rate, r) => { const to: [Float32Array, Float32Array] = [new Float32Array(n), new Float32Array(n)]; fill(to, rate, n / rate, r); return to }
 
+/** `beats`: strokes in a second while it idles. `own`: the cylinders are not quite the same, and the round is long, so that the ear finds no loop. `rings`: what one stroke is made of, each with its hertz, its seconds and how loud it is. `hiss`: the breath after it: how loud, seconds, how bright. */
+interface Motor { beats: number; strokes: number; own: number[]; rings: [hertz: number, seconds: number, loud: number][]; hiss: [loud: number, seconds: number, bright: number] }
+const motor = ({ beats, strokes, own, rings: parts, hiss: [much, fades, bright] }: Motor) => ({ seconds: strokes / beats, rate: 24000, fill: rings((to, rate, _s, r) => {
+  const long = Math.max(...parts.map((p) => p[1])) * 5, up = Math.min(0.004, long / 20)
+  for (let i = 0; i < strokes; i++) { const k = own[i % own.length]! * (0.94 + r() * 0.12), at = i / beats + r() * 0.0012, pan = i % 2 ? 0.12 : -0.12; let low = 0
+    // A fading wave, each point out of the two before it. So no sine has to be asked for.
+    for (const [hertz, seconds, loud] of parts) { const w = TAU * hertz / rate, fade = Math.exp(-1 / (seconds * rate)), a = 2 * fade * Math.cos(w), b = -fade * fade; let last = -Math.sin(w) / fade, now = 0; ring(to, rate, at, long, k * loud, pan, (t) => { const v = now; now = a * now + b * last; last = v; return v * Math.min(1, t / up) }) }
+    ring(to, rate, at + up, fades * 7, much * k, -pan, (t) => { low += (r() * 2 - 1 - low) * bright; return low * Math.min(1, t / 0.002) * Math.exp(-t / fades) }) }
+}) })
+
 const MADE: Record<Noise, { seconds: number; rate: number; fill: Fill }> = {
   white: { seconds: 3, rate: 32000, fill: round((r) => () => r() * 2 - 1) },
   pink: { seconds: 5, rate: 32000, fill: round((r) => { let a = 0, b = 0, c = 0; return () => { const w = r() * 2 - 1; a = 0.99765 * a + w * 0.099046; b = 0.963 * b + w * 0.2965164; c = 0.57 * c + w * 1.0526913; return a + b + c + w * 0.1848 } }) },
@@ -28,13 +40,24 @@ const MADE: Record<Noise, { seconds: number; rate: number; fill: Fill }> = {
     // one that never stops, far away: 25 beats a second, a whole number of times in the round
     ring(to, rate, 0, s, 0.1, 0.4, (t) => Math.sin(TAU * 2750 * t) * (0.6 + 0.4 * Math.sin(TAU * 25 * t))); ring(to, rate, 0, s, 0.08, -0.6, (t) => Math.sin(TAU * 3125 * t) * (0.6 + 0.4 * Math.sin(TAU * 19 * t)))
   }) },
-  // Four cylinders that are not quite the same, eight turns, so that the ear finds no loop. 24 beats a second is idling.
-  engine: { seconds: 32 / 24, rate: 24000, fill: rings((to, rate, _s, r) => { const own = [1, 0.8, 0.94, 0.86]; for (let i = 0; i < 32; i++) { const k = own[i % 4]! * (0.94 + r() * 0.12), at = i / 24 + r() * 0.0012, pan = (i % 2 ? 0.12 : -0.12); let low = 0
-    ring(to, rate, at, 0.16, k, pan, (t) => Math.min(1, t / 0.004) * (Math.sin(TAU * 52 * t) * Math.exp(-t / 0.032) + 0.95 * Math.sin(TAU * 97 * t) * Math.exp(-t / 0.022) + 0.8 * Math.sin(TAU * 188 * t) * Math.exp(-t / 0.014) + 0.3 * Math.sin(TAU * 331 * t) * Math.exp(-t / 0.009)))
-    ring(to, rate, at + 0.004, 0.05, 1.1 * k, -pan, (t) => { low += (r() * 2 - 1 - low) * 0.3; return low * Math.min(1, t / 0.002) * Math.exp(-t / 0.007) }) } }) },
+  // Four cylinders of an old diesel: 24 beats a second is idling.
+  engine: motor({ beats: 24, strokes: 32, own: [1, 0.8, 0.94, 0.86], rings: [[52, 0.032, 1], [97, 0.022, 0.95], [188, 0.014, 0.8], [331, 0.009, 0.3]], hiss: [1.1, 0.007, 0.3] }),
+  // One large cylinder of a motorbike: single thumps.
+  single: motor({ beats: 13, strokes: 18, own: [1, 0.93, 0.97], rings: [[62, 0.036, 1], [128, 0.026, 0.95], [255, 0.015, 0.7], [510, 0.008, 0.4], [940, 0.004, 0.16]], hiss: [0.9, 0.009, 0.4] }),
+  // The little motor of an auto: thin, and it rattles.
+  buzz: motor({ beats: 21, strokes: 30, own: [1, 0.68, 0.9, 0.78, 0.95], rings: [[108, 0.016, 0.7], [236, 0.012, 1], [470, 0.008, 0.75], [930, 0.005, 0.4]], hiss: [1.3, 0.005, 0.6] }),
+  // A car of today: the strokes melt into a hum.
+  smooth: motor({ beats: 26, strokes: 36, own: [1, 0.94, 0.98, 0.91], rings: [[54, 0.045, 0.9], [110, 0.036, 0.8], [218, 0.022, 0.45], [430, 0.01, 0.16]], hiss: [0.5, 0.012, 0.25] }),
+  // Six large cylinders of a truck or a bus: deep, with a hard knock on top.
+  heavy: motor({ beats: 25, strokes: 36, own: [1, 0.84, 0.95, 0.8, 0.98, 0.88], rings: [[38, 0.05, 1], [77, 0.036, 0.9], [152, 0.02, 0.62], [430, 0.006, 0.42], [1180, 0.003, 0.22]], hiss: [0.9, 0.005, 0.5] }),
+  // It breathes out under the water.
+  outboard: motor({ beats: 23, strokes: 30, own: [1, 0.76, 0.9], rings: [[84, 0.028, 1], [172, 0.02, 0.8], [350, 0.011, 0.5]], hiss: [1.6, 0.018, 0.25] }),
+  // The two blades of a helicopter beat the air: one feels it more than one hears it, and after each beat it swishes.
+  rotor: motor({ beats: 11, strokes: 16, own: [1, 0.9], rings: [[34, 0.045, 0.8], [66, 0.032, 1], [124, 0.02, 0.8], [246, 0.014, 0.7], [520, 0.008, 0.5]], hiss: [3.2, 0.022, 0.5] }),
+  ticks: motor({ beats: 11, strokes: 14, own: [1, 0.8, 0.92], rings: [[3100, 0.0016, 1], [4700, 0.001, 0.5]], hiss: [0.8, 0.0012, 0.9] }),
 }
 /** In the order in which a visitor needs them. */
-export const NOISES: Noise[] = ['pink', 'brown', 'white', 'bubbles', 'drops', 'insects', 'engine']
+export const NOISES: Noise[] = ['pink', 'brown', 'white', 'bubbles', 'drops', 'insects', 'engine', 'single', 'smooth', 'heavy', 'buzz', 'ticks', 'outboard', 'rotor']
 /** Each one is made when it is needed for the first time, all equally loud. */
 export function noises(ctx: BaseAudioContext, random: () => number): (name: Noise) => AudioBuffer {
   const have = new Map<Noise, AudioBuffer>()

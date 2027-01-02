@@ -10,12 +10,15 @@ export function createJeepCamera(camera: PerspectiveCamera, ground: Ground, phys
   const at = new Vector3(), look = { x: 0, y: 0, z: 0 }, from = new Vector3(), first = new Quaternion(), eyes = new Vector3(), e = new Euler(0, 0, 0, 'YXZ'), goal = new Vector3(), aim = new Quaternion()
   let view: JeepView = 'behind', yaw = 0, side = 0, wantSide = 0, tip = 0, wantTip = 0, far: number = EYE.far, wantFar: number = EYE.far, rest = 9, ahead = 0, high = 0, grown = 1, over = 0, room = 1e9, t = 1, long = 1, nod = 0, bank = 0
   const fly = (seconds: number) => { from.copy(camera.position); first.copy(camera.quaternion); t = 0; long = calm ? 0.01 : seconds }
+  const look_ = (dx: number, dy: number) => { wantSide = view === 'behind' ? wantSide + dx : clamp(wantSide + dx, -2.4, 2.4); wantTip = clamp(wantTip + dy, view === 'behind' ? -0.35 : -0.9, view === 'behind' ? 0.95 : 0.9) }
   return {
     get view() { return view },
     /** Takes the camera from where it is now. */
     take(place: Vector3, heading: number) { yaw = heading; side = wantSide = tip = wantTip = ahead = 0; high = place.y; room = 1e9; rest = 9; fly(1.2) },
     next() { view = view === 'behind' ? 'driver' : 'behind'; side = wantSide = tip = wantTip = 0; fly(0.9) },
-    turn(dx: number, dy: number) { rest = 0; wantSide = view === 'behind' ? wantSide + dx : clamp(wantSide + dx, -2.4, 2.4); wantTip = clamp(wantTip + dy, view === 'behind' ? -0.35 : -0.9, view === 'behind' ? 0.95 : 0.9) },
+    turn(dx: number, dy: number) { rest = 0; look_(dx, dy) },
+    /** The phone itself was turned, in `dt` seconds. A hand that shakes while driving does not keep the view from going back. */
+    tilt(dx: number, dy: number, dt: number) { if (rest < 0) return; if (Math.hypot(dx, dy) > 0.5 * dt) rest = 0; look_(dx, dy) },
     face(rad: number, heading: number) { rest = -1; wantSide = side + turn(rad - (view === 'behind' ? yaw : heading) - side) },
     /** What is larger than the jeep is seen from so many times as far, and from so many metres higher. */
     size(times: number, higher: number) { grown = times; over = higher },

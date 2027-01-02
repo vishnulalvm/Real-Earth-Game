@@ -345,3 +345,13 @@ TOGETHER
     The page draws riders on the vehicle of the driver, as it stands in this page. Gas, wheel, brake, horn and lamps belong to the driver alone.
   SPEECH: the speech program of the browser writes down what is said (src/speech/). The voice goes to the maker of the browser and never to our server. Only the words come, as {"say"}. There is no field for typing.
   New land has a limit since then: 600 squares made anew for one visitor in 10 minutes, then /api/square answers 429. What is stored already is not counted.
+
+SOUND
+  Every sound is made in code, no file is loaded. Nothing is built before the first tap, and what is silent costs nothing. To hear them all: npm run dev, then /trial/sound.html. With #check at the end it measures them without a loudspeaker.
+  A new vehicle: a name in `Vehicle` and a line in MAKES, both in src/sound/motors.ts. A name that is not there stays silent. What flies has "air" there, no wheels and no horn. "gas" of a balloon is its flame.
+  A new animal: a voice in src/sound/voices.ts. What an AI made finds its voice by its name, else by its size and by whether it flies or hunts. Some names are silent on purpose. An animal that calls opens its mouth, if it has a jaw.
+  At most 3 vehicles of others are heard, the nearest ones. Nobody sends their sound: each page makes it from kind, place and speed.
+
+THE PHONE THAT IS TURNED
+  src/visit/gyro.ts listens to the sensor, only on the ground, and src/person/tilt.ts turns its numbers into a small turn of the view, as if a finger had drawn. So jeep, bikes, riding along and the scope need nothing of their own but tilt(x, y, dt).
+  Browsers give the sensor only to https pages and to localhost. Over plain http in the own Wi-Fi it is closed, and the settings say so. An iPhone asks for it at a tap.

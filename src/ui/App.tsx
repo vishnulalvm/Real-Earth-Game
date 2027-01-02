@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { HANDHELD } from '../visit/device'
+import type { Gyro } from '../visit/gyro'
 import { clockAt } from '../visit/hour'
 import { Avatars } from './avatar'
 import { Reads } from './card'
@@ -206,14 +207,17 @@ function Friends() {
     </>
   )
 }
+/** Why turning the phone does nothing. */
+const GYRO: Partial<Record<Gyro, string>> = { closed: 'This works only when the address of the page begins with https. The browser keeps the motion sensor closed otherwise.', none: 'This phone does not tell how it is held.', refused: 'The motion sensor is not allowed. Close the page and open it again, then you are asked once more.' }
 function Settings() {
-  const quality = useUI((s) => s.quality), calm = useUI((s) => s.calm), sees = useUI((s) => s.sees), day = useUI((s) => s.day), sharp = useUI((s) => s.sharp), mapbox = useUI((s) => !!s.mapbox), sound = useUI((s) => s.sound), others = useUI((s) => s.others), [sure, setSure] = useState(false)
+  const quality = useUI((s) => s.quality), calm = useUI((s) => s.calm), sees = useUI((s) => s.sees), day = useUI((s) => s.day), sharp = useUI((s) => s.sharp), mapbox = useUI((s) => !!s.mapbox), sound = useUI((s) => s.sound), others = useUI((s) => s.others), tilts = useUI((s) => s.tilts), gyro = useUI((s) => s.gyro), [sure, setSure] = useState(false)
   return (
     <>
       <fieldset><legend>Picture</legend><div className="choice">{(['auto', 'low', 'medium', 'high'] as const).map((q) => <label key={q}><input type="radio" name="quality" checked={quality === q} onChange={() => ui.set({ quality: q })} /><span>{{ auto: 'Automatic', low: 'Low', medium: 'Medium', high: 'High' }[q]}</span></label>)}</div></fieldset>
       <label className="slide">How far one can see<input type="range" min="0" max="1" step="0.05" value={sees} onChange={(e) => ui.set({ sees: +e.target.value })} /></label>
       <label className="slide">Sound<input type="range" min="0" max="1" step="0.05" value={sound} onChange={(e) => ui.set({ sound: +e.target.value })} /></label>
       <SpeechChoice />
+      {HANDHELD && <><label className="switch tilts">Turn the phone to look around<input type="checkbox" role="switch" aria-describedby={GYRO[gyro] ? 'gyro-note' : undefined} checked={tilts} onChange={(e) => ui.set({ tilts: e.target.checked })} /></label>{GYRO[gyro] && <p className="note" id="gyro-note">{GYRO[gyro]}</p>}</>}
       {mapbox && <><label className="switch">Sharp ground<input type="checkbox" role="switch" aria-describedby="sharp-note" checked={sharp} onChange={(e) => ui.set({ sharp: e.target.checked })} /></label><p className="note" id="sharp-note">Live satellite pictures from Mapbox. Mapbox then sees which area you look at.</p></>}
       <label className="switch">Always by day<input type="checkbox" role="switch" checked={day} onChange={(e) => ui.set({ day: e.target.checked, dayHere: false })} /></label>
       <label className="switch">Things of others<input type="checkbox" role="switch" checked={others} onChange={(e) => ui.set({ others: e.target.checked })} /></label>

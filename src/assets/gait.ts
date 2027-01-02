@@ -10,6 +10,7 @@ export interface Moves {
   x: number; y: number; z: number; /** Radians, 0 north, clockwise. */ yaw: number; speed: number; does: Does
   /** A flying one: leans into the bend (to the right is more), goes up, and how much it beats its wings, 0..1. */ bank: number; climb: number; flaps: number
   /** Whom it looks at, 0..1 how much, and how glad it is. */ looks: number; lookX: number; lookY: number; lookZ: number; joy: number
+  /** So many seconds it still calls: its mouth is open. */ calls?: number
   /** On which side it falls. */ hand: number
 }
 /** The ground for somebody at this height. */
@@ -75,7 +76,7 @@ export class Gait {
     this.slopeF = ease(this.slopeF, this.tF, 8, dt); this.slopeS = ease(this.slopeS, this.tS, 8, dt); this.rise = ease(this.rise, this.tR, 8, dt)
   }
 
-  private duty = 0.62; private fast = 0; private readonly turns = new Float32Array(LEGS)
+  private duty = 0.62; private fast = 0; private says = 0; private readonly turns = new Float32Array(LEGS)
   /** Each foot stands where it came down until it is its turn; then it goes to where the body will need it. */
   private steps(dt: number, c: Moves, floor: Floor, v: number, walk: number): void {
     const f = this.f, L = f.leg, F = this.feet, q = v / walk, stride = strideOf(f.reach, v), fast = (this.fast = clamp((q - 1.5) / 1.6)), duty = (this.duty = clamp((0.86 * f.reach) / stride, 0.24, 0.66)), beat = Math.max(v / stride, 0.66 / Math.sqrt(f.reach)); this.gait4 = soft(2.6, 3.8, q)
@@ -112,7 +113,7 @@ export class Gait {
     const bite = this.bites < 5 ? Math.sin(Math.min(this.bites / 0.55, 1) * Math.PI) : 0, chew = eat * (0.5 + 0.5 * Math.sin(t * 7 * size)), level = -(pitch * (1 - fly) * 0.75 + lean * 0.92 + rock * -0.9), look = this.looks, idle = (Math.sin(t * 0.31) + 0.6 * Math.sin(t * 0.53 + 2)) * 0.28 * (1 - look) * (1 - w) * (1 - eat) * (1 - fly) * less, tug = eat * 0.14 * Math.sin(t * 1.7) * Math.max(0, Math.sin(t * 0.9))
     const up = -f.graze * eat + this.pitch_ * look * 0.8 + level + 0.05 * w * (1 - fast) * Math.sin(beat * 2 + 0.9) - 0.1 * fast - bite * 0.3 + 0.05 * eat * Math.sin(t * 5 * size) + lie * -0.08 + 0.02 * Math.sin(t * 0.8) * less - c.climb * fly * 0.5, side = -this.yaw_ * look + idle + bend * 1.3 + tug
     for (const r of f.heads) { const n = r.joints.length; for (const j of r.joints) this.hang(j, turned(A, up / n, side / n, (-side * 0.12 + (c.bank * fly) * 0.6) / n)) }
-    const open = Math.max(bite * 0.62, chew * 0.2, c.joy * 0.14 * (0.6 + 0.4 * Math.sin(t * 9)), fast * 0.08); for (const j of f.jaws) this.hang(j, turned(A, -open, 0, 0))
+    const open = Math.max(bite * 0.62, chew * 0.2, c.joy * 0.14 * (0.6 + 0.4 * Math.sin(t * 9)), fast * 0.08, (this.says = ease(this.says, (c.calls ?? 0) > 0 ? 0.5 : 0, 13, dt))); for (const j of f.jaws) this.hang(j, turned(A, -open, 0, 0))
 
     // ---- Tail: it swings after the hips, and a glad one wags.
     const wag = c.joy * 0.42 * Math.sin(t * 13) * (1 - fast) * less; for (const r of f.tails) r.joints.forEach((j, k) => { const n = r.joints.length; this.hang(j, turned(A, (k ? 0 : -lean * 1.05 - lie * 0.05 + pitch * fly * 0.4 - bow * 0.7) + (0.05 * fast + 0.03 * Math.sin(t * 0.7 - k)) / n, ((0.13 * Math.sin(t * 0.9 * size - k * 0.9) * less * (1 - 0.5 * lie) + 0.16 * w * Math.sin(beat - k * 1.1) + wag * (1 + 0.5 * k)) * 1.6) / n - bend * 0.9, 0)) })

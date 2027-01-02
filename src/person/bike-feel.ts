@@ -75,9 +75,6 @@ export function fitOf(kind: BikeKind, drive: DriveLife | null): Fit {
   let lean = -0.14; while (lean < 0.5 && Math.hypot(aside, hy - y - SHOULDER * Math.cos(lean), hz - z + SHOULDER * Math.sin(lean)) > ARM) lean += 0.04
   const f: Fit = { hips: [x, y, z], hand: [round, hy, hz], foot: [0.12, y + up, Math.max(z - ahead, Math.min(0.32 - d.box.front, z - 0.16))], lean, eyes: { x, y: eyesAt(y, d), z: z - 0.05 } }; fits.set(d, f); return f
 }
-/** The sound of the motor: how high it is, 0 = it has none. */
-const TONE: Record<BikeKind, number> = { motorbike: 1.45, bicycle: 0, car: 1.05, auto: 1.7, van: 0.92, truck: 0.62, bus: 0.72, boat: 1.25, helicopter: 0.5, balloon: 0, glider: 1.6 }
-export const toneOf = (kind: BikeKind): number => TONE[kind]
 /** The head of the fork, and how far it lies back. */
 export const HEAD: Record<'motorbike' | 'bicycle', { y: number; z: number; rake: number }> = { motorbike: { y: 0.9, z: -0.42, rake: 0.43 }, bicycle: { y: 0.82, z: -0.385, rake: 0.29 } }
 /** A steering wheel turns so much more than the front wheels; a handlebar turns with them. */

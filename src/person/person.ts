@@ -59,6 +59,7 @@ export interface Person {
   /** Runs the physics too (nobody else calls physics.step), then moves the figure and the camera. Call it in every frame, also when not visible. */
   update: (dt: number) => void
   nextView: () => void
+  /** The phone was turned: radians to the right and down, in `dt` seconds. */ tilt: (x: number, y: number, dt: number) => void
   /** Turns the view softly to a direction, in degrees, 0 = north. */
   face: (degrees: number) => void
   /** +1 nearer, -1 farther. */
@@ -139,7 +140,7 @@ export function createPerson({ scene, camera, ground, look, dom, calm, physics, 
       const seen = Math.min(Math.max((eye.far - 30) / 50, 0), 1); here.visible = seen > 0; if (seen) { here.position.copy(place); here.position.y += 0.3; here.scale.setScalar(eye.far * 0.017); here.material.opacity = seen * 0.9 }
     },
     nextView() { if (eye.power) eye.scope(null); else eye.set(VIEWS[(VIEWS.indexOf(eye.view) + 1) % VIEWS.length]) },
-    face(degrees) { eye.face((degrees * Math.PI) / 180) }, zoom(by) { eye.zoom(by) },
+    face(degrees) { eye.face((degrees * Math.PI) / 180) }, zoom(by) { eye.zoom(by) }, /* Through the scope everything is larger, so a small turn of the hand goes less far. */ tilt(x, y, dt) { if (active()) eye.tilt(x * eye.share, y * eye.share, dt) },
     land(from, seconds) { return new Promise((done) => { eye.land(place, from, seconds, heading, () => { landing = false; done() }); landing = true }) },
     skip() { eye.skip() },
     dispose() { off(); offShift(); eye.end(); eye.plain(); controls.dispose(); figure.dispose(); own?.dispose(); here.removeFromParent(); here.geometry.dispose(); here.material.dispose(); traces.dispose(); walker.dispose() },

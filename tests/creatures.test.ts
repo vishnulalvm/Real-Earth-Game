@@ -39,6 +39,10 @@ describe('the body of a made animal', () => {
     }
   })
   const moves = (o: Partial<Moves> = {}): Moves => ({ x: 0, y: 0, z: 0, yaw: 0.4, speed: 0, does: 'stands', bank: 0, climb: 0, flaps: 0, looks: 0, lookX: 0, lookY: 0, lookZ: 0, joy: 0, hand: 1, ...o })
+  it('the mouth is open while it is heard, and closes again', () => {
+    const f = frame('dog'), g = new Gait(f, 2), c = moves(), j = f.jaws[0]!, up = f.joints[j].up, angle = () => { let t = 0; for (let n = 0; n < 9; n++) t += g.R[j * 9 + n]! * g.R[up * 9 + n]!; return Math.acos(Math.min(1, (t - 1) / 2)) }, run = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) g.update(1 / 60, c, () => 0, i / 60) }
+    run(0.5); expect(angle()).toBeLessThan(0.05); c.calls = 1; run(0.5); expect(angle()).toBeGreaterThan(0.4); c.calls = 0; run(0.6); expect(angle()).toBeLessThan(0.05)
+  })
   it('a standing foot does not slide, and no leg comes off, walking and running', () => {
     for (const k of ['dog', 'dinosaur', 'spider'] as const) for (const fast of [0.6, 1, 3]) {
       const f = frame(k), g = new Gait(f, 2), v = walkOf(f.life.high) * fast, c = moves({ speed: v, does: fast > 2 ? 'runs' : 'walks' }); let slid = 0, torn = 0, steps = 0; const was = new Float64Array(f.legs.length * 2)

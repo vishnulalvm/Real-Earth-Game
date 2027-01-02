@@ -26,7 +26,7 @@ export function createAlive({ scene, camera, look, ground, animals, physics, cal
   /** For who stands here: what came along with somebody until now goes on from where it is. */
   const living: Living = { add(key, c) { wander.leave(key); creatures.add(key, c) }, remove: creatures.remove, moves: creatures.moves }
   return {
-    living, aim: creatures.aim, spots: creatures.spots, pets: (list: Pet[]) => wander.mine(list), numbers: creatures.numbers,
+    living, aim: creatures.aim, spots: creatures.spots, callers: creatures.callers, calls: creatures.calls, pets: (list: Pet[]) => wander.mine(list), numbers: creatures.numbers,
     /** The visitor has hit it. */
     hit: creatures.hit,
     /** In each picture. `tell`: one is on the ground, so the others hear of it. */

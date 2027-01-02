@@ -32,7 +32,7 @@ export const SCENT = 60, LOST = 40
 const WAYS = [0.35, 0.7, 1.1, 1.55, 2.05, 2.6]
 
 export class Creature implements Moves {
-  x = 0; y = 0; z = 0; yaw = 0; speed = 0; does: Does = 'stands'; bank = 0; climb = 0; flaps = 0; looks = 0; lookX = 0; lookY = 0; lookZ = 0; joy = 0; hand = 1
+  x = 0; y = 0; z = 0; yaw = 0; speed = 0; does: Does = 'stands'; bank = 0; climb = 0; flaps = 0; looks = 0; lookX = 0; lookY = 0; lookZ = 0; joy = 0; hand = 1; calls = 0
   /** 0..1: how much of it is there. */ shown = 1; /** Counts up when it is suddenly somewhere else. */ jumps = 0
   readonly walk: number; readonly run: number; /** Room around its middle, metres from the middle to its mouth, and so far it goes from its home. */ readonly r: number; readonly front: number; readonly roam: number
   /** Metres a second in the air, how high it circles, and how wide. */ readonly air: number; readonly over: number; readonly round: number

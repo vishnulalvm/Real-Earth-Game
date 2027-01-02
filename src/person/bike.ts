@@ -45,7 +45,7 @@ export interface Bike {
   /** It should go down, but something is in its way. */
   readonly caught: boolean
   update: (dt: number) => void
-  nextView: () => void; zoom: (by: number) => void; face: (degrees: number) => void
+  nextView: () => void; /** The phone was turned: radians to the right and down, in `dt` seconds. */ tilt: (x: number, y: number, dt: number) => void; zoom: (by: number) => void; face: (degrees: number) => void
   onHorn: (call: () => void) => void
   dispose: () => void
 }
@@ -97,7 +97,7 @@ export function createBike({ scene, camera, ground, look, dom, calm, physics, la
       const seen = eye.update(place, q, heading, rules.speed, dt); shape.rider.visible = seen; if (!seen || !rider) return
       rider.ride({ kind: rules.kind, drive: rules.drive, fit, bar: rules.bar, lean: rules.lean, foot, trod: shape.trod, fast })
     },
-    nextView() { if (driving) eye.next() }, zoom(by) { eye.zoom(by) }, face(degrees) { eye.face((degrees * Math.PI) / 180, heading) },
+    nextView() { if (driving) eye.next() }, tilt(x, y, dt) { if (driving) eye.tilt(x, y, dt) }, zoom(by) { eye.zoom(by) }, face(degrees) { eye.face((degrees * Math.PI) / 180, heading) },
     dispose() { off(); offShift(); keys.dispose(); rider?.dispose(); shape.dispose(); rules.dispose() },
   }
   return bike

@@ -19,6 +19,7 @@ import { keeping, whenShown } from './assets/keeping'
 import { mine as things } from './assets/mine'
 import { dressed } from './assets/wardrobe'
 import { createSound } from './sound/sound'
+import { createGyro } from './visit/gyro'
 import { clockAt, isNight, sunHigh } from './visit/hour'
 import { createMeeting } from './together/meeting'
 import { roomFrom } from './together/wire'
@@ -52,7 +53,7 @@ function start(): void {
 
   let earth: Earth | null = null, visit: Visit | null = null, going = 0, flight: ReturnType<Earth['flyTo']> | null = null, last = performance.now(), from: Place = SETTINGS.start, open = 0
   const sizes = createSizes(renderer, (w, h) => { earth?.resize(w, h); visit?.resize(w, h) }, startFor({ handheld: HANDHELD, memory: (navigator as { deviceMemory?: number }).deviceMemory, card: cardName(renderer) })), numbers = createNumbers(renderer, () => ({ 'points for a dot': sizes.ratio().toFixed(2), ...visit?.numbers() }))
-  const saves = openSaves(), sound = createSound(); sound.volume(ui.get().sound); sound.scene('earth')
+  const saves = openSaves(), gyro = createGyro(), sound = createSound(); sound.volume(ui.get().sound); sound.scene('earth')
   // A phone lets sound begin only when the finger goes up again.
   for (const e of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(e, () => sound.wake(), { passive: true })
   document.querySelector('#ui')!.addEventListener('click', (e) => { if ((e.target as Element).closest('button')) sound.click() })
@@ -152,6 +153,9 @@ function start(): void {
   }
   // While the phone is held upright nothing is seen, so nothing is heard either.
   const wanted = () => (ui.get().upright ? 0 : ui.get().sound * hush()); let loud = ui.get().sound; together.look(ui.get().look); ui.on(() => { sizes.set(ui.get().quality); together.look(ui.get().look); if (loud !== wanted()) sound.volume(loud = wanted()) }); void showKept(); void showOwn()
+  // Said once on this phone, in the first moment in which nothing else is said: the sensor is heard only after the landing.
+  let told = !!localStorage.getItem('turned')
+  ui.on(() => { const { gyro, mode, hint, panel } = ui.get(); if (told || gyro !== 'on' || mode !== 'ground' || hint || panel) return; told = true; setTimeout(() => { if (ui.get().hint || ui.get().mode !== 'ground') return void (told = false); say('Turn the phone to look around', { stays: 5 }); try { localStorage.setItem('turned', '1') } catch { /* fine */ } }, 500) })
 
   /** What the address says: a place, and perhaps the room of a friend. */
   const opened = (): boolean => { const room = roomFrom(location.hash), p = placeFrom(location.hash); if (p) void go(p, false, () => { if (room && room !== together.room) meeting.open(room, p) }); return !!p }
@@ -187,7 +191,7 @@ function start(): void {
     const now = visit ?? earth, is = ui.get().mode; if (is !== mode) { mode = is; settled = t + 3000 }
     sizes.view(visit ? 'ground' : 'earth'); if (!sizes.due(t, t - touched > 4000 && (is === 'earth' || (is === 'ground' && !!visit?.still())))) return
     const gap = Math.max((t - last) / 1000, 0), dt = Math.min(gap, 0.1), began = performance.now(); last = t; numbers.begin(); sizes.felt(gap, t > settled && (is === 'earth' || is === 'ground'))
-    visit?.level(sizes.level()); if (now) { now.update(dt); live.heading(now.heading()); renderer.render(now.scene, now.camera) }
+    visit?.level(sizes.level()); const turn = gyro.take(t / 1000); if (turn.x || turn.y) { visit?.tilt(turn.x, turn.y, dt); if (Math.hypot(turn.x, turn.y) > 0.15 * dt) touched = t } if (now) { now.update(dt); live.heading(now.heading()); renderer.render(now.scene, now.camera) }
     // The veil closes while falling, and opens over the land.
     open = visit ? Math.max(0, open - dt / 0.9) : open; const thick = visit ? Math.max(open, visit.veil()) : (earth?.veil() ?? 0); veil.style.opacity = thick < 0.004 ? '0' : thick.toFixed(3)
     numbers.end(); sizes.drew(performance.now() - began)

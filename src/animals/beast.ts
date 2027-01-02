@@ -48,6 +48,7 @@ export class Beast {
   private phase = 0; private hold_ = 0; private slopeF = 0; private slopeS = 0; private still = false; private drive = 0; private curve = 0; private probe = 0
   /** For each foot: where it is, where it left, whether it is in the air, and whether its turn was on. */ readonly feet = new Float64Array(4 * 6); private readonly air = [false, false, false, false]; private readonly was = [false, false, false, false]; private readonly own = new Float32Array(4)
   /** Seconds since it fell, -1: it lives. */ fell = -1
+  /** So many seconds it still calls. */ private calls = 0
   private s = 1; private tailAt = 0; private tailFor = 0; private earAt = 0; private earOf = 0; private reachAt = 4; private own1 = 0
   /** How the ground rises to its right and to its front, metres for a metre. */ get slopeSide(): number { return Math.tan(this.slopeS) } get slopeAlong(): number { return Math.tan(this.slopeF) }
   /** Room that it needs around its middle. */ get wide(): number { return this.f.h * 0.72 * this.scale }
@@ -56,7 +57,7 @@ export class Beast {
 
   put(name: Name, f: Frame, seed: number, x: number, z: number, yaw: number, doing: Doing, a: Around): void {
     Object.assign(this.pose, { sink: 0, pitch: 0, roll: 0, shift: 0, bend: 0, neck: 0, neckYaw: 0, head: 0, headYaw: 0, headRoll: 0, jaw: 0, ears: 0, earL: 0, earR: 0, tail: 0, tailUp: 0, breath: 0, lie: 0, side: 0, sit: 0, curl: 0, curlSide: 0 })
-    this.name = name; this.f = f; this.way = WAYS[name]; this.s = seed | 0; this.x = this.homeX = x; this.z = this.homeZ = z; this.yaw = yaw; this.y = a.height(x, z) ?? 0; this.speed = this.rate = this.watch = this.looks = this.hurry = this.calmed = this.seen = this.told = 0; this.goal = false; this.shown = 0; this.there = true; this.on = true; this.phase = 0; this.grazing = 0; this.still = false; this.roam = 6; this.fell = -1
+    this.name = name; this.f = f; this.way = WAYS[name]; this.s = seed | 0; this.x = this.homeX = x; this.z = this.homeZ = z; this.yaw = yaw; this.y = a.height(x, z) ?? 0; this.speed = this.rate = this.watch = this.looks = this.hurry = this.calmed = this.seen = this.told = 0; this.calls = 0; this.goal = false; this.shown = 0; this.there = true; this.on = true; this.phase = 0; this.grazing = 0; this.still = false; this.roam = 6; this.fell = -1
     this.doing = doing; this.left = 14 + 50 * this.lot(); this.stepIn = (this.way.steps ?? 10) * (0.3 + this.lot()); this.pose.hand = this.lot() < 0.5 ? -1 : 1; this.pose[doing === 'lie' || doing === 'side' || doing === 'sit' ? doing : 'sink'] = doing === 'graze' || doing === 'stand' ? 0 : 1; if (doing === 'graze') this.grazing = 1; this.own1 = this.lot(); this.tailAt = a.time + 3 * this.lot(); this.earAt = a.time + 4 * this.lot(); this.reachAt = a.time + 6 * this.lot()
     // Nobody stands with all four feet in line.
     for (let n = 0; n < 4; n++) { this.own[n] = (this.lot() - 0.5) * 0.13 * f.h * (name === 'elephant' ? 1.6 : 1); this.air[n] = this.was[n] = false; this.home(n, 0); const o = n * 6; this.feet[o] = hx; this.feet[o + 1] = a.height(hx, hz) ?? this.y; this.feet[o + 2] = hz }
@@ -84,6 +85,9 @@ export class Beast {
   }
   /** Something loud or strange: it looks there for a while. */
   startle(seconds: number): void { this.watch = Math.max(this.watch, seconds); this.told = 1 }
+
+  /** It calls: it lifts its head from the grass and opens its mouth. */
+  call(seconds: number): void { this.calls = seconds }
 
   /** It falls on its side and lies there. After a while it is gone. */
   fall(): void { if (this.fell >= 0) return; this.fell = 0; this.goal = false; this.hurry = this.watch = this.looks = this.told = 0; this.doing = 'side' }
@@ -127,7 +131,7 @@ export class Beast {
     // ---- how it holds itself ----
     const q = clamp(this.speed / walk, 0, 1), fast = soft(1.3, 2.6, this.speed / walk), beat = this.phase * TURN, t = a.time + this.own1 * 40, less = a.calm ? 0.35 : 1
     p.sink = f.h * (0.008 * q * Math.cos(beat * 2) + fast * (0.03 + 0.02 * Math.cos(beat * 2 + 0.6))); p.shift = f.h * 0.012 * q * (1 - fast) * Math.sin(beat); this.curve = ease(this.curve, clamp(-this.rate * 0.5, -0.45, 0.45), 4, dt); p.bend = this.curve + 0.04 * q * (1 - fast) * Math.sin(beat)
-    this.grazing = ease(this.grazing, this.doing === 'graze' && this.watch < 0 && !this.fast && down < 0.1 ? (this.goal ? 0.86 : 1) : 0, this.hurry > 0.3 ? 5 : 1.9 / root, dt)
+    this.calls -= dt; this.grazing = ease(this.grazing, this.doing === 'graze' && this.watch < 0 && this.calls <= 0 && !this.fast && down < 0.1 ? (this.goal ? 0.86 : 1) : 0, this.hurry > 0.3 ? 5 : 1.9 / root, dt)
     const g = soft(0, 1, this.grazing), looking = this.watch > 0 && down < 1.01 ? 1 : 0; this.looks = ease(this.looks, looking * (this.speed > walk * 1.3 ? 0.2 : 1), 2.6 / root ** 0.5, dt)
     p.pitch = this.slopeF * (1 - 0.15 * (1 - lie)) - (f.bow / h) * 1.15 * g; p.sink += f.bow * 0.5 * g; p.roll = this.slopeS * Math.max(p.lie, p.side, p.sit * 0.7)
     // Where the visitor is, seen from its head.
@@ -138,7 +142,7 @@ export class Beast {
     p.head = mix(lift + 0.35 * nod - 0.12 * this.drive * lie + p.neck * 0.25, f.lowHead + 0.07 * Math.sin(t * 5.2) * less * (this.goal ? 0.2 : 1), g) - p.side * 0.12
     p.neckYaw = ease(p.neckYaw, (turned * 0.62 + idle * 0.55) * (1 - g * 0.55) + g * 0.22 * Math.sin(t * 0.7) - p.side * p.hand * (0.1 - 0.28 * this.looks), 5, dt); p.headYaw = ease(p.headYaw, turned * 0.42 + idle * 0.45 * (1 - g), 6, dt); p.headRoll = p.headYaw * 0.12
     // Chewing: bites while it grazes, and round and round while it rests.
-    const chew = g > 0.7 ? Math.max(0, Math.sin(t * 9)) * 0.13 : way.chews && this.looks < 0.6 && this.speed < 0.1 && Math.sin(t * 0.31) > -0.4 ? (0.5 + 0.5 * Math.sin(t * 6.4)) * 0.12 : 0; p.jaw = ease(p.jaw, chew * less + fast * 0.06, 14, dt)
+    const chew = g > 0.7 ? Math.max(0, Math.sin(t * 9)) * 0.13 : way.chews && this.looks < 0.6 && this.speed < 0.1 && Math.sin(t * 0.31) > -0.4 ? (0.5 + 0.5 * Math.sin(t * 6.4)) * 0.12 : 0; p.jaw = ease(p.jaw, this.calls > 0 ? 0.3 : chew * less + fast * 0.06, 14, dt)
     // Ears turn to what it looks at, and flick at flies.
     if (a.time > this.earAt) { this.earAt = a.time + 0.7 + 5 * this.lot(); this.earOf = this.lot() < 0.5 ? 0 : 1 } const flick = Math.max(0, 1 - Math.abs(this.earAt - a.time - 0.35) / 0.16) * (Math.sin(t * 40) * 0.5 + 0.5) * less * (1 - this.drive * 0.6)
     p.earL = ease(p.earL, this.earOf ? 0 : -flick, 30, dt); p.earR = ease(p.earR, this.earOf ? -flick : 0, 30, dt); p.ears = ease(p.ears, this.name === 'elephant' ? -0.35 + 0.75 * Math.sin(t * 1.5) * less : this.looks * 0.8 - fast * 1.2 - this.drive * 0.3, 5, dt)

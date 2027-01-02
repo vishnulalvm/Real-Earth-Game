@@ -41,6 +41,8 @@ export function createCamera(camera: PerspectiveCamera, ground: Ground, physics:
     plain(): void { if (power) { power = 0; view = before } lens(1) },
     set(v: View) { if (v === view) return; const high = v === 'above' || view === 'above'; view = v; fly(high ? 2.2 : 1.1) },
     turn(dx: number, dy: number) { rest = 0; face = null; wantYaw += dx; const [a, b] = limits(view); wantPitch[view] = clamp(wantPitch[view] + dy, a, b) },
+    /** The phone itself was turned, in `dt` seconds. A hand is never quite still, so only a real turn counts as looking around. */
+    tilt(dx: number, dy: number, dt: number) { if (face !== null) return; if (Math.hypot(dx, dy) > 0.5 * dt) rest = 0; wantYaw += dx; const [a, b] = limits(view); wantPitch[view] = clamp(wantPitch[view] + dy, a, b) },
     /** Turns softly to a direction. */
     face(rad: number) { rest = 0; face = rad },
     zoom(by: number) { rest = 0; if (power) power = clamp(power * 1.25 ** by, SCOPE.least, SCOPE.most); else if (view === 'behind') wantFar.behind = clamp(wantFar.behind * 0.8 ** by, 2, 12); else if (view === 'above') wantFar.above = clamp(wantFar.above * 0.8 ** by, 68, 453) },

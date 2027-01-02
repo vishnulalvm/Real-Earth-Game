@@ -1,5 +1,5 @@
 /** The thinking behind the sounds, without any sound: how loud what is, which bird calls when, which gear. So it can be tested in a moment. */
-export interface Air { wind: number; rain: number; night: number; trees: number; warm: number; water: number; /** 1 in the first hours after sunrise: then the birds are busy. */ morning?: number }
+export interface Air { wind: number; rain: number; night: number; trees: number; warm: number; water: number; /** 1 in the first hours after sunrise: then the birds are busy. */ morning?: number; /** Houses not far away, 0..1: then dogs, cocks and crows are heard. */ homes?: number }
 export interface Levels { open: number; leaves: number; drops: number; patter: number; roar: number; stream: number; insects: number; /** Calls in a minute. */ birds: number }
 
 /** Also turns NaN into 0: a broken number must never reach the loudspeaker. */
@@ -52,3 +52,17 @@ const GEARS = [0, 0.17, 0.38, 0.64, 1.01]
 export function gearFor(speed: number, last: number): number { const s = part01(speed); let g = Math.min(3, Math.max(0, last | 0)); while (g < 3 && s > GEARS[g + 1]!) g++; while (g > 0 && s < GEARS[g]! - 0.045) g--; return g }
 /** How fast the engine turns: 1 is idling. An old diesel never screams, so 2.3 is the end. */
 export function turns(speed: number, gas: number, gear: number): number { const s = part01(speed), from = GEARS[gear]!, idle = 1 + 0.3 * part01(gas); return Math.max(idle, Math.min(2.3, 1 + 0.12 * gear + 0.85 * part01((s - from * 0.55) / (GEARS[gear + 1]! - from * 0.55)) + 0.12 * part01(gas))) }
+
+/** Where the ears are, and to which side they look: radians, 0 north, clockwise. */
+export interface Ear { x: number; y: number; z: number; yaw: number }
+/** How something is heard: -1 left .. 1 right, 0..1 how much of it arrives, 0..1 how dull it has become on the way, and how far it is. */
+export interface Heard { pan: number; near: number; dull: number; far: number }
+/** `reach`: after so many metres half of it is left, and after five times as many nothing. */
+export function hear(e: Ear, x: number, y: number, z: number, reach: number, out: Heard): Heard {
+  const dx = x - e.x, dy = y - e.y, dz = z - e.z, far = Math.hypot(dx, dy, dz), s = Math.sin(e.yaw), c = Math.cos(e.yaw); if (!Number.isFinite(far)) return Object.assign(out, { pan: 0, near: 0, dull: 1, far: 1e6 })
+  const side = (dx * c + dz * s) / Math.max(far, 0.5), front = (dx * s - dz * c) / Math.max(far, 0.5); out.far = far
+  // What is very near is heard with both ears, and what is behind sounds a little duller.
+  out.pan = 0.85 * side * smooth(0, 4, far); out.near = smooth(5 * reach, 2.5 * reach, far) / (1 + (far / reach) ** 1.5); out.dull = part01(0.75 * smooth(0, 5 * reach, far) + 0.16 * part01(-front) * smooth(0, 4, far)); return out
+}
+/** What a listener hears of something that comes nearer or goes away with `away` metres a second: higher or lower. */
+export const passes = (away: number): number => 343 / (343 + Math.max(-45, Math.min(45, Number.isFinite(away) ? away : 0)))

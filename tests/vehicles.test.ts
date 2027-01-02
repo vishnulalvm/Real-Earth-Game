@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import type { DriveKind, DriveLife } from '../src/assets/life'
 import { farFrom, getOn, rideOf } from '../src/assets/ride'
 import type { Pack, Road } from '../src/data/pack'
-import { feelOf, FEEL, FIT, fitOf, helmOf, toneOf, viewOf, type BikeKind } from '../src/person/bike-feel'
+import { feelOf, FEEL, FIT, fitOf, helmOf, viewOf, type BikeKind } from '../src/person/bike-feel'
 import { createBikeLook } from '../src/person/bike-look'
 import { createBikeRules, floatsAt } from '../src/person/bike-rules'
 import { bikeShapes } from '../src/person/bike-shape'
@@ -119,7 +119,7 @@ describe('where one sits', () => {
     }
   })
   test('the old bus, the bikes and the jeep are as they were', () => {
-    expect(seatsOf('bus', null)).toBe(SEATS.bus); expect(SEATS.bus).toHaveLength(7); expect(fitOf('bus', null)).toBe(FIT.bus); expect(feelOf('bus', null)).toBe(FEEL.bus); expect(feelOf('bus', null)).toMatchObject({ top: 22, circle: 9.5, box: { wide: 1.25, front: 5.02, back: 6.2 } }); expect(helmOf('bus', null)!.helm).toEqual([0.77, 1.95, -3.96, 0.5, 0.23]); expect(viewOf('bus', null)).toEqual({ times: 2.7, higher: 1.3 }); expect(viewOf('motorbike', null)).toEqual({ times: 1, higher: 0 }); expect(toneOf('bus')).toBe(0.72); expect(toneOf('bicycle')).toBe(0)
+    expect(seatsOf('bus', null)).toBe(SEATS.bus); expect(SEATS.bus).toHaveLength(7); expect(fitOf('bus', null)).toBe(FIT.bus); expect(feelOf('bus', null)).toBe(FEEL.bus); expect(feelOf('bus', null)).toMatchObject({ top: 22, circle: 9.5, box: { wide: 1.25, front: 5.02, back: 6.2 } }); expect(helmOf('bus', null)!.helm).toEqual([0.77, 1.95, -3.96, 0.5, 0.23]); expect(viewOf('bus', null)).toEqual({ times: 2.7, higher: 1.3 }); expect(viewOf('motorbike', null)).toEqual({ times: 1, higher: 0 })
   })
   test('the camera is so far away that one sees all of a long truck', () => {
     const behind = (d: DriveLife) => 6.4 * 0.8 ** 1.4 * viewOf(d.kind, d).times - d.box.back; for (const d of Object.values(OF)) expect(behind(d)).toBeGreaterThan(d.box.high * 1.1 + 1.5); expect(viewOf('truck', { ...OF.truck, box: { wide: 1.25, front: 6, back: 7, high: 3.6 } }).times).toBeGreaterThan(viewOf('truck', OF.truck).times * 1.2); expect(viewOf('bus', BUS).times).toBeCloseTo(2.7, 0)

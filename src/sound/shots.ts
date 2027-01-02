@@ -58,13 +58,12 @@ export function playBird(k: Kit, warm: number, perch: Perch): void {
 }
 
 /** A dry shot, and never so loud that somebody is startled. Far away it is only a dull knock, and it comes later, as it really does. */
-export function playGun(k: Kit, metres: number): void {
-  const d = Math.min(1500, Math.max(0, metres > 0 ? metres : 0)), near = 1 / (1 + d / 28), t = soon(k) + d / 343, pan = d < 2 ? 0.06 : k.random() * 0.8 - 0.4, r = about(k, 1, 0.06); if (near < 0.03) return
+export function playGun(k: Kit, metres: number, side?: number): void {
+  const d = Math.min(1500, Math.max(0, metres > 0 ? metres : 0)), near = 1 / (1 + d / 28), t = soon(k) + d / 343, pan = d < 2 ? 0.06 : side ?? k.random() * 0.8 - 0.4, r = about(k, 1, 0.06); if (near < 0.03) return
   brush(k, { t, noise: 'white', type: 'lowpass', from: (900 + 4200 * near) * r, to: 320, q: 0.4, peak: 0.65 * near * (0.35 + 0.65 * near), attack: 0.002, release: 0.055, pan })
   brush(k, { t: t + 0.004, noise: 'pink', from: (420 + 700 * near) * r, to: 190, q: 0.6, peak: 0.95 * near ** 0.8, attack: 0.003, hold: 0.008, release: 0.12 + 0.1 * (1 - near), pan, far: 0.3 + 0.5 * (1 - near) })
   tone(k, { t, from: 165 * r, to: 62, peak: 0.3 * near ** 0.8, attack: 0.003, release: 0.1, pan })
 }
-export function playHorn(k: Kit): void { const t = soon(k); for (const [f, pan] of [[311, -0.08], [392, 0.08]] as const) { tone(k, { t, type: 'triangle', from: f * 0.985, to: f, peak: 0.085, attack: 0.035, hold: 0.34, release: 0.16, pan, far: 0.35 }); tone(k, { t, type: 'sine', from: f * 3, peak: 0.012, attack: 0.05, hold: 0.3, release: 0.14, pan }) } }
 export function playClick(k: Kit): void { const t = soon(k); tone(k, { t, from: A5, to: A5 * 0.94, peak: 0.03, attack: 0.004, release: 0.045 }); brush(k, { t, noise: 'pink', from: 1800, peak: 0.05, attack: 0.003, release: 0.02 }) }
 export function playLanded(k: Kit): void { const t = soon(k); tone(k, { t, from: 82, to: 55, peak: 0.13, attack: 0.02, release: 0.4 }); brush(k, { t, noise: 'pink', type: 'lowpass', from: 1100, to: 300, peak: 0.12, attack: 0.04, release: 0.8, far: 0.4 }); [D3, A3, D4, F4].forEach((f, i) => tone(k, { t: t + 0.1 + i * 0.07, from: f, peak: 0.02, attack: 0.5, release: 2, pan: i * 0.3 - 0.45, far: 0.6 })) }
 
@@ -77,3 +76,22 @@ const WORK: Record<Work, (k: Kit, t: number) => void> = {
   coins(k, t) { let at = t; for (let i = 0; i < 4; i++) { const f = about(k, 2150, 0.07); tone(k, { t: at, from: f, peak: 0.026, attack: 0.003, release: 0.16, pan: 0.1, far: 0.2 }); tone(k, { t: at, from: f * 1.71, peak: 0.012, attack: 0.003, release: 0.09, pan: 0.1 }); at += 0.07 + k.random() * 0.09 } },
 }
 export const playWork = (k: Kit, name: Work): void => WORK[name]?.(k, soon(k))
+
+/** What the visitor does with the body and with small things. */
+export type Deed = 'jump' | 'land' | 'splash' | 'lie' | 'lamp' | 'take' | 'put' | 'bag'
+const DEEDS: Record<Deed, (k: Kit, t: number, s: number, on: Ground) => void> = {
+  // The clothes, and the foot that pushes off.
+  jump(k, t) { brush(k, { t, noise: 'white', from: 1500, to: 2600, q: 0.6, peak: 0.07, attack: 0.05, release: 0.16 }); brush(k, { t, noise: 'brown', type: 'lowpass', from: 330, to: 170, peak: 0.24, attack: 0.008, release: 0.07 }) },
+  land(k, t, s, on) { playStep(k, on, 1); brush(k, { t, noise: 'brown', type: 'lowpass', from: 300, to: 85, peak: 0.3 + 0.55 * s, attack: 0.006, release: 0.13 + 0.1 * s }); brush(k, { t: t + 0.03, noise: 'white', from: 2100, to: 1300, q: 0.5, peak: 0.05 + 0.05 * s, attack: 0.02, release: 0.14 }); if (s > 0.25) setFoot(k, on, t + 0.05) },
+  splash(k, t, s) { brush(k, { t, noise: 'pink', from: 420, to: 1500, q: 0.5, peak: 0.34 + 0.4 * s, attack: 0.02, hold: 0.04, release: 0.45 + 0.3 * s, grains: 12, far: 0.2 }); brush(k, { t: t + 0.05, noise: 'white', type: 'highpass', from: 2600, peak: 0.05 + 0.07 * s, attack: 0.05, release: 0.5, grains: 15, far: 0.25 }); brush(k, { t: t + 0.18, noise: 'bubbles', type: 'lowpass', from: 1500, peak: 0.1, attack: 0.1, hold: 0.25, release: 0.7 }) },
+  lie(k, t, _s, on) { const soft = on === 'grass' || on === 'earth'; brush(k, { t, noise: 'white', from: soft ? 2400 : 1700, to: soft ? 1800 : 1200, q: 0.5, peak: soft ? 0.13 : 0.08, attack: 0.1, hold: 0.12, release: 0.4, grains: 17 }); brush(k, { t: t + 0.24, noise: 'brown', type: 'lowpass', from: 260, to: 100, peak: 0.34, attack: 0.02, release: 0.16 }) },
+  lamp(k, t) { for (const [at, f] of [[0, 2300], [0.045, 1750]] as const) { brush(k, { t: t + at, noise: 'pink', from: f, q: 1.4, peak: 0.11, attack: 0.002, release: 0.02 }); tone(k, { t: t + at, from: f * 1.3, peak: 0.012, attack: 0.002, release: 0.02 }) } },
+  // Metal on metal, twice.
+  take(k, t) { for (const [at, f, much] of [[0.05, 1500, 0.7], [0.2, 1950, 1]] as const) { brush(k, { t: t + at, noise: 'pink', from: f, to: f * 0.8, q: 1.6, peak: 0.2 * much, attack: 0.002, release: 0.045, pan: 0.15 }); tone(k, { t: t + at, from: f * 1.63, peak: 0.02 * much, attack: 0.002, release: 0.07, pan: 0.15, far: 0.15 }); tone(k, { t: t + at, from: f * 2.37, peak: 0.009 * much, attack: 0.002, release: 0.04, pan: 0.15 }) } },
+  put(k, t) { knock(k, t, 176, 0.06, 0.15); brush(k, { t: t + 0.03, noise: 'white', from: 2000, q: 0.6, peak: 0.07, attack: 0.02, release: 0.16, grains: 8, pan: 0.15 }) },
+  // Cloth, then the zip.
+  bag(k, t) { brush(k, { t, noise: 'white', from: 1700, to: 1200, q: 0.5, peak: 0.09, attack: 0.05, hold: 0.05, release: 0.18, grains: 13, pan: 0.15 }); brush(k, { t: t + 0.24, noise: 'white', from: 2300, to: 4200, q: 2.2, peak: 0.09, attack: 0.03, hold: 0.16, release: 0.05, grains: 70, pan: 0.15 }) },
+}
+/** The other foot comes down just after the first. */
+function setFoot(k: Kit, on: Ground, t: number): void { brush(k, { t, noise: on === 'water' ? 'pink' : 'brown', type: 'lowpass', from: on === 'water' ? 900 : 380, to: 150, peak: 0.28, attack: 0.006, release: 0.09, pan: 0.1 }) }
+export const playDeed = (k: Kit, name: Deed, strength: number, on: Ground): void => DEEDS[name]?.(k, soon(k), part01(strength), on)

@@ -45,7 +45,7 @@ export function createPassenger({ camera, ground, look: world, physics, dom, cal
     beside(): Spot { const [r, a] = seat?.out ?? [-1.45, 0]; const box = kind === 'jeep' ? undefined : feelOf(kind, drive).box; if (kind === 'boat') return ashore(physics, place, heading, box!); if (drive) return outOfBox(physics, flies(kind) ? { x: place.x, y: physics.level(place.x, place.z) ?? place.y, z: place.z } : place, heading, box!, [r, a]); if (kind === 'bus') return outOf(physics, place, heading, [[r, a], [r, a - 2], [-r, a + 2], [0, 6.6], [0, -7.6]], 7); return outOf(physics, place, heading, [[r, a], [-r, a], [r, a - 0.9], [-r, a - 0.9], [0, -2.9], [0, 2.9]], kind === 'jeep' ? 2.4 : 1.2) },
     leave() { seat = null; lamp.light.intensity = 0; keys.free(); guest?.sit(null) },
     async wear(b: Body) { clothes = b; await guest?.figure.wear(b) },
-    nextView() { if (seat) eye.next() }, zoom(by: number) { eye.zoom(by) }, face(degrees: number) { eye.face((degrees * Math.PI) / 180, heading) },
+    nextView() { if (seat) eye.next() }, tilt(x: number, y: number, dt: number) { if (seat) eye.tilt(x, y, dt) }, zoom(by: number) { eye.zoom(by) }, face(degrees: number) { eye.face((degrees * Math.PI) / 180, heading) },
     dispose() { offShift(); keys.dispose(); guest?.dispose() },
   }
 }

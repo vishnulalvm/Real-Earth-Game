@@ -23,7 +23,7 @@ export interface Near { kind: Name; /** Metres from the visitor. */ far: number;
 /** What of the jeep they have to know: the jeep itself fits. */
 export interface Vehicle { place: { x: number; z: number }; heading: number; speed: number; here: boolean; driving: boolean }
 /** One of them as hunters and shots see it. `key`: the same for everybody who sees this one. `yaw`: radians, `high`: of its back, `long` and `wide`: half of it, from its middle. `down`: it has fallen. */
-export interface Target { key: string; kind: Name; x: number; y: number; z: number; yaw: number; speed: number; high: number; long: number; wide: number; down: boolean }
+export interface Target { key: string; kind: Name; x: number; y: number; z: number; yaw: number; speed: number; high: number; long: number; wide: number; down: boolean; /** Its height when it stands. */ tall: number; /** It runs away from something. */ runs: boolean }
 export interface Animals {
   /** In each frame, once the visitor stands on the land. */
   update: (camera: PerspectiveCamera, focus: { x: number; y: number; z: number }, dt: number, now: { night: number; jeep?: Vehicle | null }) => void
@@ -35,6 +35,8 @@ export interface Animals {
   begin: (x: number, z: number, heading: number) => void
   /** Those within 60 m, the nearest first. The same list each time. */
   near: () => readonly Near[]
+  /** One hears it call for so many seconds: then its mouth is open. */
+  calls: (key: string, seconds: number) => void
   /** The horn sounded there. */
   horn: (x: number, z: number) => void
   /** All that are there. The same list each time. */
@@ -67,7 +69,7 @@ export function createAnimals({ scene, look, ground, calm = false, place, day = 
   /** For tests without a worker. */ make?: (name: Name, size: number, done: (b: Body) => void) => void
 }): Animals {
   const bodies = createBodies(look, SLOTS, make), dark = spots(SLOTS), data = bodies.table.image.data as Float32Array, frames = new Map<Name, Frame>(), today = dayOf(day), cells = new Map<string, Cell>(); scene.add(bodies.mesh, dark.mesh); dark.mesh.name = 'animals on the ground'
-  const slots: Slot[] = Array.from({ length: SLOTS }, () => ({ b: new Beast(), key: '', cell: null, n: 0, forced: false, far: 0, wall: null, near: false })), fallen = new Map<string, number>(), marks_: Target[] = [], marked: Target[] = Array.from({ length: SLOTS }, () => ({ key: '', kind: 'dog', x: 0, y: 0, z: 0, yaw: 0, speed: 0, high: 0, long: 0, wide: 0, down: false })), list: Near[] = [], spare: Near[] = Array.from({ length: SLOTS }, () => ({ kind: 'dog', far: 0, x: 0, z: 0, moves: false })), m = new Matrix4(), q = new Quaternion(), at = new Vector3(), one = new Vector3(), UP = new Vector3(0, 1, 0), tone = new Color()
+  const slots: Slot[] = Array.from({ length: SLOTS }, () => ({ b: new Beast(), key: '', cell: null, n: 0, forced: false, far: 0, wall: null, near: false })), fallen = new Map<string, number>(), marks_: Target[] = [], marked: Target[] = Array.from({ length: SLOTS }, () => ({ key: '', kind: 'dog', x: 0, y: 0, z: 0, yaw: 0, speed: 0, high: 0, long: 0, wide: 0, down: false, tall: 0, runs: false })), list: Near[] = [], spare: Near[] = Array.from({ length: SLOTS }, () => ({ kind: 'dog', far: 0, x: 0, z: 0, moves: false })), m = new Matrix4(), q = new Quaternion(), at = new Vector3(), one = new Vector3(), UP = new Vector3(0, 1, 0), tone = new Color()
   let most = SLOTS, close = 5, wait = 0, region = '', start: { x: number; z: number; heading: number } | null = null, job: Cell | null = null, brake = false, physics: Physics | null = null, jeep: Vehicle | null = null, gone = false, eye: PerspectiveCamera | null = null, fresh = true, age = 0, lastX = 1e9, lastZ = 0
   const ends = [ground.onPieces(() => { fresh = true })], around: Around = { time: 0, calm, night: 0, x: 0, y: 0, z: 0, height: ground.height, free }
   const frameFor = (n: Name) => { let f = frames.get(n); if (!f) frames.set(n, (f = frameOf(SPECS[n]))); return f }
@@ -204,8 +206,9 @@ export function createAnimals({ scene, look, ground, calm = false, place, day = 
     },
     near() { list.length = 0; for (let i = 0; i < SLOTS; i++) { const s = slots[i]; if (!s.b.on || s.far > 60 || s.b.shown < 0.3 || s.b.fell >= 0) continue; const o = spare[i]; o.kind = s.b.name; o.far = s.far; o.x = s.b.x; o.z = s.b.z; o.moves = s.b.speed > 0.1; let k = list.length; list.push(o); while (k && list[k - 1].far > o.far) { list[k] = list[k - 1]; k-- } list[k] = o } return list },
     horn(x, z) { for (const { b } of slots) { if (!b.on || b.fell >= 0) continue; const d = Math.hypot(b.x - x, b.z - z); if (d > 55) continue; if (d < 26) b.leave(x, z, 7 + 6 * lotOf(b.homeX | 0, 3), 1, around); b.startle(5) } },
+    calls(key, seconds) { slots.find((s) => s.b.on && s.key === key)?.b.call(seconds) },
     targets() {
-      marks_.length = 0; for (let i = 0; i < SLOTS; i++) { const { b, key } = slots[i]; if (!b.on || b.shown < 0.3) continue; const o = marked[i], h = b.f.h * b.scale; o.key = key; o.kind = b.name; o.x = b.x; o.y = b.y; o.z = b.z; o.yaw = b.yaw; o.speed = b.speed; o.down = b.fell >= 0; o.high = h * (o.down ? 0.5 : 1.12 - 0.6 * Math.max(b.pose.lie, b.pose.side)); o.long = h * 0.85; o.wide = h * (o.down ? 0.55 : 0.28); marks_.push(o) } return marks_
+      marks_.length = 0; for (let i = 0; i < SLOTS; i++) { const { b, key } = slots[i]; if (!b.on || b.shown < 0.3) continue; const o = marked[i], h = b.f.h * b.scale; o.key = key; o.kind = b.name; o.x = b.x; o.y = b.y; o.z = b.z; o.yaw = b.yaw; o.speed = b.speed; o.down = b.fell >= 0; o.tall = h; o.runs = b.fast; o.high = h * (o.down ? 0.5 : 1.12 - 0.6 * Math.max(b.pose.lie, b.pose.side)); o.long = h * 0.85; o.wide = h * (o.down ? 0.55 : 0.28); marks_.push(o) } return marks_
     },
     fall(key) { if (!/^w[0-9a-z/#:_.-]{1,60}$/.test(key) || fallen.size > 200) return false; fallen.set(key, around.time + AWAY); const s = slots.find((q) => q.b.on && q.key === key); s?.b.fall(); return !!s },
     fear(from) { for (const { b } of slots) { if (!b.on || b.fell >= 0 || b.fast || b.shown < 0.3) continue; for (const h of from) { const d = Math.hypot(b.x - h.x, b.z - h.z); if (d > (h.speed > 1.5 ? 16 : 8)) continue; b.leave(h.x, h.z, 12 + 4 * lotOf(b.homeX | 0, 3), 1, around); b.startle(4); break } } },

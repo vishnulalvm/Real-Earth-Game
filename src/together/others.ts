@@ -16,6 +16,7 @@ import type { Car } from '../person/passenger'
 import type { Physics } from '../person/physics'
 import { NAME_UP, seatsOf, type Seat } from '../person/seats'
 import { SEAT } from '../person/jeep-feel'
+import type { Passing } from '../sound/sound'
 import type { Ground, Look } from '../world/parts'
 import { HANDHELD } from '../visit/device'
 import { colourOf, createBodies } from './bodies'
@@ -76,6 +77,9 @@ export function createOthers({ scene, look, ground, physics, calm, people, level
   /** For the animals: who walks and what drives here. The same objects in each picture, so that nothing is thrown away. */
   const busy = { people: [] as Person[], cars: [] as Traffic[] }, walkers: Person[] = [], traffic: Traffic[] = []; let walking = 0, driving = 0
   const walker = (p: Vector3, speed: number) => { const o = (busy.people[walking] = walkers[walking] ??= { x: 0, y: 0, z: 0, speed: 0 }); walking++; o.x = p.x; o.y = p.y; o.z = p.z; o.speed = speed }
+  /** What others drive now, for the ears. Always the same objects. */
+  const heard: Passing[] = [], motors: Passing[] = []; let runs = 0, /* with whom the visitor rides: that one is under them */ inside: number | null = null
+  const motor = (key: number, kind: Passing['kind'], p: Vector3, speed: number) => { const o = (heard[runs] = motors[runs] ??= { key: 0, kind: 'jeep', x: 0, y: 0, z: 0, speed: 0 }); runs++; o.key = key; o.kind = kind; o.x = p.x; o.y = p.y; o.z = p.z; o.speed = speed }
   /** `ahead`: so far the middle of it lies before its place. */
   const drover = (p: Vector3, heading: number, speed: number, wide: number, long: number, ahead = 0) => { const o = (busy.cars[driving] = traffic[driving] ??= { x: 0, z: 0, heading: 0, speed: 0, wide: 1, long: 1 }); driving++; o.x = p.x + Math.sin(heading) * ahead; o.z = p.z - Math.cos(heading) * ahead; o.heading = heading; o.speed = speed; o.wide = wide; o.long = long }
   const shapesOf = (k: BikeKind) => { if (!bikes.has(k)) bikes.set(k, bikeShapes(k)); return bikes.get(k)! }
@@ -161,6 +165,7 @@ export function createOthers({ scene, look, ground, physics, calm, people, level
     }
     grow(b.bike, rides && near, dt)
     b.drives = drives || rides; b.car = drives && b.jeep?.thing.visible ? { kind: 'jeep', drive: null, group: b.jeep.look.group, rise: 0, heading: s!.heading, speed: forward, lights: s!.lights } : rides && near && b.bike?.thing.visible ? { kind: b.bike.kind, drive: b.bike.drive, group: b.bike.look.group, rise: b.bike.rise, heading: s!.heading, speed: forward, lights: s!.lights } : null
+    if ((drives || rides || what === 'drives') && far < DRAWN && !s!.away && f.id !== inside) motor(f.id, kind ?? 'jeep', p, forward)
     // Also when one sees only the name, or the card is not here yet. Then it counts like the jeep.
     if ((rides || what === 'drives') && far < DRAWN && !(flies(kind) && p.y - (ground.height(p.x, p.z) ?? p.y) > 4)) { const c = rides ? b.car : null, k = c && c.kind !== 'jeep' ? c.kind : kind, box = k ? feelOf(k, c?.drive ?? null).box : undefined; if (box) drover(p, s!.heading, forward, box.wide, (box.front + box.back) / 2, (box.front - box.back) / 2); else drover(p, s!.heading, forward, k ? 0.4 : 1, k ? 1 : 2.2) }
 
@@ -206,11 +211,11 @@ export function createOthers({ scene, look, ground, physics, calm, people, level
   return {
     /** In every frame. `now`: milliseconds, by the same clock as the tracks. `me`: null while one looks through the eyes, for then there is no head. `hint`: the page has a line at the top, where no words should stand. */
     update(camera: PerspectiveCamera, dt: number, now: number, me: Me | null, hint: boolean, /** With whom the visitor rides, and what is done as soon as that vehicle has its place: the eyes go with it. */ ride: { with: number; done: (car: Car | null) => void } | null = null, wide = innerWidth, high = innerHeight) {
-      clock = now; const list = people(), there = new Set(list.map((f) => f.id)); spots = []; walking = driving = 0; point = (2 * Math.tan(MathUtils.degToRad(camera.getEffectiveFOV()) / 2)) / high
+      clock = now; const list = people(), there = new Set(list.map((f) => f.id)); spots = []; walking = driving = runs = 0; inside = ride?.with ?? null; point = (2 * Math.tan(MathUtils.degToRad(camera.getEffectiveFOV()) / 2)) / high
       for (const [id, b] of all) if (!there.has(id)) { free(b); all.delete(id) }
       for (const f of list) bodyOf(f); choose(list, ride?.with ?? null)
       for (const f of [...list.filter((f) => !f.ride), ...list.filter((f) => f.ride)]) { const s = one(f, bodyOf(f), f.track.at(now, ground.frame.side), dt, camera); if (s) spots.push(s) }
-      busy.people.length = walking; busy.cars.length = driving
+      busy.people.length = walking; busy.cars.length = driving; heard.length = runs
       ride?.done(all.get(ride.with)?.car ?? null)
       names(talk(list, me, camera, dt, now, hint ? TOP.hint : TOP.free, wide, high), camera, dt, wide, high)
     },
@@ -237,6 +242,8 @@ export function createOthers({ scene, look, ground, physics, calm, people, level
     out(): Set<string> { for (const f of people()) for (const h of [f.drives, f.holds]) if (h?.spot) lately.set(h.spot, clock); for (const [spot, t] of lately) if (clock - t > LATER) lately.delete(spot); return new Set(lately.keys()) },
     /** Who walks here and what drives here, as it was drawn last, up to where bodies are drawn. A jeep that was left counts too. `x` and `z` of a vehicle are the middle of it. Always the same lists. */
     around: (): { people: Person[]; cars: Traffic[] } => busy,
+    /** What the others drive, with its kind, for the ears. The one in which the visitor sits is left out. */
+    motors: (): readonly Passing[] => heard,
     /** Somebody has shot: one sees it in their hands. */
     shot(id: number): void { all.get(id)?.walk?.figure.jolt() },
     /** Where they are now, for the map and for going to them. */
